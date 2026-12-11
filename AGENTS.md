@@ -34,11 +34,12 @@ Every change to behavior comes with tests. Never skip a test, mark `# pragma: no
 
 ## Git
 
-- Work on a feature branch named `<issue number>-short-name`, never on `main`. One issue, one branch, one pull request. The one exception is a reviewer's transcript branch, `review-<pull request number>`.
+- Work on a feature branch named `<issue number>-short-name`, never on `main`. One issue, one branch, one pull request. A pull request closes exactly one issue, and anything outside its scope becomes a new issue. The one exception is a reviewer's transcript branch, `review-<pull request number>`.
 - A commit message is one line. No body, no trailer, no `Co-Authored-By`, no emoji. Never `--no-verify`.
 - Never rebase, force-push, amend a pushed commit, or commit from a git worktree. Keep your branch current by merging `main` into it.
 - Stage files by name. Never `git add -A` or `git add .`.
 - Never edit files on the GitHub web page.
+- On the project board you may move only your own issue's card, to In progress. Nothing else on the board.
 - You never push, and you never open or edit a pull request. You draft the description and your supervisor does the rest.
 - A pull request description has six sections: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. The Goal says what your supervisor asked for, the issue number as `Closes #<number>`, what each part of the change does, what it leaves out, and what a reviewer should check. It never retells how the work was done. Name the agents and models. No emoji, no "Generated with" footer.
 - A comment you post on GitHub says it is AI-generated and names your supervisor.

@@ -40,4 +40,10 @@ Decided by Rishi. One-line message, squash and rebase off, and main needs one ap
 Decided by Rishi. The supervisor pushes and opens each pull request, and writes Supervision and Human verification from their own checks. The agent drafts the rest. This makes the supervisor accountable for every pull request. Other option: agents open pull requests, which the course allows. Once wired in, the guard blocks push, `gh pr create` and `gh pr edit`.
 
 ## 2026-12-11: One written workflow
-Decided by Rishi. [docs/workflow.md](../docs/workflow.md) has 20 steps from issue to merge, each naming who acts: plan approval, a verification checklist after an independent review, then commits. `AGENTS.md` and `humans.md` link to it so rules are stated once. Other option: rules spread across both files, which had contradictions.
+Decided by Rishi. [docs/workflow.md](../docs/workflow.md) has 19 steps from issue to merge, each naming who acts: plan approval, a verification checklist after an independent review, then commits. `AGENTS.md` and `humans.md` link to it so rules are stated once. Other option: rules spread across both files, which had contradictions.
+
+## 2026-12-11: The board moves cards by itself
+Decided by Rishi. A pull request linked to an issue moves its card to Awaiting review, requested changes move it back to In progress, and a merge moves it to Done. The agent moves its issue's card to In progress when it creates the branch. A person forgetting a drag would leave the board wrong. Other options: the supervisor drags every card, or a GitHub Action with a project token, which needs a secret and a workflow file to maintain.
+
+## 2026-12-11: One pull request closes one issue
+Decided by Rishi. Each pull request has one `Closes #<number>` and covers only that issue's scope, and the reviewer sends back one that does not. This keeps pull requests small enough to review and ties each card to its change. Other option: one pull request for several related issues.

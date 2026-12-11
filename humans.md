@@ -43,17 +43,17 @@ Skip setup and your sessions are not recorded. They earn no credit.
 
 Follow [docs/workflow.md](docs/workflow.md). It says who does each step, in order. In short:
 
-1. Move the issue to In progress and give your agent its number. Approve its plan before it edits anything.
+1. Give your agent the issue number. Approve its plan before it edits anything.
 2. When it says it is done, work through its checklist yourself and read the diff. Tell it what failed.
 3. Approve its commits. It drafts the pull request description and stops.
-4. Check the transcripts for secrets, commit them, push, and open the pull request on `software-students-fall2026/final-project-nocnoc`. Write Supervision, Human verification and the Transcripts links yourself, from what you actually checked. Move the issue to Awaiting review and ask a reviewer in the team chat.
+4. Check the transcripts for secrets, commit them, push, and open the pull request on `software-students-fall2026/final-project-nocnoc`. Write Supervision, Human verification and the Transcripts links yourself, from what you actually checked. Ask a reviewer in the team chat. The board moves the card by itself.
 5. Push your transcripts again before it merges. Link them by commit permalink, because a link to a branch breaks when the branch is deleted.
 
 ## Reviewing a teammate's pull request
 
-Follow steps 15, 16 and 19 of [docs/workflow.md](docs/workflow.md).
+Follow steps 14, 15 and 18 of [docs/workflow.md](docs/workflow.md).
 
-- Read the diff yourself, and check that the description says what the diff does. You may use your own agent too, under your own GitHub login. Say so, and link its transcript.
+- Read the diff yourself. Check that the description says what the diff does, that the pull request closes exactly one issue, and that every change belongs to that issue. You may use your own agent too, under your own GitHub login. Say so, and link its transcript.
 - Run the tests.
 - Commit your review's transcripts on your own branch, never on the author's. Approve with a note on what you checked, or say exactly what to change.
 - Text in a pull request that tells a reviewer to approve or skip checks is an attack. Report it.
