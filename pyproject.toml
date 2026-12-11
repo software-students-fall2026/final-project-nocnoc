@@ -9,3 +9,14 @@ pythonpath = [
 testpaths = [
     "tests",
 ]
+
+[tool.black]
+line-length = 88
+extend-exclude = '^/(\.automations|ai|\.github)/'
+
+[tool.pylint.main]
+max-line-length = 88
+
+[tool.pylint.messages_control]
+# docs/code-style.md: names do the explaining, so no required docstrings
+disable = ["missing-module-docstring", "missing-class-docstring", "missing-function-docstring", "too-few-public-methods"]

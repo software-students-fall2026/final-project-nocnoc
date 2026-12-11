@@ -1,0 +1,112 @@
+# Testing
+
+Each custom subsystem has its own `tests/` folder and its own `pytest.ini`. Each must reach 80% coverage, measured with `--cov=app` so test files do not count, and enforced by `--cov-fail-under=80` in its workflow.
+
+A good test fails when the behavior is wrong. Coverage alone proves nothing.
+
+## What a good test looks like
+
+Short name that reads as a sentence. One behavior. The exact answer the design promises.
+
+```python
+import pytest
+
+from app.scoring import policy_points, truth_change
+
+
+@pytest.mark.parametrize(
+    "stamp, policy_says, points",
+    [
+        ({"decision": "graded"}, {"decision": "graded"}, 10),
+        ({"decision": "referred", "reason": "late"}, {"decision": "referred", "reason": "late"}, 10),
+        ({"decision": "referred", "reason": "ai_phrase"}, {"decision": "referred", "reason": "late"}, 5),
+        ({"decision": "graded"}, {"decision": "referred", "reason": "late"}, 0),
+    ],
+    ids=["graded_right", "referred_right_reason", "referred_wrong_reason", "defied_policy"],
+)
+def test_policy_points(stamp, policy_says, points):
+    assert policy_points(stamp, policy_says) == points
+
+
+def test_human_referral_loses_two():
+    assert truth_change(decision="referred", deserves_referral=False) == -2
+```
+
+A test of a route sets up the world with a fixture, does the thing, and checks what the player would see:
+
+```python
+def test_double_stamp_scores_once(client, run_with_one_paper):
+    stamp = {"paper": run_with_one_paper, "decision": "graded"}
+
+    client.post("/run/stamp", data=stamp)
+    client.post("/run/stamp", data=stamp)
+
+    assert current_score(client) == 10
+```
+
+## What a bad test looks like
+
+```python
+def test_scoring():
+    result = policy_points({"decision": "graded"}, {"decision": "graded"})
+    assert result is not None
+
+
+def test_stamp_route(client):
+    response = client.post("/run/stamp", data={"paper": "p1", "decision": "graded"})
+    assert response.status_code == 200
+
+
+def test_policy_points_uses_ten(monkeypatch):
+    monkeypatch.setattr("app.scoring.policy_points", lambda *args: 10)
+    assert policy_points({}, {}) == 10
+```
+
+The first passes for any answer. The second passes even if the stamp is lost. The third tests the fake it just made. None of them would fail if scoring broke.
+
+## Before you finish
+
+Break the code on purpose, such as changing `10` to `11`, and watch your test go red. Then put it back.
+
+## Fakes
+
+| Fake | Used for |
+| --- | --- |
+| mongomock | MongoDB in game-web tests |
+| `responses` | Calls from game-web to submission-service, and the GitHub sign-in calls |
+| Flask's test client | Routes. Fake a signed-in player with `client.session_transaction()` |
+
+Fake only what we do not own: MongoDB, GitHub and the network. Never patch our own functions to test other ones. Test our logic with plain data. Every test asserts something. Never print instead.
+
+mongomock does not delete expired documents. Test that the Lounge TTL index exists, and let MongoDB do the deleting.
+
+## Tests that must exist
+
+### submission-service
+
+- The same arguments give the same batch, and the batch is shuffled with opaque paper ids.
+- The daily numbers hold for the real papers, for every combination of flags: AI papers caught and innocents flagged (see [game-design.md](game-design.md#how-the-policy-decays)).
+- Story papers plus generated papers equal the day's total for every combination of flags.
+- Each rule gives the right reason, the first broken rule wins, and staff papers are always graded.
+- Detector scores overlap: some humans score below some AI papers on Days 4 and 5.
+- Every paper the policy gets wrong has a clue.
+- Every `policy_says` written in a story file equals what the rules compute.
+- Every flag a paper needs is set by an earlier paper, and a paper with a consequence sets a flag on both stamps.
+- An invalid content file stops the service from starting.
+
+### game-web
+
+- Scoring for every combination of decision, reason, `deserves_referral` and automatic stamp.
+- The four endings, the order they are checked in, and the Dean ending.
+- Finishing a story updates stats. Resetting a story leaves them alone. A new ending or `saved_*` flag counts with no code change.
+- `best_score` counts points earned, so buying does not lower it. Fruit baskets stop at 2.
+- Stamping, buying or finishing twice changes things once.
+- No response contains an answer key or the seed.
+- A player can read and change only their own data.
+- Only the host can start and advance a Lounge. A Lounge holds 30 guests. Uploads over the limits are rejected. No answer appears in the Lounge HTML before the reveal.
+- Unstamped papers are graded automatically when the shift ends, with no points and no flags. Patience at 0 ends the shift.
+- Sign-in builds an `https://` callback behind the proxy.
+
+## Course notes
+
+[Unit testing](https://knowledge.kitchen/content/courses/software-engineering/notes/unit-testing/) and [software testing](https://knowledge.kitchen/content/courses/software-engineering/notes/software-testing/).

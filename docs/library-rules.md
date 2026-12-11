@@ -1,0 +1,108 @@
+# Library rules
+
+Mistakes agents make with the packages we use, and what to do instead. Checked against official docs and release notes on 2026-12-11. Versions: Flask 3.1, Werkzeug 3.1, Jinja2 3.1, gunicorn 27, htmx 2.0, Caddy 2.11, Authlib 1.9, pymongo 4.20, pydantic 2.14, PyYAML 6.0, mongomock 4.3.
+
+Never guess a function name or an import path. Check the installed version and the docs. Doc indexes written for agents: [PyMongo](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/llms.txt), [pydantic](https://docs.pydantic.dev/latest/llms.txt), [Docker](https://docs.docker.com/llms.txt), [GitHub](https://docs.github.com/llms.txt). For htmx use [htmx.org/docs](https://htmx.org/docs/) only, because `four.htmx.org/llms.txt` describes htmx 4.
+
+## Flask and Werkzeug
+
+- Never `from flask import Markup, escape`. Do `from markupsafe import Markup, escape`.
+- Never use `before_first_request`, `FLASK_ENV`, `app.env` or `json_encoder`. They were removed.
+- Never call `app.run()` or set `DEBUG` in code. Use `flask --debug run` only on your own machine.
+- Never write a secret key in code or fall back to a default. Do `app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]`, so a missing key stops the app.
+- Never leave the cookie settings at their defaults. Do set `SESSION_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True` and `SESSION_COOKIE_SAMESITE="Lax"`.
+- Never expect `PERMANENT_SESSION_LIFETIME` to apply by itself. Do set `session.permanent = True` at sign-in.
+- Never use a global app or test client. Do make a fixture with `create_app({"TESTING": True})` and `app.test_client()`. Fake a signed-in player with `client.session_transaction()`.
+- Never write `app = ProxyFix(app)` or import from `werkzeug.contrib`. Do `from werkzeug.middleware.proxy_fix import ProxyFix` and `app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)`. Keep every count at 1, because Caddy is the only proxy, and use it only in game-web.
+
+## gunicorn
+
+- Never rely on the default bind. Do pass `--bind 0.0.0.0:8000`.
+- Never add a global `app` just for gunicorn. Do `gunicorn 'app:create_app()'`.
+- Never put `flask run` or `--reload` in a Dockerfile. Do use gunicorn with explicit `--workers`.
+- Never keep a player's state in a module-level variable. Workers are separate processes and threads share memory. Do keep it in MongoDB or the signed session.
+- Never set `--forwarded-allow-ips='*'`. ProxyFix already handles it.
+
+## Jinja2
+
+- Never use `|safe`, `Markup()` or `{% autoescape false %}` on anything from a request, an upload or the database.
+- Never use `render_template_string`. Do use `render_template` with a file named `*.html`. Flask only escapes `.html`, `.htm`, `.xml`, `.xhtml` and `.svg`.
+- Never write inline `<script>`, `style=` or `onclick=`. The CSP blocks them. Put code in `static/`.
+
+## htmx 2
+
+- Never load htmx from a CDN or install `htmx.org@next`, which is version 4. Do vendor `htmx.min.js` 2.0.x into `static/`.
+- Never ship the default config. Do add `<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>`.
+- Never use `hx-on`, `js:` in `hx-vals`, `[condition]` trigger filters, or htmx 1.x syntax such as `hx-sse` and `hx-ws`. They need eval or no longer exist. Put the logic on the server.
+- Never return an error page and expect it to show. htmx does not swap 4xx and 5xx. Do handle `htmx:responseError` in `static/game.js`.
+- Never poll without a way to stop. Do return status 286 when a Lounge is finished.
+
+## Caddy 2
+
+- Never write Caddy v1 directives such as `proxy`, `gzip` or `tls email`. Do `reverse_proxy` and `encode`.
+- Never add `header_up X-Forwarded-*`. Caddy sets them safely.
+- Never put `http://` or `:80` before the site address, or `tls internal` in production. Do use the bare `{$DOMAIN}`.
+- Never add `'unsafe-inline'` or `'unsafe-eval'` to the CSP.
+
+## Authlib
+
+- Never `from authlib.flask.client import OAuth`. It no longer exists. Do `from authlib.integrations.flask_client import OAuth`.
+- Never add another OAuth package, build or compare the `state` by hand, or ask for any scope. Do call `authorize_redirect`, then `authorize_access_token`.
+- Never pass `cache=` to `OAuth`. Authlib before 1.6.6 had an account-takeover CVE (CVE-2025-68158). Pin `Authlib>=1.6.6`.
+- Never store the access token. Keep only `github_id` in the session. Use the numeric `id`, never the login, which can change.
+- Never let the callback crash. Do catch `OAuthError` and redirect to `/login`.
+
+## pymongo
+
+- Never call `insert`, `update`, `save`, `remove`, `count` or `ensure_index`. They were removed. Do use `insert_one`, `update_one`, `delete_one`, `count_documents` and `create_index`.
+- Never read a document, change it in Python and write it back. Do one conditional `update_one` with the expected stage in the filter, and check `result.matched_count`.
+- Never rely on the default of `find_one_and_update`. It returns the old document. Pass `return_document=ReturnDocument.AFTER`.
+- Never compare a high score in Python. Do `{"$max": {"stats.best_score": points}}` with `$inc` in one update.
+- Never put request data in a field path, such as `f"stats.endings_reached.{name}"`. Take the key from a fixed list.
+- Never put an unchecked request value in a query. `{"$ne": null}` matches everything. Check it with pydantic as a plain `str` or `int` first.
+- Never filter a player's data without `{"github_id": session["github_id"]}`. Never turn input into an `ObjectId` without `try/except InvalidId`.
+- Never send a whole run, paper or Lounge document to a template or the browser. It holds the answer key, the seed and `is_ai`. Build a view from `shown_to_player` only.
+- Never trust app code for uniqueness or expiry. Do create the indexes at startup: unique `github_id`, unique Lounge `code`, and a TTL on `delete_after`. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
+- Never make a `MongoClient` inside a request. Make one in `create_app()`.
+
+## mongomock
+
+- Never test that a Lounge expires. It does not delete expired documents. Test that the index exists.
+- Never use `array_filters`, sessions, transactions, `$where` or `$text`. Stamp a paper with the positional `$`: filter on `{"story_run.papers_today": {"$elemMatch": {"id": paper_id, "your_stamp": None}}}`, so both conditions hit the same paper, and `$set` `story_run.papers_today.$.your_stamp`.
+- Never claim a race is fixed because a mongomock test passed. Assert that the second identical conditional update matches zero documents.
+- Never patch pymongo globally. Pass a `mongomock.MongoClient()` into `create_app`.
+
+## pydantic 2, PyYAML, requests, responses
+
+- Never use `@validator`, `.dict()`, `.json()`, `parse_obj` or an inner `class Config`. Do use `@field_validator`, `model_dump()`, `model_validate()` and `model_config = ConfigDict(extra="forbid")`, so a typo in a content file is an error.
+- Catch `pydantic.ValidationError` only. Content stops the service from starting. An upload gets a 400.
+- Never `yaml.load`, or any Loader except `SafeLoader`. Do `yaml.safe_load`.
+- Never call `requests` without `timeout=`, never use `verify=False`, and never call `.json()` before `raise_for_status()`.
+- Never let a test reach a real host. Mock every call with `responses`, use `assert_all_requests_are_fired=True`, and match the request body.
+
+## pytest, black, pylint
+
+- Never use `--cov=.` or `--cov=tests`. Do `pytest --cov=app --cov-fail-under=80`.
+- Never write to the real `content/` folder in a test. Use `tmp_path` and `monkeypatch`.
+- Never add `# pylint: disable` without a reason on the same line.
+- Black and pylint both use line length 88, set in `pyproject.toml`.
+
+## Docker and compose
+
+- Never use `FROM python:latest`. Pin `python:3.X-slim`, the same version in every service and in CI.
+- Never run as root. Add a user and `USER app` before `CMD`, written as a list.
+- Never `COPY . .` before installing. Copy `requirements.txt`, run `pip install --no-cache-dir -r`, then copy the app.
+- Never put a secret in a Dockerfile, an `ENV` or an image. Add a `.dockerignore` for `.env`, `.git`, `tests` and `__pycache__`.
+- Never rely on plain `depends_on`. Give the dependency a `healthcheck` and use `condition: service_healthy`.
+- Never store Mongo data in a bind mount. Use a named volume. Never write secrets in `environment:`. Use `env_file: .env`.
+- Keep a base compose file, and a production file that holds only what differs.
+
+## GitHub Actions
+
+- Never use a moving tag such as `@v4`. Do pin each action to a full commit hash with its version in a comment. A person looks up the hashes.
+- Never put `${{ github.event.* }}` inside a `run:` step. Pass it through `env:` and use `"$VAR"`.
+- Never use `pull_request_target`. Use `pull_request` for tests.
+- Never print a secret or store one as JSON. One value per secret.
+- Never leave the default token permissions. Set `permissions: contents: read` at the top.
+- Never let build, push or deploy run on a pull request. Gate them with `if: github.ref == 'refs/heads/main' && github.event_name == 'push'` and `needs: test`.
+- Never use `StrictHostKeyChecking=no`. Write `DROPLET_HOST_KEY` to `known_hosts`.
