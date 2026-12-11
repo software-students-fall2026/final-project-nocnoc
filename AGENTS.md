@@ -36,7 +36,7 @@ Every change to behavior comes with tests. Never skip a test, mark `# pragma: no
 - Never rebase, force-push, amend a pushed commit, or commit from a git worktree. Keep your branch current by merging `main` into it.
 - Stage files by name. Never `git add -A` or `git add .`.
 - Never edit files on the GitHub web page.
-- A pull request has six sections: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. Name the agents and models. No emoji, no "Generated with" footer.
+- A pull request has six sections: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. The Goal says what the change is: what each file or part does, what it leaves out, and what a reviewer should check. It never retells how the work was done. Name the agents and models. No emoji, no "Generated with" footer.
 
 ## Before you commit
 

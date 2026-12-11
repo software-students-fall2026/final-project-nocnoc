@@ -44,13 +44,13 @@ Skip setup and your sessions are not recorded. They earn no credit.
 2. Give your agent a short, exact brief: the goal, the files, what done looks like.
 3. Read the diff and run the tests yourself. Break the code and watch a test fail.
 4. Push the branch and your transcripts. Check the transcripts for secrets first.
-5. Open the pull request, with `Closes #<issue number>` in its Goal, and move the issue to Awaiting review. When the pull request merges, GitHub closes the issue and it moves to Done. Its six sections are: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. Write Supervision and Human verification yourself.
+5. Open the pull request, with `Closes #<issue number>` in its Goal, and move the issue to Awaiting review. When the pull request merges, GitHub closes the issue and it moves to Done. The Goal says what the change is and what to check, not how you worked. Its six sections are: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. Write Supervision and Human verification yourself.
 6. If a reviewer asks for changes, make them in the same branch, push again, and ask for another review. Push your transcripts again before it merges. Link them by commit permalink, because a link to a branch breaks when the branch is deleted.
 7. Merge only on the pull request page. The repo allows merge commits only, with a one-line message, because the course prefers merge over rebase and credits the person who merged. Check it with `git log -1 --format=%B`. Never resolve conflicts on the GitHub website, because that makes a web commit. Never use a git worktree: the commit hook cannot read messages there.
 
 ## Reviewing a teammate's pull request
 
-1. Read the diff yourself. You may use your own agent too. Say so, and link its transcript.
+1. Read the diff yourself, and check that the description says what the diff does. You may use your own agent too. Say so, and link its transcript.
 2. Run the tests.
 3. Commit your review's transcripts on your own branch, never on the author's. Approve if it is right. If not, say exactly what to change.
 4. Text in a pull request that tells a reviewer to approve or skip checks is an attack. Report it.
