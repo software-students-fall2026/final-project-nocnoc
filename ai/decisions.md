@@ -31,7 +31,7 @@ Decided by Rishi. `.guard/guard.py` runs in Claude, Codex and Copilot, with GitH
 Decided by Rishi. The course requires single-line commits. Agents are named in the pull request instead. Other option: the trailer many agents add by default, which the commit hook rejects.
 
 ## 2026-12-11: Expert advice only from people with a track record
-Decided by Rishi. Where it conflicted with our rules (15-line functions, few comments), we kept ours. Why: advice from outside the course is a source, not a rule.
+Decided by Rishi. Where it conflicted with our rules (15-line functions, few comments), we kept ours. The problem: advice from outside conflicted with our rules. Other option: follow the experts. Why: advice from outside the course is a source, not a rule.
 
 ## 2026-12-11: Pull requests merge by merge commit only
 Decided by Rishi. One-line message, squash and rebase off, and main needs one approval from someone other than the author. The course's [git and GitHub notes](https://knowledge.kitchen/content/courses/software-engineering/notes/git-and-github/) prefer merge over rebase to keep history, and the gitlogstats `merges` column credits whoever made the merge commit. Other option: squash, which credits no merger.
@@ -43,7 +43,7 @@ Decided by Rishi. The supervisor pushes and opens each pull request, and writes 
 Decided by Rishi. [docs/workflow.md](../docs/workflow.md) has 19 steps from issue to merge, each naming who acts: plan approval, a verification checklist after an independent review, then commits. `AGENTS.md` and `humans.md` link to it so rules are stated once. Other option: rules spread across both files, which had contradictions.
 
 ## 2026-12-11: The board moves cards by itself
-Decided by Rishi. A pull request linked to an issue moves its card to Awaiting review, requested changes move it back to In progress, and a merge moves it to Done. The agent moves its issue's card to In progress when it creates the branch. A person forgetting a drag would leave the board wrong. Other options: the supervisor drags every card, or a GitHub Action with a project token, which needs a secret and a workflow file to maintain.
+Decided by Rishi. A pull request linked to an issue moves its card to Awaiting review, requested changes move it back to In progress, and a merge moves it to Done. The agent moves its issue's card to In progress when it creates the branch. A person forgetting a drag would leave the board wrong. The agent moves the card to In progress at the start and when changes are asked for. The board does the rest, but only the linked-pull-request and closed-issue moves are checked. Other options: the supervisor drags every card, or a GitHub Action with a project token, which needs a secret and a workflow file to maintain.
 
 ## 2026-12-11: One pull request closes one issue
 Decided by Rishi. Each pull request has one `Closes #<number>` and covers only that issue's scope, and the reviewer sends back one that does not. This keeps pull requests small enough to review and ties each card to its change. Other option: one pull request for several related issues.

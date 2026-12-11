@@ -259,7 +259,7 @@ def check_protected_files_in_command(command):
             return deny(f"Never change {folder}")
 
     if any(name in command for name in ASK_BEFORE_CHANGING):
-        return ask("Only change this file when the task says to.")
+        return ask("Only change this file when the issue says to.")
 
     return None
 
@@ -291,7 +291,7 @@ def check_path(path, tool):
             return deny(f"Never change {folder}")
 
     if any(name in path for name in ASK_BEFORE_CHANGING):
-        return ask("Only change this file when the task says to.")
+        return ask("Only change this file when the issue says to.")
 
     return None
 

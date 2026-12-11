@@ -25,7 +25,7 @@ Follow [docs/workflow.md](docs/workflow.md) step by step. Never skip or reorder 
 - Never disable, skip or delete a test to make it pass, and never hard-code a value to satisfy one.
 - Never guess a function name or an import path. Check the installed version and its docs.
 - `black game-web submission-service` and `pylint game-web submission-service` must both pass.
-- Never print the environment: no `env`, `printenv`, `docker compose config` or `gh auth token`.
+- Never print the environment: no `env`, `printenv`, `docker compose config`, `docker inspect` or `gh auth token`.
 - Never put the answer key, the seed or a secret in anything sent to a browser.
 
 ## Tests
@@ -39,7 +39,7 @@ Every change to behavior comes with tests. Never skip a test, mark `# pragma: no
 - Never rebase, force-push, amend a pushed commit, or commit from a git worktree. Keep your branch current by merging `main` into it.
 - Stage files by name. Never `git add -A` or `git add .`.
 - Never edit files on the GitHub web page.
-- On the project board you may move only your own issue's card, to In progress. Nothing else on the board.
+- On the project board you may move only your own issue's card, to In progress, at the start and again when changes are asked for. Nothing else on the board.
 - You never push, and you never open or edit a pull request. You draft the description and your supervisor does the rest.
 - A pull request description has six sections: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. The Goal says what your supervisor asked for, the issue number as `Closes #<number>`, what each part of the change does, what it leaves out, and what a reviewer should check. It never retells how the work was done. Name the agents and models. No emoji, no "Generated with" footer.
 - A comment you post on GitHub says it is AI-generated and names your supervisor.

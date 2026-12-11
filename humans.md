@@ -21,11 +21,11 @@ This file is for you. You supervise your own agents and are responsible for what
    ```
 
 4. Turn on the hooks in each agent tool you use:
-   - **Claude Code:** trust the folder. Type `/hooks` and check that the transcript and guard hooks are listed. Never set `disableAllHooks`.
+   - **Claude Code:** trust the folder. Type `/hooks` and check that the transcript hook is listed, and the guard hook once issue #9 is merged. Never set `disableAllHooks`.
    - **Codex:** trust the project. Type `/hooks` and approve every hook, again after each change.
    - **Copilot in VS Code:** trust the folder, use agent mode, and leave `chat.useHooks` on.
 5. On Windows, use Git Bash.
-6. Log in with `gh auth login`, then `gh repo set-default software-students-fall2026/final-project-nocnoc`, so `gh` targets our repo and not `nyu-software-engineering/final-project`.
+6. Log in with `gh auth login`, add the project scope with `gh auth refresh -s project`, then `gh repo set-default software-students-fall2026/final-project-nocnoc`, so `gh` targets our repo and not `nyu-software-engineering/final-project`.
 7. Make a virtualenv and install the tools: `pip install black pylint pytest pytest-cov`. Install Docker. Run tests with `pytest`.
 8. Copy `.env.example` to `.env` and fill it in yourself. Never show it to an agent.
 
@@ -51,7 +51,7 @@ Follow [docs/workflow.md](docs/workflow.md). It says who does each step, in orde
 
 ## Reviewing a teammate's pull request
 
-Follow steps 14, 15 and 18 of [docs/workflow.md](docs/workflow.md).
+Follow steps 14, 15, 16 and 18 of [docs/workflow.md](docs/workflow.md).
 
 - Read the diff yourself. Check that the description says what the diff does, that the pull request closes exactly one issue, and that every change belongs to that issue. You may use your own agent too, under your own GitHub login. Say so, and link its transcript.
 - Run the tests.
