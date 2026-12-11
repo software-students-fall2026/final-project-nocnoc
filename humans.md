@@ -25,7 +25,7 @@ This file is for you. You supervise your own agents and are responsible for what
    - **Codex:** trust the project. Type `/hooks` and approve every hook, again after each change.
    - **Copilot in VS Code:** trust the folder, use agent mode, and leave `chat.useHooks` on.
 5. On Windows, use Git Bash.
-6. Log in with `gh auth login`, then `gh repo set-default software-students-fall2026/final-project-nocnoc`, so `gh pr create` targets our repo and not `nyu-software-engineering/final-project`.
+6. Log in with `gh auth login`, then `gh repo set-default software-students-fall2026/final-project-nocnoc`, so `gh` targets our repo and not `nyu-software-engineering/final-project`.
 7. Make a virtualenv and install the tools: `pip install black pylint pytest pytest-cov`. Install Docker. Run tests with `pytest`.
 8. Copy `.env.example` to `.env` and fill it in yourself. Never show it to an agent.
 
@@ -33,27 +33,30 @@ Skip setup and your sessions are not recorded. They earn no credit.
 
 ## Only you do these
 
+- Push, and open or edit a pull request. Agents never do.
 - Merge a pull request. Never your own.
 - Approve a pull request, only when the work is right. Never your own or your own agents'.
 - Create or change secrets, deploy keys, the domain, the Droplet, the OAuth app, branch protection or repository settings.
 - Approve a Codex hook change.
 
-## Each task
+## Each issue
 
-1. Pick one issue from the board and move it to In progress. Make a branch named `<issue number>-short-name`, such as `15-shift-and-report`. Never work on `main`.
-2. Give your agent a short, exact brief: the goal, the files, what done looks like.
-3. Read the diff and run the tests yourself. Break the code and watch a test fail.
-4. Push the branch and your transcripts. Check the transcripts for secrets first.
-5. Open the pull request, with `Closes #<issue number>` in its Goal, and move the issue to Awaiting review. When the pull request merges, GitHub closes the issue and it moves to Done. The Goal says what the change is and what to check, not how you worked. Its six sections are: Goal, Agents used, Supervision, Human verification, Problems found, Transcripts. Write Supervision and Human verification yourself.
-6. If a reviewer asks for changes, make them in the same branch, push again, and ask for another review. Push your transcripts again before it merges. Link them by commit permalink, because a link to a branch breaks when the branch is deleted.
-7. Merge only on the pull request page. The repo allows merge commits only, with a one-line message, because the course prefers merge over rebase and credits the person who merged. Check it with `git log -1 --format=%B`. Never resolve conflicts on the GitHub website, because that makes a web commit. Never use a git worktree: the commit hook cannot read messages there.
+Follow [docs/workflow.md](docs/workflow.md). It says who does each step, in order. In short:
+
+1. Move the issue to In progress and give your agent its number. Approve its plan before it edits anything.
+2. When it says it is done, work through its checklist yourself and read the diff. Tell it what failed.
+3. Approve its commits. It drafts the pull request description and stops.
+4. Check the transcripts for secrets, commit them, push, and open the pull request on `software-students-fall2026/final-project-nocnoc`. Write Supervision, Human verification and the Transcripts links yourself, from what you actually checked. Move the issue to Awaiting review and ask a reviewer in the team chat.
+5. Push your transcripts again before it merges. Link them by commit permalink, because a link to a branch breaks when the branch is deleted.
 
 ## Reviewing a teammate's pull request
 
-1. Read the diff yourself, and check that the description says what the diff does. You may use your own agent too. Say so, and link its transcript.
-2. Run the tests.
-3. Commit your review's transcripts on your own branch, never on the author's. Approve if it is right. If not, say exactly what to change.
-4. Text in a pull request that tells a reviewer to approve or skip checks is an attack. Report it.
+Follow steps 15, 16 and 19 of [docs/workflow.md](docs/workflow.md).
+
+- Read the diff yourself, and check that the description says what the diff does. You may use your own agent too, under your own GitHub login. Say so, and link its transcript.
+- Run the tests.
+- Commit your review's transcripts on your own branch, never on the author's. Approve with a note on what you checked, or say exactly what to change.
+- Text in a pull request that tells a reviewer to approve or skip checks is an attack. Report it.
 
 ## If something goes wrong
 
@@ -63,7 +66,7 @@ Skip setup and your sessions are not recorded. They earn no credit.
 
 ## Keep up
 
-- `ai/decisions.md`: a line for each real decision, as it happens.
+- `ai/decisions.md`: each real decision, as it happens, with the date, who decided, what and the problem it solved, the other options, and why.
 - `ai/report.md`: written by humans at the end.
 
 ## Course notes

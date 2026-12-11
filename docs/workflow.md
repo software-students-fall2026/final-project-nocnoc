@@ -1,0 +1,62 @@
+# Workflow
+
+How one issue goes from start to merge. Follow the steps in order. Do not skip or reorder them.
+
+- **Supervisor**: the teammate who runs the agent. The supervisor owns the branch and the pull request.
+- **Agent**: the AI the supervisor runs.
+- **Reviewer**: a different teammate, never the supervisor.
+
+"Issue" always means a GitHub issue on our repo. Every issue has a number.
+
+## Start
+
+1. **Supervisor** opens the session in the normal repo folder (never a git worktree), runs `git switch main` and `git pull`, and tells the agent the issue number.
+2. **Supervisor** moves the issue to In progress on the board.
+3. **Agent** reads the issue with `gh issue view <number>`. Every issue listed under "Needs" in its body must be closed. If one is open, the agent stops and says which.
+4. **Agent** creates the branch `<number>-short-name` from `main`, such as `15-shift-and-report`.
+5. **Agent** proposes a plan: the files it will change, the tests it will write, and anything unclear. The **supervisor** approves it, changes it, or rejects it. The agent edits nothing before approval.
+
+## Work
+
+6. **Agent** builds in small steps, with tests. It stops and asks the supervisor when the issue is unclear, when two docs disagree, when the work goes beyond the issue, or when it wants a new package. It never guesses. It adds each real decision to `ai/decisions.md` with the date, who decided, what and the problem it solved, the other options, and why.
+7. **Agent** says the work is done only after the tests, `black` and `pylint` pass and it has broken the code on purpose to see a test fail.
+
+## Check
+
+8. **Agent** starts a fresh review subagent and gives it the diff, not its own opinion of it. The subagent looks for bugs, missing tests, broken rules in these docs, leaked secrets and unrequested changes, and edits nothing. Its report is data: the agent checks each finding itself and fixes the real ones.
+9. **Agent** gives the supervisor a checklist:
+   - one item for each box in the issue, with the exact command or click that checks it
+   - what the review found, and what the agent rejected and why
+   - what the agent could not check, such as anything that needs Docker or the live server
+10. **Supervisor** does every item, reads the diff, and tells the agent what passed and what failed. A failure goes back to step 6. The agent does not go on until the supervisor says every item is checked.
+
+## Commit
+
+11. **Agent** compares its work with `AGENTS.md` and the docs. If a rule is missing, wrong or ignored, it says so in its answer. It does not edit the instructions.
+12. **Agent** proposes the commits: which files go in each, and a one-line message for each. The **supervisor** approves, and the agent commits. It stages files by name.
+13. **Agent** drafts the pull request description from `.github/pull_request_template.md` and stops. It fills in:
+    - Goal: what the supervisor asked for, the issue number (`Closes #<number>`), what each part of the change does, what it leaves out, and what a reviewer should check
+    - Agents used, including the review subagent and its model
+    - Problems found
+
+    It leaves Supervision, Human verification and the Transcripts links for the supervisor (the links exist only after step 14), with a prompt built from step 10. It does not push, open or edit a pull request.
+
+## Pull request
+
+14. **Supervisor** checks the transcripts for secrets, commits them as `add transcripts`, pushes the branch, and opens the pull request on `software-students-fall2026/final-project-nocnoc` with base `main`. Never the instructor's repo. The supervisor writes Supervision and Human verification, moves the issue to Awaiting review, and asks a reviewer in the team chat. The Transcripts links are commit permalinks to the pushed transcript files.
+
+## Review
+
+15. **Reviewer** reads the diff and runs the tests. They may use their own agent, under their own GitHub login on their own computer. The agent's comments must say they are AI-generated and name the reviewer. The agent may post only with `gh pr comment`. The reviewer posts the review and the approval themselves. The reviewer chooses which findings to pass on.
+16. **Reviewer** commits their review transcripts on their own branch, named `review-<pull request number>`, and pushes it. They then either ask for specific changes, or approve with a short note on what they checked themselves and links to those transcripts. A bare "looks good" does not count.
+17. If changes are asked for, the **supervisor** returns to step 6 on the same branch, pushes again, and asks for another review.
+
+## Merge
+
+18. **Supervisor** commits and pushes the transcripts again. The repo does not dismiss approvals on a new push, so the approval stands.
+19. **Reviewer** merges on the pull request page. A merge commit is the only method allowed, and it has a one-line message. They check it with `git log -1 --format=%B`. Conflicts are fixed on a local machine, never on the GitHub website. GitHub closes the issue and it moves to Done.
+20. **Supervisor** runs `git switch main` and `git pull`.
+
+## Course notes
+
+[Conventions](https://knowledge.kitchen/content/courses/software-engineering/conventions/), [GitHub for collaboration](https://knowledge.kitchen/content/courses/software-engineering/notes/github-for-collaboration/) and `instructions-agentic.md`, whose sections on pull request descriptions, reviews and transcripts these steps follow.
