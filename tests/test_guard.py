@@ -91,10 +91,8 @@ def test_good_command_is_allowed(command):
 @pytest.mark.parametrize(
     "command",
     [
-        "git push -u origin feature/stamps",
         "git reset --hard",
         "git clean -fd",
-        "gh pr create --title x",
         "sed -i '' s/a/b/ .claude/settings.json",
     ],
 )
@@ -167,15 +165,31 @@ def run_guard_as(tool, command):
     )
 
 
-def test_codex_push_is_left_to_its_rules_file():
-    assert run_guard_as("codex", "git push -u origin feature").returncode == 0
-
-
 def test_codex_cannot_ask_so_other_risks_are_blocked():
     assert run_guard_as("codex", "git reset --hard").returncode == 2
 
 
-def test_claude_push_asks_a_human():
-    result = run_guard_as("claude", "git push -u origin feature")
-    answer = json.loads(result.stdout)
-    assert answer["hookSpecificOutput"]["permissionDecision"] == "ask"
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push -u origin feature",
+        "gh pr create --title x",
+        "gh pr edit 42 --body x",
+        "gh pr close 42",
+    ],
+)
+def test_agent_never_pushes_or_opens_a_pull_request(command):
+    assert decision_of(run_bash(command)) == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["gh pr list --search review-requested:@me", "gh pr view 42", "gh pr diff 42"],
+)
+def test_reading_pull_requests_is_allowed(command):
+    assert run_bash(command) is None
+
+
+def test_push_exits_with_a_block_in_every_tool():
+    for tool in ("claude", "codex", "copilot"):
+        assert run_guard_as(tool, "git push -u origin feature").returncode == 2

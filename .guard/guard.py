@@ -15,7 +15,6 @@ DENY = "deny"
 ASK = "ask"
 
 HUMANS_ONLY = "Only a human does this. Stop and ask your supervisor."
-PUSH_REASON = "Pushing a branch needs your supervisor's OK."
 
 # A secret file name such as .env or id_rsa. The .env.example file is fine.
 SECRET_FILE = re.compile(
@@ -45,8 +44,9 @@ SECRET_COMMAND = re.compile(
 COMMIT_MESSAGE = re.compile(r"""-m\s*(?:"[^"]*"|'[^']*')""")
 ENV_FILE_FLAG = re.compile(r"--env-file[ =]\S+")
 
-GH_PULL_REQUEST_ACTION = re.compile(r"\bgh\b[^|;&]*\bpr\b[^|;&]*\b(merge|review)\b")
-GH_PULL_REQUEST_CREATE = re.compile(r"\bgh\b[^|;&]*\bpr\b[^|;&]*\bcreate\b")
+GH_PULL_REQUEST_ACTION = re.compile(
+    r"\bgh\b[^|;&]*?\bpr\s+(merge|review|create|edit|close|ready|reopen)\b"
+)
 GH_API_THAT_CHANGES = re.compile(
     r"\bgh\s+api\b.*\s(-X|--method|-f|-F|--field|--raw-field|--input)\b"
 )
@@ -141,7 +141,7 @@ def check_push(flags):
     if any(MAIN_BRANCH.search(flag) for flag in flags):
         return deny("Never push to main.")
 
-    return ask(PUSH_REASON)
+    return deny(HUMANS_ONLY)
 
 
 def check_commit(flags, command):
@@ -246,11 +246,6 @@ def check_github(command):
 
     if GH_SETTINGS.search(command):
         return deny(HUMANS_ONLY)
-
-    if GH_PULL_REQUEST_CREATE.search(command):
-        return ask(
-            "Open the pull request against our team repo, never the instructor's."
-        )
 
     return None
 
@@ -398,11 +393,9 @@ def main():
     if decision == DENY:
         block(reason)
 
-    # Codex cannot ask. Its rules file prompts for pushes. Block the rest.
+    # Codex cannot ask, so it blocks whatever would ask.
     if which_tool() == "codex":
-        if reason != PUSH_REASON:
-            block(f"{reason} Codex cannot ask, so a human must do this.")
-        return
+        block(f"{reason} Codex cannot ask, so a human must do this.")
 
     answer_ask(reason)
 
