@@ -1,5 +1,27 @@
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then python3 \"$(git rev-parse --show-toplevel)/.guard/guard.py\" --tool=codex; else python \"$(git rev-parse --show-toplevel)/.guard/guard.py\" --tool=codex; fi || exit 2",
+            "commandWindows": "python .guard\\guard.py --tool=codex"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.guard/check_setup.py\" --tool=codex || python \"$(git rev-parse --show-toplevel)/.guard/check_setup.py\" --tool=codex || true",
+            "commandWindows": "python .guard\\check_setup.py --tool=codex"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

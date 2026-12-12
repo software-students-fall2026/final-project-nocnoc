@@ -1,0 +1,25 @@
+prefix_rule(
+    pattern = ["git", "rebase"],
+    decision = "forbidden",
+    justification = "Never rebase. Merge main into your branch instead.",
+    match = ["git rebase main"],
+    not_match = ["git merge main"],
+)
+
+prefix_rule(
+    pattern = ["git", "pull", "--rebase"],
+    decision = "forbidden",
+    justification = "Never rebase. Use a plain git pull instead.",
+    match = ["git pull --rebase"],
+    not_match = ["git pull"],
+)
+
+# A rule matches only the start of a command, so a rule for --force would miss
+# "git push origin x --force". Agents never push, so all of it is forbidden.
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "Only a human pushes. Stop and ask your supervisor.",
+    match = ["git push --force", "git push origin x --force"],
+    not_match = ["git status"],
+)
