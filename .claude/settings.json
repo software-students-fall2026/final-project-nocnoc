@@ -30,6 +30,31 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then python3 \"${CLAUDE_PROJECT_DIR:-.}/.guard/guard.py\" --tool=claude; else python \"${CLAUDE_PROJECT_DIR:-.}/.guard/guard.py\" --tool=claude; fi || exit 2"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.guard/check_setup.py\" --tool=claude || python \"${CLAUDE_PROJECT_DIR:-.}/.guard/check_setup.py\" --tool=claude || true"
+          }
+        ]
+      }
     ]
+  },
+
+  "permissions": {
+    "deny": ["Read(/**/.env)", "Edit(/.automations/**)", "Bash(git rebase *)", "Bash(git pull --rebase *)", "Bash(git push *)", "PowerShell"]
   }
+
 }

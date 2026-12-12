@@ -47,3 +47,18 @@ Decided by Rishi. A pull request linked to an issue moves its card to Awaiting r
 
 ## 2026-12-11: One pull request closes one issue
 Decided by Rishi. Each pull request has one `Closes #<number>` and covers only that issue's scope, and the reviewer sends back one that does not. This keeps pull requests small enough to review and ties each card to its change. Other option: one pull request for several related issues.
+
+## 2026-12-12: Guard's chained-command hole gets its own issue
+Decided by Christina. Chained commands get the first verdict: I ran the guard by hand, and `git push --force origin x` gives "deny" while `git reset --hard && git push --force origin x` gives "ask". Other option: fix it in #9. Chosen to keep #9 in scope; "ask" still stops for a person. Tracked in #44.
+
+## 2026-12-12: Copilot and Codex covered by the guard hook only
+Decided by Christina. No one on our team uses Copilot or Codex, so we rely on the guard hook to block `.env` reads and `.automations/` edits for them. We found no repo-level deny file for Copilot, and we removed the Codex permission file because it's a beta feature none of us could test. Other option: keep researching or keep the untested file. Chosen because it's not worth the work for tools we don't use. If someone starts using one, they should test the hook first.
+
+## 2026-12-12: The guard blocks when it cannot run
+Decided by Christina. In Claude, and in the Mac and Linux commands for Codex and Copilot, the guard's hook command picks one Python first, then turns any failure into a block. The Windows commands for Codex and Copilot do not. The problem: the `python3 X || python X` pattern of the other hooks loses a block on a computer with no `python`, because the second half fails with a code that Claude ignores. Other option: copy that pattern. Chosen because a guard that fails silently is worse than one that stops work.
+
+## 2026-12-12: All five teammates are code owners
+Decided by Christina. Any teammate but the author can approve a change to `.github/`, `.claude/` or `.guard/`. The problem: GitHub does not let an owner approve their own pull request. Other option: two owners, which makes every such change wait for one person.
+
+## 2026-12-12: Claude's permission settings also deny git push and git rebase
+Decided by Christina. The course says to block rebase and force-push in the tool's permission settings, and our guard alone gives a chained force-push only "ask". Other option: rely on the guard only. Chosen to follow the course rule and add a second layer; agents never push anyway, so blocking all of git push costs nothing.

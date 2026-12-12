@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "if python3 -c '' 2>/dev/null; then python3 .guard/guard.py --tool=copilot; else python .guard/guard.py --tool=copilot; fi || exit 2",
+        "windows": "python .guard\\guard.py --tool=copilot",
+        "powershell": "python .guard\\guard.py --tool=copilot"
+      }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 .guard/check_setup.py --tool=copilot || python .guard/check_setup.py --tool=copilot || true",
+        "windows": "python .guard\\check_setup.py --tool=copilot",
+        "powershell": "python .guard\\check_setup.py --tool=copilot"
+      }
+    ]
+  }
+}

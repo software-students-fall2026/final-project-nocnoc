@@ -116,6 +116,23 @@ A person does this once:
 5. Create the production GitHub OAuth app with the production callback URL. If the repo is private, add a read-only deploy key so the Droplet can `git pull`.
 6. Add the five secrets to the repository.
 
+## Branch protection
+
+A person turns these on in the repository's Settings, Rules, Rulesets, in the ruleset for `main`. Agents never change them.
+
+| Setting | Value |
+| --- | --- |
+| Require a pull request before merging | On |
+| Required approvals | 1 |
+| Allowed merge methods | Merge commit only |
+| Block force pushes | On |
+| Restrict deletions | On |
+| Require review from Code Owners | On |
+
+Turn on "Require review from Code Owners" only after `.github/CODEOWNERS` is on `main`.
+
+`.github/CODEOWNERS` names who must approve a change to `.github/`, `.claude/` or `.guard/`. An owner cannot approve their own pull request, so each folder needs at least two.
+
 ## Course notes
 
 [Containers](https://knowledge.kitchen/content/courses/software-engineering/notes/containers/), [continuous integration](https://knowledge.kitchen/content/courses/software-engineering/notes/continuous-integration/) and [deployment](https://knowledge.kitchen/content/courses/software-engineering/notes/deployment/).
