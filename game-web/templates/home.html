@@ -4,6 +4,7 @@
 
 {% block content %}
 <p>Signed in as {{ username }}.</p>
+<p><a href="{{ url_for('lounges.show_lounges') }}">Peer Review</a></p>
 <form method="post" action="{{ url_for('login.sign_out') }}">
   <button type="submit">Sign out</button>
 </form>

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block window_title %}Faculty lounge{% endblock %}
+
+{% block content %}
+<h1>Peer Review</h1>
+<h2>Open a Lounge</h2>
+{% if error %}
+<div class="message-box" role="alert">{{ error }}</div>
+{% endif %}
+<form method="post" action="{{ url_for('lounges.upload_texts') }}" enctype="multipart/form-data" novalidate>
+  <p><label>Texts to guess (.json) <input type="file" name="texts" accept=".json,application/json" required></label></p>
+  <p><button type="submit">Open a Lounge</button></p>
+</form>
+<h2>Join a Lounge</h2>
+{% if join_error %}
+<div class="message-box" role="alert">{{ join_error }}</div>
+{% endif %}
+<form method="post" action="{{ url_for('lounges.join') }}" novalidate>
+  <p><label>Lounge code <input type="text" name="code" value="{{ code }}" maxlength="4" autocomplete="off" required></label></p>
+  <p><button type="submit">Join</button></p>
+</form>
+<p><a href="{{ url_for('players.show_home') }}">Back to the game</a></p>
+{% endblock %}
