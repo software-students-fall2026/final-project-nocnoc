@@ -37,7 +37,7 @@ Skip setup and your sessions are not recorded. They earn no credit.
 - Write Supervision and Human verification. Your agent opens the pull request only after you say yes to the whole description.
 - Merge a pull request. Never your own, except the review transcripts pull request (R6).
 - Approve a pull request, only when the work is right. Never your own or your own agents'.
-- Create or change secrets, deploy keys, the domain, the Droplet, the OAuth app, branch protection or repository settings.
+- Create or change secrets, deploy keys, the domain, the Droplet, branch protection or repository settings.
 - Approve a Codex hook change.
 
 ## Each issue

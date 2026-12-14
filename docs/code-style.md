@@ -4,11 +4,11 @@ Write code so a tired teammate can read it top to bottom without stopping. This 
 
 ## Shape
 
-- One job per function and per file. A function is at most 15 lines. If it is longer, name the parts and split it.
+- One job per function and per file. A function is at most 15 lines of code, not counting blank lines. If it is longer, name the parts and split it.
 - Nest at most two levels. Use an early `return` to get the odd case out of the way.
 - One statement per line. No `a and b or c`, no walrus, no `lambda` except as a sort key.
 - A comprehension has one `for`, at most one `if`, and fits on one line. Otherwise write a loop.
-- Turn a complex expression into a named helper. Inline a helper that has one caller.
+- Turn a complex expression into a named helper. Split out a part when it has its own job and a name that says more than its body, even if one function calls it. Inline a helper whose name only repeats its body.
 - Return a value instead of changing one passed in. Never use a mutable default argument. Default to `None`.
 - Make the smallest change that works.
 - Keep input and output (database, HTTP, files) in thin functions. Test the logic with plain data.
@@ -50,7 +50,7 @@ Blank lines show the steps of a function, the way paragraphs show the steps of a
 
 Pitfalls for each package are in [library-rules.md](library-rules.md). These are habits.
 
-- **Flask.** Create the app only in `create_app()`. Create extensions with no app at the top of a file, such as `oauth = OAuth()`, and call `init_app(app)` inside the factory. Use `current_app`, never import the app. One blueprint for each area. Put `login_required` and the ownership check on the route itself, where they can be seen, never in hidden config. Choose settings before the app is built, and pass a test config as a dict.
+- **Flask.** Create the app only in `create_app()`. Create any extension with no app at the top of a file, and call `init_app(app)` inside the factory. Use `current_app`, never import the app. One blueprint for each area. Put `login_required` and the ownership check on the route itself, where they can be seen, never in hidden config. Choose settings before the app is built, and pass a test config as a dict.
 - **Edges.** Check outside data where it enters: the form, the upload, the YAML file. Inside, trust it.
 - **Jinja.** One `base.html` with blocks. Repeated markup is a macro. A piece htmx swaps is its own small file. Work things out in Python. A template shows values and does not calculate.
 - **htmx.** Put the `hx-*` attributes on the element they change, so looking at it shows what it does. Endpoints return HTML, never JSON. State lives on the server or in the page. Only visual state, like an open menu, lives in JavaScript.
@@ -66,27 +66,23 @@ Hard to read:
 
 ```python
 def f(p, s):
-    return (10 if p["d"] == s["d"] and p.get("r") == s.get("r") else 5 if p["d"] == s["d"] else 0)
+    return (0 if p.get("a") else 10 if p["d"] == s["d"] else 0)
 ```
 
 Easy to read:
 
 ```python
 POINTS_FOR_MATCH = 10
-POINTS_FOR_WRONG_REASON = 5
 
 
 def score_policy_points(stamp, policy_says):
+    if stamp.get("is_automatic"):
+        return 0
+
     if stamp["decision"] != policy_says["decision"]:
         return 0
 
-    if stamp["decision"] == "graded":
-        return POINTS_FOR_MATCH
-
-    if stamp.get("reason") == policy_says["reason"]:
-        return POINTS_FOR_MATCH
-
-    return POINTS_FOR_WRONG_REASON
+    return POINTS_FOR_MATCH
 ```
 
 ## Sources

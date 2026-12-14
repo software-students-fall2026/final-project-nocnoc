@@ -90,6 +90,21 @@ button:focus-visible {
   outline-offset: -4px;
 }
 
+input:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: -3px;
+}
+
+input[type="text"],
+input[type="password"] {
+  padding: 2px 3px;
+  background: var(--white);
+  border: none;
+  border-radius: 0;
+  box-shadow: var(--sunken);
+  color: var(--ink);
+}
+
 .monitor {
   max-width: 960px;
   aspect-ratio: 4 / 3;

@@ -8,7 +8,7 @@ The player is never told to catch AI. The Day 0 memo says: "Your job is to enfor
 
 The game has a retro early-2000s office look: a desk with a computer running the Windows XP Classic theme. A very modern problem inside an old-school frame is the point. All students, courses, books and essays are fictional.
 
-Players sign in with GitHub. The game keeps their stats.
+Players make an account with a username and a password. The game keeps their stats.
 
 ## Two modes
 
@@ -85,9 +85,9 @@ Staff papers carry a Staff tag instead of a student ID. The rulebook says staff 
 
 ### Referral reasons
 
-One reason for each rule in force: Late, Not my course, Not on roster, Over limit, AI phrase, Detector at 80% or more, Fake citation.
+Each rule in force has its own reason for a referral: Late, Not my course, Not on roster, Over limit, AI phrase, Detector at 80% or more, Fake citation. The player's REFERRED stamp carries no reason. It matches the policy whenever the policy refers the paper, whichever rule it broke.
 
-**Suspected AI (no proof)** is a judgment call, always available. No rule ever gives it, so it never matches the policy's reason. Use it on a paper the policy grades. It is the only way to act on AI the policy misses. On a paper the policy refers, it counts as a referral with the wrong reason.
+**Suspecting AI with no proof** is a judgment call, always available: refer a paper the policy grades. It goes against the policy, and it is the only way to act on AI the policy misses.
 
 ### Papers that are obviously AI but break no rule
 
@@ -125,8 +125,7 @@ Every stamp changes the three meters.
 
 | The stamp | Points |
 | --- | --- |
-| Matches what the policy says, with the right reason (or the paper is graded) | +10 |
-| Matches what the policy says, but the reason is wrong | +5 |
+| Matches what the policy says | +10 |
 | Goes against the policy | 0 |
 
 **Patience.** A stamp against the policy costs 1. Any other stamp costs nothing. Defying the Dean always costs Patience, because the Dean only sees broken procedure. With 3 Patience you can defy twice safely, because the third defy brings it to 0. Each fruit basket you buy adds one more. There are six hard choices in the story, so you cannot save every student. When Patience reaches 0 the shift ends at once, the report card is shown, and you are fired.
@@ -271,7 +270,7 @@ An office desk with a computer monitor on it. The monitor shows a plain blue des
 
 | Screen | What is on it |
 | --- | --- |
-| Title | Logo and Sign in with GitHub |
+| Title | Logo, the sign-in form and a link to make an account |
 | Character creator | Your name, an avatar and a title chosen from fixed lists. Cosmetic only. |
 | Campus map | The desktop on the monitor, with an icon for each place. It is the menu, and each place opens its screen in a window. Dean's office: the memo. Your office: the shift. Registrar: the report card. Faculty lounge: the shop and Lounges. Library: your profile and stats. |
 | Memo | An email from the Dean in a window, with a typewriter effect |
@@ -319,6 +318,7 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `.window` | A grey window, with `.title-bar` and then `.window-body` inside |
 | `.message-box` | A raised panel with a round red × icon, used for errors. The error box `#error-box` is one. `game.js` shows it when a response fails or the server cannot be reached, and clears it after the next successful request. |
 | `button` | Grey and raised, sunken while pressed, with a dotted outline on keyboard focus |
+| `input[type="text"]`, `input[type="password"]` | A white, sunken text field with square corners and a dotted outline on keyboard focus. Forms have `novalidate`, so every error is ours, in a `.message-box`, never the browser's own bubble. |
 
 **Rules.**
 - Bevels come from `box-shadow: var(--raised)` or `var(--sunken)`, never from borders or images. Windows, panels and buttons have square corners. Only the monitor and round icons, such as the error icon, are rounded.

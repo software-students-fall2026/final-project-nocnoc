@@ -5,6 +5,7 @@ import pytest
 import responses
 
 from app import create_app
+from app.login import DATABASE, new_player
 
 INLINE_ATTRIBUTE = re.compile(
     r"""
@@ -38,10 +39,15 @@ def make_client(app):
 
 
 @pytest.fixture(name="sign_in")
-def make_sign_in(client):
-    def sign_in(github_id):
+def make_sign_in(app, client):
+    def sign_in(username):
+        token = f"token-for-{username}"
+        player = {"username": username, "password_hash": "not-a-real-hash"}
+        players = app.config["MONGO_CLIENT"][DATABASE]["players"]
+        players.insert_one({**player, "session_token": token, **new_player()})
         with client.session_transaction() as session:
-            session["github_id"] = github_id
+            session["username"] = username
+            session["session_token"] = token
 
     return sign_in
 

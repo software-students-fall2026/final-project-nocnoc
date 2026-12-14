@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block window_title %}Homework, Please{% endblock %}
+
+{% block content %}
+<p>Signed in as {{ username }}.</p>
+<form method="post" action="{{ url_for('login.sign_out') }}">
+  <button type="submit">Sign out</button>
+</form>
+{% endblock %}

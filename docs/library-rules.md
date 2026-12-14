@@ -1,6 +1,6 @@
 # Library rules
 
-Mistakes agents make with the packages we use, and what to do instead. Checked against official docs and release notes on 2026-12-11. Versions: Flask 3.1, Werkzeug 3.1, Jinja2 3.1, gunicorn 27, htmx 2.0, Caddy 2.11, Authlib 1.9, pymongo 4.20, pydantic 2.14, PyYAML 6.0, mongomock 4.3.
+Mistakes agents make with the packages we use, and what to do instead. Checked against official docs and release notes on 2026-12-11. Versions: Flask 3.1, Werkzeug 3.1, Jinja2 3.1, gunicorn 27, htmx 2.0, Caddy 2.11, pymongo 4.20, pydantic 2.14, PyYAML 6.0, mongomock 4.3.
 
 Never guess a function name or an import path. Check the installed version and the docs. Doc indexes written for agents: [PyMongo](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/llms.txt), [pydantic](https://docs.pydantic.dev/latest/llms.txt), [Docker](https://docs.docker.com/llms.txt), [GitHub](https://docs.github.com/llms.txt). For htmx use [htmx.org/docs](https://htmx.org/docs/) only, because `four.htmx.org/llms.txt` describes htmx 4.
 
@@ -12,7 +12,7 @@ Never guess a function name or an import path. Check the installed version and t
 - Never write a secret key in code or fall back to a default. Do `app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]`, so a missing key stops the app.
 - Never leave the cookie settings at their defaults. Do set `SESSION_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True` and `SESSION_COOKIE_SAMESITE="Lax"`.
 - Never expect `PERMANENT_SESSION_LIFETIME` to apply by itself. Do set `session.permanent = True` at sign-in.
-- Never use a global app or test client. Do make a fixture with `create_app({"TESTING": True})` and `app.test_client()`. Fake a signed-in player with `client.session_transaction()`.
+- Never use a global app or test client. Do make a fixture with `create_app({"TESTING": True})` and `app.test_client()`. Fake a signed-in player with the `sign_in` fixture, which also creates the player, or with `client.session_transaction()`.
 - Never write `app = ProxyFix(app)` or import from `werkzeug.contrib`. Do `from werkzeug.middleware.proxy_fix import ProxyFix` and `app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)`. Keep every count at 1, because Caddy is the only proxy, and use it only in game-web.
 
 ## gunicorn
@@ -44,13 +44,14 @@ Never guess a function name or an import path. Check the installed version and t
 - Never put `http://` or `:80` before the site address, or `tls internal` in production. Do use the bare `{$DOMAIN}`.
 - Never add `'unsafe-inline'` or `'unsafe-eval'` to the CSP.
 
-## Authlib
+## Passwords (werkzeug.security)
 
-- Never `from authlib.flask.client import OAuth`. It no longer exists. Do `from authlib.integrations.flask_client import OAuth`.
-- Never add another OAuth package, build or compare the `state` by hand, or ask for any scope. Do call `authorize_redirect`, then `authorize_access_token`.
-- Never pass `cache=` to `OAuth`. Authlib before 1.6.6 had an account-takeover CVE (CVE-2025-68158). Pin `Authlib>=1.6.6`.
-- Never store the access token. Keep only `github_id` in the session. Use the numeric `id`, never the login, which can change.
-- Never let the callback crash. Do catch `OAuthError` and redirect to `/login`.
+- Never hash a password with `hashlib`, add a password package, or pass `method=` to `generate_password_hash`. Do `from werkzeug.security import generate_password_hash, check_password_hash` and keep the default, scrypt.
+- Never compare hashes with `==`. Do `check_password_hash(stored_hash, password)`.
+- Never skip the hash check for an unknown username. Do check the password against a fixed dummy hash, so an unknown name takes as long and gets the same message as a wrong password.
+- Never store, log, flash or put a password in the session. Keep only `username` and `session_token` in the session.
+- Never send `password_hash` or `session_token` to a template or the browser. Build a view with only the fields shown.
+- Never trust the session on its own. `login_required` checks its `session_token` against the player on every request, so sign-out can end it. Never add a route that skips `refuse_other_websites`, which refuses `POST`s from other sites.
 
 ## pymongo
 
@@ -60,9 +61,9 @@ Never guess a function name or an import path. Check the installed version and t
 - Never compare a high score in Python. Do `{"$max": {"stats.best_score": points}}` with `$inc` in one update.
 - Never put request data in a field path, such as `f"stats.endings_reached.{name}"`. Take the key from a fixed list.
 - Never put an unchecked request value in a query. `{"$ne": null}` matches everything. Check it with pydantic as a plain `str` or `int` first.
-- Never filter a player's data without `{"github_id": session["github_id"]}`. Never turn input into an `ObjectId` without `try/except InvalidId`.
+- Never filter a player's data without `{"username": session["username"]}`. Never turn input into an `ObjectId` without `try/except InvalidId`.
 - Never send a whole run, paper or Lounge document to a template or the browser. It holds the answer key, the seed and `is_ai`. Build a view from `shown_to_player` only.
-- Never trust app code for uniqueness or expiry. Do create the indexes at startup: unique `github_id`, unique Lounge `code`, and a TTL on `delete_after`. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
+- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; unique Lounge `code` and a TTL on `delete_after` at startup. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
 - Never make a `MongoClient` inside a request. Make one in `create_app()`.
 
 ## mongomock

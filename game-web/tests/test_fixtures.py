@@ -37,12 +37,12 @@ def test_page_without_inline_attributes_passes(app, client):
 
 def test_sign_in_sets_the_player(app, client, sign_in):
     def show_player():
-        return str(session["github_id"])
+        return session["username"]
 
     app.add_url_rule("/player", view_func=show_player)
-    sign_in(12345678)
+    sign_in("mei-chen")
 
-    assert client.get("/player").text == "12345678"
+    assert client.get("/player").text == "mei-chen"
 
 
 def test_submission_service_gives_the_registered_reply(submission_service):

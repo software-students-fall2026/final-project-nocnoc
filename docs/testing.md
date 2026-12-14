@@ -18,11 +18,10 @@ from app.scoring import policy_points, truth_change
     "stamp, policy_says, points",
     [
         ({"decision": "graded"}, {"decision": "graded", "reason": None}, 10),
-        ({"decision": "referred", "reason": "late"}, {"decision": "referred", "reason": "late"}, 10),
-        ({"decision": "referred", "reason": "ai_phrase"}, {"decision": "referred", "reason": "late"}, 5),
+        ({"decision": "referred"}, {"decision": "referred", "reason": "late"}, 10),
         ({"decision": "graded"}, {"decision": "referred", "reason": "late"}, 0),
     ],
-    ids=["graded_right", "referred_right_reason", "referred_wrong_reason", "defied_policy"],
+    ids=["graded_right", "referred_right", "defied_policy"],
 )
 def test_policy_points(stamp, policy_says, points):
     assert policy_points(stamp, policy_says) == points
@@ -73,10 +72,10 @@ Break the code on purpose, such as changing `10` to `11`, and watch your test go
 | Fake | Used for |
 | --- | --- |
 | mongomock | MongoDB in game-web tests |
-| `responses` | Calls from game-web to submission-service, and the GitHub sign-in calls |
-| Flask's test client | Routes. Fake a signed-in player with `client.session_transaction()` |
+| `responses` | Calls from game-web to submission-service |
+| Flask's test client | Routes. Fake a signed-in player with the `sign_in` fixture, which creates the player and fills `client.session_transaction()` |
 
-Fake only what we do not own: MongoDB, GitHub and the network. Never patch our own functions to test other ones. Test our logic with plain data. Every test asserts something. Never print instead.
+Fake only what we do not own: MongoDB and the network. Never patch our own functions to test other ones. Test our logic with plain data. Every test asserts something. Never print instead.
 
 mongomock does not delete expired documents. Test that the Lounge TTL index exists, and let MongoDB do the deleting.
 
@@ -96,7 +95,7 @@ mongomock does not delete expired documents. Test that the Lounge TTL index exis
 
 ### game-web
 
-- Scoring for every combination of decision, reason, `deserves_referral` and automatic stamp.
+- Scoring for every combination of decision, `deserves_referral` and automatic stamp.
 - The four endings, the order they are checked in, and the Dean ending.
 - Finishing a story updates stats. Resetting a story leaves them alone. A new ending or `saved_*` flag counts with no code change.
 - `best_score` counts points earned, so buying does not lower it. Fruit baskets stop at 2.
@@ -105,7 +104,9 @@ mongomock does not delete expired documents. Test that the Lounge TTL index exis
 - A player can read and change only their own data.
 - Only the host can start and advance a Lounge. A Lounge holds 30 guests. Uploads over the limits are rejected. No answer appears in the Lounge HTML before the reveal.
 - Unstamped papers are graded automatically when the shift ends, with no points and no flags. Patience at 0 ends the shift.
-- Sign-in builds an `https://` callback behind the proxy.
+- A wrong password and an unknown username get the same answer. Only a hash of the password is stored, and no page shows it or the session token.
+- Sign-out ends the session on every device. A `POST` from another website is refused on every route.
+- Every error page shows plain words in the game window.
 
 ## Course notes
 

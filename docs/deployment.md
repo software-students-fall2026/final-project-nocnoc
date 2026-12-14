@@ -40,7 +40,8 @@ The Content-Security-Policy allows only our own files. The pages therefore conta
 | Droplet | Automatic security updates are on. |
 | Containers | Each Dockerfile runs the app as a non-root user. |
 | MongoDB | A user and password are required. game-web connects as an app user with rights on the game database only, not as root. |
-| Session | The cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days. `SECRET_KEY` is long and random. |
+| Session | The cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days after the last visit. Its `session_token` is checked against the player on every request, so sign-out ends it on every device. `SECRET_KEY` is long and random. |
+| Other websites | Every `POST` from another site is refused with 403, by its `Sec-Fetch-Site` and `Origin` headers. |
 | Domain | A name we own, not a subdomain of a shared parent domain, so `SameSite` protects it. |
 | Secrets | Only in GitHub Actions secrets and the Droplet's `.env`. Never in the repository, a prompt or a transcript. |
 | Uploads | Size and count limits, `.json` only, always shown as plain text. |
@@ -91,19 +92,14 @@ Entered by a person in the repository's GitHub Actions secrets. Agents never see
 | `MONGO_ROOT_USER`, `MONGO_ROOT_PASSWORD` | mongo | The database's root login, used only to create the app user |
 | `MONGO_APP_USER`, `MONGO_APP_PASSWORD` | mongo init script | The app user game-web connects as |
 | `SUBMISSION_URL` | game-web | submission-service address (`http://submission-service:8000`) |
-| `GITHUB_CLIENT_ID` | game-web | From the GitHub OAuth app |
-| `GITHUB_CLIENT_SECRET` | game-web | From the GitHub OAuth app |
 
 ## Local setup
 
-Signing in needs a GitHub OAuth app, so each person who runs the game locally creates their own:
+1. Copy `.env.example` to `.env`, and fill in your own values.
+2. Run `docker compose up`.
+3. Open `http://localhost:8000` in Chrome or Firefox and make an account. Safari refuses the `Secure` session cookie on plain `http://localhost`.
 
-1. GitHub, Settings, Developer settings, OAuth Apps, New OAuth App.
-2. Callback URL: `http://localhost:8000/auth/callback`.
-3. Copy `.env.example` to `.env`, and fill in the client id and secret from that app.
-4. Run `docker compose up`.
-
-The production app is separate: its callback URL is `https://<DOMAIN>/auth/callback` and its secret lives only in the Droplet's `.env`. A laptop never holds it.
+Local accounts live only in your local MongoDB. The production database and its `.env` never leave the Droplet.
 
 ## One-time setup of the Droplet
 
@@ -113,7 +109,7 @@ A person does this once:
 2. Create a deploy user, clone the repo for it, and add its public key with the forced `command=` for `deploy.sh`.
 3. Put `.env` next to `docker-compose.prod.yml`.
 4. Point the domain at the Droplet's IP.
-5. Create the production GitHub OAuth app with the production callback URL. If the repo is private, add a read-only deploy key so the Droplet can `git pull`.
+5. If the repo is private, add a read-only deploy key so the Droplet can `git pull`.
 6. Add the five secrets to the repository.
 
 ## Branch protection

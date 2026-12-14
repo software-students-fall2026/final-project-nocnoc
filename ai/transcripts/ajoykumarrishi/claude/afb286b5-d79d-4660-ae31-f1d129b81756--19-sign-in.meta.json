@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-14T18:22:45+00:00",
+  "branches": [
+    "19-sign-in"
+  ],
+  "tool": "claude",
+  "session_id": "afb286b5-d79d-4660-ae31-f1d129b81756",
+  "git_user_name": "ajoykumarrishi",
+  "git_user_email": "rishi.ajoykumar9@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-nocnoc.git",
+  "last_saved": "2026-12-14T20:22:43+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "afb286b5-d79d-4660-ae31-f1d129b81756.jsonl",
+  "source_sha256": "4b3d2915001a4e971a2dfcdc1e564d6c520d71e3e83132827b3632cc36556c74",
+  "copy": {
+    "records": 1757,
+    "skipped": 795,
+    "shortened": 79,
+    "redacted": 25,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 22
+}

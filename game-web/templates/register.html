@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block window_title %}Create an account{% endblock %}
+
+{% block content %}
+{% if error %}
+<div class="message-box" role="alert">{{ error }}</div>
+{% endif %}
+<form method="post" action="{{ url_for('login.register') }}" novalidate>
+  <p><label>Username <input type="text" name="username" value="{{ username }}" autocomplete="username" maxlength="20" required></label></p>
+  <p>3 to 20 letters or numbers. You can use - and _ too. You can not change it later.</p>
+  <p><label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label></p>
+  <p>At least 8 letters, numbers or symbols. If you forget it, nobody can get it back, so write it down!</p>
+  <p><button type="submit">Create account</button></p>
+</form>
+<p><a href="{{ url_for('login.show_title') }}">Back to sign in</a></p>
+{% endblock %}

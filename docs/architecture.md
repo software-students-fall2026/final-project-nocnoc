@@ -12,8 +12,6 @@ flowchart LR
   C --> G[game-web]
   G -->|HTTP, internal| S[submission-service]
   G --> M[(MongoDB)]
-  B -->|sign in| GH[GitHub]
-  G -->|sign in| GH
 ```
 
 | Container | What it is | Public | Job |
@@ -27,23 +25,60 @@ flowchart LR
 - submission-service has no database. It reads its content from files at startup and keeps it in memory (a few KB).
 - Only game-web talks to MongoDB, as an app user with rights on the game database only.
 - The browser never receives an answer key. Answer keys stay on the server.
-- game-web applies werkzeug's `ProxyFix(x_proto=1, x_host=1)`, so Flask knows the request came over HTTPS and sign-in builds an `https://` callback.
+- game-web applies werkzeug's `ProxyFix(x_proto=1, x_host=1)`, so Flask knows the request came over HTTPS and builds `https://` URLs, and the cross-site check compares `Origin` with the real address. This trusts `X-Forwarded-Proto` and `X-Forwarded-Host`, which is safe only because Caddy is the one way in: game-web publishes no port, and Caddy replaces those headers rather than passing on a visitor's.
 
 ## 2. Sign-in
 
-Sign-in is GitHub OAuth through Authlib. We store no passwords and request no email.
+Players make an account with a username and a password. There is no third-party sign-in and no email.
 
-1. `GET /login` redirects to GitHub.
-2. GitHub redirects to `GET /auth/callback`. Authlib exchanges the code and checks the state value.
-3. game-web reads the GitHub user (`id`, `login`) and creates or updates the player, keyed by `github_id`. The players collection has a unique index on `github_id`.
-4. game-web stores the `github_id` in Flask's signed session cookie.
-5. `POST /logout` clears the session.
+1. `GET /login` is the Title screen: a sign-in form, and a link to `GET /register`, the form that makes an account.
+2. `POST /register` checks the username and password, creates the player with a hash of the password and a random `session_token`, and signs them in. A taken username or a rule broken shows the form again with the reason.
+3. `POST /login` checks the password against the stored hash. A wrong password and an unknown username get the same message and the same work, so the sign-in form does not reveal which usernames exist. The register form has to say when a name is taken, so it does.
+4. Signing in clears the session and stores the `username` and the player's `session_token` in Flask's signed session cookie. Signing in again, on another device, keeps the same token, so both stay signed in.
+5. `POST /logout` gives the player a new `session_token`, which signs them out on every device, clears the session and goes back to `/login`.
 
-The session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days (`session.permanent` is set at sign-in). Authlib is pinned at 1.6.6 or later. Every change that the player chooses to make is a `POST`, so other sites cannot trigger it. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
+| Field | Rule |
+| --- | --- |
+| Username | 3 to 20 characters: lowercase letters, digits, `_` and `-`. Stored lowercase, so `Mei` and `mei` are the same player. It never changes, because every query is keyed on it. |
+| Password | At least 8 characters, at most 128, with no other rules. Stored only as a hash from werkzeug's `generate_password_hash`, and checked with `check_password_hash`. |
 
-A small `login_required` decorator reads the session. Every page and endpoint needs sign-in, except `/login`, `/auth/callback`, `/health` and static files. Every database query uses the `github_id` from the session, never an id from the URL.
+The players collection has a unique index on `username`, created just before a player is saved, so the app still starts and `/health` still answers while MongoDB is down. Two people who register the same name at once both pass the check, and the index refuses the second.
 
-Production has its own GitHub OAuth app with the callback `https://<DOMAIN>/auth/callback`. Each person who runs the game locally has their own app with `http://localhost:8000/auth/callback`. Cookie settings differ in a dev config, because `SESSION_COOKIE_SECURE` breaks sign-in over plain `http://localhost` in some browsers.
+Every message a player sees is plain enough for a five-year-old, with no technical words, and may have a little office flavour, such as "Another teacher already has that name." Messages have no apostrophes or quotes, because Jinja escapes them and the tests look for the message as written.
+
+There is no password reset or change, because the game has no email: a forgotten password means a new account. There is no limit on wrong passwords. Both are accepted risks for a class project, recorded in `ai/decisions.md`.
+
+The session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days after the player's last visit (`session.permanent` is set at sign-in, and Flask renews the cookie on every request). Flask signs it but keeps nothing on the server, so on its own it could not be taken back. That is why `login_required` looks up the player on every request and checks that the cookie's `session_token` matches: sign-out, a deleted player and a name registered again by someone else all end an old cookie at once.
+
+Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
+
+An error page, such as 403, 404, 405, 413 or a crash (500), is `templates/error.html`: the game window with plain words in a `.message-box` and a link back to the game, never Flask's own page.
+
+A small `login_required` decorator checks the session against the players collection. Every page and endpoint needs sign-in, except `/login`, `/register`, `/health` and static files. Every database query uses the `username` from the session, never a name from the URL or a form, except the sign-in and register forms themselves.
+
+There is no dev config: Chrome and Firefox accept the `Secure` cookie on `http://localhost`, and Safari does not, so sign in locally with Chrome or Firefox.
+
+### Building on sign-in
+
+Every later game-web issue relies on what sign-in guarantees. Each guarantee has a test in `game-web/tests/test_login.py`. If your issue changes one, change the test, this section and `app/login.py` in the same pull request, and say so in its Goal.
+
+| Guarantee | How to use it | Pinned by |
+| --- | --- | --- |
+| Every route needs sign-in, except the public ones listed above | Put `@login_required`, from `app.login`, under the route decorator | `test_every_route_but_the_public_ones_needs_sign_in`, which visits every route the app registers. A new public route goes in its `PUBLIC_ENDPOINTS` and in the list above, with the reason. |
+| The session holds only `username` and `session_token` | Read `session["username"]`. Keep everything else in MongoDB. | `test_session_holds_only_the_username_and_token` |
+| One players collection, in the `homework` database | `players_collection()`, from `app.login`, filtered on `{"username": session["username"]}` | The tests in `test_login.py` read `homework` directly, so a rename fails them |
+| Behind `login_required`, the player always exists and the cookie is current | Read the player without checking for `None`. Sign-out ends every device. | `test_session_that_matches_no_player_is_signed_out`, `test_sign_out_ends_the_session_on_every_device`, `test_old_cookie_cannot_open_a_new_account_with_the_same_name` |
+| Another website cannot send any of our `POST`s | Nothing to do: the check runs before every route. Never add a route that skips it. | `test_every_post_refuses_other_websites`, which sends every `POST` route the app registers from another site |
+| Registering creates every field in [A player](#a-player), with `character` and `story_run` null, every stat 0, `endings_reached` empty and `lounge_guesses` at 0 of 0 | Update fields with `$set` and `$inc`. Never add a field that is not in `new_player()`. | `test_register_creates_a_player_with_every_stat_at_zero` |
+| Signing in changes nothing in the player | Your fields keep their values across sign-ins | `test_signing_in_changes_nothing_in_the_player` |
+| `password_hash` and `session_token` never reach a page | Never send a whole player to a template. Pick the fields you show. | `test_no_page_shows_the_password_hash_or_token` |
+| Every error page, a crash included, is plain words in the game window | `abort(<code>)`. Add a message to `ERROR_MESSAGES` in `app/__init__.py` for a new code. The 403 message does not say why, so any refusal can use it. | `test_error_pages_are_plain_words_in_the_game_window`, `test_a_crash_shows_plain_words_in_the_game_window` |
+
+A new player field goes in `new_player()` and the shape test, and in the table under [A player](#a-player). Players who registered before it existed do not have it, so read it with a default.
+
+`login_required` answers a signed-out request with a plain redirect to `/login`. An htmx request follows that redirect and would swap the Title screen into its target, so the first polling screen (#40) must send htmx requests to `/login` another way, and add a test here.
+
+In tests, `sign_in("mei-chen")` creates the player, with every field of `new_player()` and a fake hash and token, and signs the test client in. Change the player with `$set` afterwards to set up a test.
 
 ## 3. Data
 
@@ -51,8 +86,9 @@ Production has its own GitHub OAuth app with the callback `https://<DOMAIN>/auth
 
 ```yaml
 player:
-  github_id: 12345678
-  github_login: mei-chen
+  username: mei-chen            # unique, lowercase, never changes
+  password_hash: "scrypt:..."   # server only
+  session_token: "..."          # server and the signed cookie only; replaced at sign-out
   character:
     name: Professor Chen
     avatar: glasses
@@ -71,12 +107,16 @@ player:
   story_run: null               # filled in while a story is being played
 ```
 
-| Event | What changes |
-| --- | --- |
-| Start a story | `story_run` is created. An unfinished run is replaced and adds nothing to the stats. |
-| Finish a story | One `update_one`, filtered on the run's stage being `ended`: `stories_finished` +1, `endings_reached.<ending>` +1, `best_score` set to the higher of old and `points_earned`, `students_saved` plus the run's `saved_*` flags, `students_wrongly_referred` plus the run's count, and `story_run` becomes null. Filtering on the stage means a double click counts once. |
-| Reset story | `story_run` becomes null. Stats stay as they are. |
-| A Lounge finishes | `lounge_guesses.correct` and `lounge_guesses.total` go up. A host does not guess, so a host cannot pad them. |
+| Event | Issue | What changes |
+| --- | --- | --- |
+| Register | #19 | The player is created with every field, as in [Building on sign-in](#building-on-sign-in). Signing in changes nothing. |
+| Choose a character | #37 | `character` is set from null to `name`, `avatar` and `title`. |
+| Start a story | #21 | `story_run` is created. An unfinished run is replaced and adds nothing to the stats. |
+| Finish a story | #32 | One `update_one`, filtered on the run's stage being `ended`: `stories_finished` +1, `endings_reached.<ending>` +1, `best_score` set to the higher of old and `points_earned`, `students_saved` plus the run's `saved_*` flags, `students_wrongly_referred` plus the run's count, and `story_run` becomes null. Filtering on the stage means a double click counts once. |
+| Reset story | #34 | `story_run` becomes null. Stats stay as they are. |
+| A Lounge finishes | #41 | `lounge_guesses.correct` and `lounge_guesses.total` go up. A host does not guess, so a host cannot pad them. |
+
+The profile (#34) and the leaderboard (#36) only read these fields.
 
 ### A story run
 
@@ -116,7 +156,7 @@ story_run:
         grievance: "Formal English is not a crime. It's her third language."
         if_graded_set_flags: [saved_mei, mei_graded]
         if_referred_set_flags: [mei_referred]
-      your_stamp: null            # becomes {decision: graded} or {decision: referred, reason: detector}
+      your_stamp: null            # becomes {decision: graded} or {decision: referred}
   filing_cabinet:                 # papers already stamped, kept for comparing
     - {id: p7f3a9, day: 1, student: Mei Chen, excerpt: "..."}
   ending: null
@@ -161,20 +201,19 @@ Flags named `saved_<name>` count as saved students. The flag `referred_dean` end
 ```yaml
 lounge:
   code: QXZP
-  host_github_id: 12345678
+  host_username: mei-chen
   phase: guessing               # lobby, guessing, revealed or finished
   text_number: 3                # which text is on screen, starting at 1
   texts:
     - {text: "...", is_ai: false}
   players:                      # guests only, at most 30
-    - github_id: 87654321
-      github_login: kai-lee
+    - username: kai-lee
       score: 2
       guess_this_round: ai      # human, ai or none
   delete_after: 2026-12-12T15:00:00Z
 ```
 
-A database TTL index deletes the Lounge after `delete_after`. Only the player whose id is `host_github_id` may start or advance it. A phase change is a conditional update filtered on the expected phase and text number, so a double "Next" cannot skip a reveal.
+A database TTL index deletes the Lounge after `delete_after`. Only the player whose username is `host_username` may start or advance it. A phase change is a conditional update filtered on the expected phase and text number, so a double "Next" cannot skip a reveal.
 
 ### Live updates
 
@@ -249,7 +288,7 @@ The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers
 | `detector` | 3 | Detector at 80% or more |
 | `real_citations` | 4 | Fake citation |
 
-Suspected AI is not a rule. It is always available to the player and never matches the policy's reason.
+The player's stamp carries no reason. Suspecting AI is not a rule: the player refers a paper the policy grades, which goes against the policy.
 
 A form is checked by `form_rule` alone, in place of the other rules: approve withdrawals and loss notices, deny an appeal at 80% or more.
 
@@ -334,7 +373,6 @@ To add a story, add one YAML file. No Python changes.
 | game-web | Flask | The web framework |
 | | gunicorn | Production server |
 | | pymongo | MongoDB access |
-| | Authlib | GitHub sign-in |
 | | requests | Calls to submission-service |
 | | pydantic | Checks uploaded files |
 | submission-service | Flask, gunicorn | Web framework and production server |
@@ -350,8 +388,8 @@ To add a story, add one YAML file. No Python changes.
 game-web/
   app/
     __init__.py            create the app
-    login.py               GitHub sign-in, login_required
-    players.py             profile, character, stats, reset story
+    login.py               accounts, sign-in, login_required
+    players.py             home page until the campus map (#37), profile, character, stats, reset story
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
     endings.py             pick the ending

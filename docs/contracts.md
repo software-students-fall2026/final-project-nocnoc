@@ -119,7 +119,7 @@ The rules in force on a day, as the player reads them, in the order they run. A 
 }
 ```
 
-`name` is a [rule name](#rules-and-referral-reasons). game-web uses the names to offer only the referral reasons of the rules in force, plus `suspected_ai`.
+`name` is a [rule name](#rules-and-referral-reasons).
 
 ## Decisions
 
@@ -144,13 +144,13 @@ The rules run in this order. The first rule a paper breaks gives the reason. `st
 | `real_citations` | 4 | `fake_citation` | Fake citation |
 | `form_rule` | 3 | `detector` | Detector at 80% or more |
 
-`form_rule` replaces the others on a form: approve a withdrawal or a scholarship-loss notice, and deny an appeal whose `detector_score` is 80 or more. Forms first arrive on Day 3, so the rulebook lists `form_rule` from Day 3. On a form, the only reason game-web offers for DENY is `detector`.
+`form_rule` replaces the others on a form: approve a withdrawal or a scholarship-loss notice, and deny an appeal whose `detector_score` is 80 or more. Forms first arrive on Day 3, so the rulebook lists `form_rule` from Day 3.
 
 ### Referral reasons
 
-`not_my_course`, `late`, `not_on_roster`, `over_limit`, `ai_phrase`, `detector`, `fake_citation`, and `suspected_ai`.
+`not_my_course`, `late`, `not_on_roster`, `over_limit`, `ai_phrase`, `detector` and `fake_citation`.
 
-`suspected_ai` (Suspected AI, no proof) is the player's own judgment. No rule gives it, so it never matches `policy_says`.
+A reason appears only in `policy_says`. The player's stamp carries no reason, so a REFERRED or DENY stamp matches whenever `policy_says` is `referred`.
 
 ## Kinds
 

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+
+{% block window_title %}Oops!{% endblock %}
+
+{% block content %}
+<div class="message-box" role="alert">{{ message }}</div>
+<p><a href="{{ url_for('players.show_home') }}">Back to the game</a></p>
+{% endblock %}
