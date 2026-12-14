@@ -39,11 +39,20 @@ def login_required(view):
     def check_signed_in(*args, **kwargs):
         if not session_matches_a_player():
             session.clear()
-            return redirect(url_for("login.show_title"))
+            return send_to_title()
 
         return view(*args, **kwargs)
 
     return check_signed_in
+
+
+def send_to_title():
+    """htmx would put the Title screen inside the box it updates, so reload instead."""
+    title = url_for("login.show_title")
+    if request.headers.get("HX-Request") == "true":
+        return "", 200, {"HX-Redirect": title}
+
+    return redirect(title)
 
 
 def session_matches_a_player():
