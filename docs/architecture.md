@@ -271,6 +271,8 @@ days:
 
 The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers plus generated papers equal the day's total for every flag combination.
 
+`courses.yaml` has a `courses` list with `code`, `title`, `deadline`, `word_limit` and `library` for each course. `deadline` is an ISO 8601 date-time because `on_time` compares it with the paper's submission time. `roster.yaml` has a `students` list with each student's `name` and `id`. `phrases.yaml` has a `phrases` list of strings. The `fragments.yaml` shape is not defined yet; #14 parses the YAML but cannot validate its fields until the team defines that contract.
+
 ### Rules
 
 `rules.py` holds one small function per rule name. The names in `rules_in_force` must match.
@@ -362,6 +364,8 @@ To add a story, add one YAML file. No Python changes.
 - htmx is configured with a `<meta name="htmx-config">` tag so it adds no inline styles and evaluates no code. Templates have no inline `style` or event attributes.
 - A small handler shows an error on screen when a response is 4xx or 5xx or the server cannot be reached, and clears it after the next successful request.
 - One small `game.js` for the error handler, the shift clock, the typewriter effect and the printing.
+- Put `data-typewriter` on the complete memo text. game.js adds keyboard focus and button semantics; click, Enter or Space reveals the full text. Reduced motion leaves it complete immediately.
+- Put `data-print-animation` on the printout wrapper, and include a child button with `data-skip-print` so the player can finish the animation early. The wrapper moves from `data-state="printing"` to `data-state="printed"` after 1.2 seconds or when skipped. Reduced motion moves it straight to `printed`; without the skip button, the animation is disabled. Swapped htmx content receives the same effects. The memo and print markup in #22 and #31 must follow these hooks.
 - Vendored under `game-web/static/`, pinned, no CDN: htmx and the typewriter font for the papers. The computer uses the system's Tahoma-style font, which we may not ship.
 - A hand-written stylesheet with the color palette as CSS variables.
 - Jinja escapes all text, including uploaded texts.

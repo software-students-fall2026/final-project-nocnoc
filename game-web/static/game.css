@@ -150,3 +150,25 @@ input[type="password"] {
   font-weight: bold;
   text-align: center;
 }
+
+@keyframes print-feed {
+  from {
+    transform: translateY(-8px);
+    opacity: 0.5;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+[data-print-animation][data-state="printing"] {
+  animation: print-feed 1.2s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-print-animation][data-state="printing"] {
+    animation: none;
+  }
+}
