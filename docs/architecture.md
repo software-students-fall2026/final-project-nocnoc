@@ -50,7 +50,7 @@ There is no password reset or change, because the game has no email: a forgotten
 
 The session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days after the player's last visit (`session.permanent` is set at sign-in, and Flask renews the cookie on every request). Flask signs it but keeps nothing on the server, so on its own it could not be taken back. That is why `login_required` looks up the player on every request and checks that the cookie's `session_token` matches: sign-out, a deleted player and a name registered again by someone else all end an old cookie at once.
 
-Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
+Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one exception is the Lounge upload, `POST /lounges`, which allows a 1 MB file. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
 
 An error page, such as 403, 404, 405, 413 or a crash (500), is `templates/error.html`: the game window with plain words in a `.message-box` and a link back to the game, never Flask's own page.
 
@@ -76,7 +76,7 @@ Every later game-web issue relies on what sign-in guarantees. Each guarantee has
 
 A new player field goes in `new_player()` and the shape test, and in the table under [A player](#a-player). Players who registered before it existed do not have it, so read it with a default.
 
-`login_required` answers a signed-out request with a plain redirect to `/login`. An htmx request follows that redirect and would swap the Title screen into its target, so the first polling screen (#40) must send htmx requests to `/login` another way, and add a test here.
+`login_required` answers a signed-out request with a plain redirect to `/login`. An htmx request, which has the header `HX-Request: true`, gets an empty answer with `HX-Redirect: /login` instead, so htmx reloads the whole page at the Title screen rather than swapping it into the box it updates. Pinned by `test_signed_out_htmx_request_reloads_the_whole_page_to_sign_in`.
 
 In tests, `sign_in("mei-chen")` creates the player, with every field of `new_player()` and a fake hash and token, and signs the test client in. Change the player with `$set` afterwards to set up a test.
 
@@ -208,16 +208,17 @@ lounge:
     - {text: "...", is_ai: false}
   players:                      # guests only, at most 30
     - username: kai-lee
-      score: 2
-      guess_this_round: ai      # human, ai or none
+      guesses: {"1": human, "3": ai}   # text number to guess; a text skipped has none
   delete_after: 2026-12-12T15:00:00Z
 ```
 
-A database TTL index deletes the Lounge after `delete_after`. Only the player whose username is `host_username` may start or advance it. A phase change is a conditional update filtered on the expected phase and text number, so a double "Next" cannot skip a reveal.
+A score is never stored. It is counted from a guest's guesses and the texts already revealed, so a guess and a reveal at the same moment cannot lose each other. When the Lounge finishes, each guest's `lounge_guesses.correct` goes up by their score, and `total` by the number of guesses they made.
+
+Guests may join until the Lounge is finished. Joining, starting, Next and a guess each set `delete_after` to a day later, and a database TTL index deletes the Lounge after it. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is. Only the player whose username is `host_username` may start or advance it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal.
 
 ### Live updates
 
-There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`. When the Lounge is finished, the server answers with status 286 and htmx stops asking. The view is rendered per player, and a text's answer is in the HTML only when the phase is `revealed`.
+There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`. When the Lounge is finished, or is gone, or the player is not in it, the server answers with status 286 and htmx stops asking. The view is rendered per player, and a text's answer is in the HTML only when the phase is `revealed`. Each view carries a short fingerprint of what it shows, which htmx sends back when it asks. When nothing has changed, the server answers 204 and htmx swaps nothing, so a click or the keyboard focus is never lost to a redraw.
 
 ## 4. submission-service
 
