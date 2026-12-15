@@ -18,7 +18,14 @@ from flask import (
     session,
     url_for,
 )
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+)
 from pymongo.errors import DuplicateKeyError
 
 from app.clock import now
@@ -37,7 +44,6 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_PACK_REQUEST_BYTES = MAX_FILE_BYTES + 16 * 1024
 MAX_PACKS_EACH = 5
 PACK_LIFETIME = timedelta(hours=24)
-NEW_FOR = timedelta(hours=1)
 ONE_HOUR = timedelta(hours=1)
 ANSWER_LABELS = {"human": "Human", "mixed": "Mixed", "ai": "AI"}
 # A text gets the base, then a second for every so many letters.
@@ -59,19 +65,29 @@ FORM_CHOICES = {
 }
 NOT_IN_A_FILE_NAME = re.compile(r"[^a-z0-9]+")
 
-NOT_A_JSON_FILE = "Pick a .json file."
-FILE_TOO_BIG = f"That file is too big. The most is {MAX_FILE_BYTES // 1024 // 1024} MB."
-BAD_FILE = (
-    f"That file is not a pack. A pack has a name, a pace and 1 to {MAX_TEXTS} texts. "
-    "Each text has an answer: human, mixed or ai."
-)
-BAD_FORM = (
-    f"Give the pack a name and fill in every text. You can have 1 to {MAX_TEXTS} "
-    "texts."
-)
-TOO_MANY_PACKS = f"You have {MAX_PACKS_EACH} packs. Delete one first."
+NO_FILE = "Choose a file."
+NOT_A_JSON_FILE = "Not a .json file."
+FILE_TOO_BIG = f"File too big. Max {MAX_FILE_BYTES // 1024 // 1024} MB."
+BAD_FILE = "Not a pack file."
+TOO_MANY_PACKS = f"{MAX_PACKS_EACH} packs max. Delete one first."
+# What a pack must have, by where the problem is: the pack, or one of its texts.
+PACK_RULES = {
+    "name": f"Name: 1 to {MAX_NAME_CHARACTERS} characters.",
+    "pace": "Pace must be Quick, Normal or Slow.",
+    "texts": f"1 to {MAX_TEXTS} texts.",
+}
+TEXT_RULES = {
+    "text": f"1 to {MAX_TEXT_CHARACTERS} characters.",
+    "answer": "answer must be Human, Mixed or AI.",
+}
+TEXT_SHAPE = "needs text and answer, nothing else."
 
 blueprint = Blueprint("packs", __name__)
+
+
+def ignore_case(word):
+    """A file may say AI, as the stamps do, or ai."""
+    return word.lower() if isinstance(word, str) else word
 
 
 class PackText(BaseModel):
@@ -80,7 +96,7 @@ class PackText(BaseModel):
     text: str = Field(
         min_length=1, max_length=MAX_TEXT_CHARACTERS, pattern=NOT_ONLY_SPACES
     )
-    answer: Literal[tuple(ANSWER_LABELS)]
+    answer: Annotated[Literal[tuple(ANSWER_LABELS)], BeforeValidator(ignore_case)]
 
 
 class Pack(BaseModel):
@@ -92,7 +108,7 @@ class Pack(BaseModel):
             strip_whitespace=True, min_length=1, max_length=MAX_NAME_CHARACTERS
         ),
     ]
-    pace: Literal[tuple(PACES)]
+    pace: Annotated[Literal[tuple(PACES)], BeforeValidator(ignore_case)]
     texts: list[PackText] = Field(min_length=1, max_length=MAX_TEXTS)
 
 
@@ -112,17 +128,30 @@ def read_pack_form(form):
     }
 
 
+def explain_bad_pack(error):
+    """Name the first problem by where it is, such as Text 3, so it can be found."""
+    where = error.errors()[0]["loc"]
+    if where[:1] == ("texts",) and len(where) > 1:
+        return f"Text {where[1] + 1}: {TEXT_RULES.get(where[-1], TEXT_SHAPE)}"
+    if where:
+        return PACK_RULES.get(where[0], BAD_FILE)
+
+    return BAD_FILE
+
+
 def keep_written_pack(written, username):
     try:
         pack = Pack.model_validate(written)
-    except ValidationError:
-        return BAD_FORM
+    except ValidationError as error:
+        return explain_bad_pack(error)
 
     return save_pack(pack.model_dump(), username)
 
 
 def keep_pack_file(upload, username):
-    if upload is None or not upload.filename.lower().endswith(".json"):
+    if upload is None or not upload.filename:
+        return NO_FILE
+    if not upload.filename.lower().endswith(".json"):
         return NOT_A_JSON_FILE
 
     # Notepad on Windows starts a file with a mark that JSON does not allow.
@@ -132,8 +161,8 @@ def keep_pack_file(upload, username):
 
     try:
         pack = Pack.model_validate_json(contents)
-    except ValidationError:
-        return BAD_FILE
+    except ValidationError as error:
+        return explain_bad_pack(error)
 
     return save_pack(pack.model_dump(), username)
 
@@ -207,7 +236,6 @@ def describe_pack(pack):
         "pace": PACES[pack["pace"]]["label"],
         "size": count_texts(len(pack["texts"])),
         "time_left": describe_time_left(time_left),
-        "is_new": time_left > PACK_LIFETIME - NEW_FOR,
     }
 
 
@@ -240,19 +268,6 @@ def name_pack_file(name):
     plain_name = NOT_IN_A_FILE_NAME.sub("-", name.lower()).strip("-")
 
     return f"{plain_name or 'pack'}.json"
-
-
-def render_faculty_lounge(status=200, **messages):
-    packs = list_packs(session["username"])
-    page = render_template(
-        "lounges.html",
-        packs=packs,
-        pack_count=len(packs),
-        max_packs=MAX_PACKS_EACH,
-        **messages,
-    )
-
-    return page, status
 
 
 def render_new_pack(written, status=200, **messages):
@@ -288,17 +303,6 @@ def write_pack():
     problem = keep_written_pack(written, session["username"])
     if problem:
         return render_new_pack(written, 400, error=problem)
-
-    return redirect(url_for("lounges.show_lounges"))
-
-
-@blueprint.post("/packs/upload")
-@login_required
-def upload_pack():
-    request.max_content_length = MAX_PACK_REQUEST_BYTES
-    problem = keep_pack_file(request.files.get("pack"), session["username"])
-    if problem:
-        return render_faculty_lounge(400, upload_error=problem)
 
     return redirect(url_for("lounges.show_lounges"))
 

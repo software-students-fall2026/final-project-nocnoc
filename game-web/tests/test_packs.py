@@ -8,9 +8,9 @@ from pymongo.errors import DuplicateKeyError
 from app.lounges import NO_SUCH_PACK
 from app.packs import (
     BAD_FILE,
-    BAD_FORM,
     FILE_TOO_BIG,
     MAX_FILE_BYTES,
+    NO_FILE,
     NOT_A_JSON_FILE,
     TOO_MANY_PACKS,
     name_pack_file,
@@ -102,18 +102,26 @@ def test_the_name_is_saved_without_spaces_around_it(app, client, sign_in):
     assert stored_packs(app)[0]["name"] == "Haiku"
 
 
+NAME_RULE = "Name: 1 to 40 characters."
+PACE_RULE = "Pace must be Quick, Normal or Slow."
+TEXT_COUNT_RULE = "1 to 60 texts."
+TEXT_1_LENGTH_RULE = "Text 1: 1 to 5000 characters."
+TEXT_2_ANSWER_RULE = "Text 2: answer must be Human, Mixed or AI."
+TEXT_1_SHAPE_RULE = "Text 1: needs text and answer, nothing else."
+
+
 @pytest.mark.parametrize(
-    "pack",
+    "pack, problem",
     [
-        make_pack(name=""),
-        make_pack(name="   "),
-        make_pack(name="x" * 41),
-        make_pack(pace="fast"),
-        make_pack([{"text": "", "answer": "human"}]),
-        make_pack([{"text": " \n\t ", "answer": "human"}]),
-        make_pack([{"text": "a" * 5001, "answer": "human"}]),
-        make_pack([{"text": "a", "answer": "robot"}]),
-        make_pack([{"text": "a", "answer": "human"}] * 61),
+        (make_pack(name=""), NAME_RULE),
+        (make_pack(name="   "), NAME_RULE),
+        (make_pack(name="x" * 41), NAME_RULE),
+        (make_pack(pace="fast"), PACE_RULE),
+        (make_pack([{"text": "", "answer": "human"}]), TEXT_1_LENGTH_RULE),
+        (make_pack([{"text": " \n\t ", "answer": "human"}]), TEXT_1_LENGTH_RULE),
+        (make_pack([{"text": "a" * 5001, "answer": "human"}]), TEXT_1_LENGTH_RULE),
+        (make_pack([TEXTS[0], {"text": "a", "answer": "robot"}]), TEXT_2_ANSWER_RULE),
+        (make_pack([{"text": "a", "answer": "human"}] * 61), TEXT_COUNT_RULE),
     ],
     ids=[
         "no_name",
@@ -127,13 +135,15 @@ def test_the_name_is_saved_without_spaces_around_it(app, client, sign_in):
         "61_texts",
     ],
 )
-def test_a_form_outside_the_limits_is_refused_and_kept(app, client, sign_in, pack):
+def test_a_form_outside_the_limits_names_the_problem_and_is_kept(
+    app, client, sign_in, pack, problem
+):
     sign_in("mei-chen")
 
     response = write_pack(client, pack)
 
     assert response.status_code == 400
-    assert BAD_FORM in response.text
+    assert f'<div class="message-box" role="alert">{problem}</div>' in response.text
     assert 'name="pace"' in response.text
     assert not stored_packs(app)
 
@@ -208,20 +218,27 @@ def test_an_uploaded_pack_is_saved(app, client, sign_in):
 
 
 @pytest.mark.parametrize(
-    "contents",
+    "contents, problem",
     [
-        [{"text": "a", "is_ai": False}],
-        {**PACK, "texts": [{"text": "a", "is_ai": True}]},
-        {**PACK, "texts": []},
-        {**PACK, "texts": [{"text": "a", "answer": "human"}] * 61},
-        {**PACK, "texts": [{"text": "a" * 5001, "answer": "human"}]},
-        {**PACK, "texts": [{"text": "a", "answer": "Human"}]},
-        {**PACK, "texts": [{"text": "   ", "answer": "human"}]},
-        {**PACK, "pace": None},
-        {**PACK, "slot": 0},
-        {key: value for key, value in PACK.items() if key != "name"},
-        b"not json at all",
-        b"\xff\xfe",
+        ([{"text": "a", "is_ai": False}], BAD_FILE),
+        (
+            {**PACK, "texts": [TEXTS[0], {"text": "a", "is_ai": True}]},
+            TEXT_2_ANSWER_RULE,
+        ),
+        ({**PACK, "texts": []}, TEXT_COUNT_RULE),
+        ({**PACK, "texts": [{"text": "a", "answer": "human"}] * 61}, TEXT_COUNT_RULE),
+        (
+            {**PACK, "texts": [{"text": "a" * 5001, "answer": "human"}]},
+            TEXT_1_LENGTH_RULE,
+        ),
+        ({**PACK, "texts": [{"text": "   ", "answer": "human"}]}, TEXT_1_LENGTH_RULE),
+        ({**PACK, "texts": ["a", "b"]}, TEXT_1_SHAPE_RULE),
+        ({**PACK, "texts": [{**TEXTS[0], "author": "me"}]}, TEXT_1_SHAPE_RULE),
+        ({**PACK, "pace": None}, PACE_RULE),
+        ({**PACK, "slot": 0}, BAD_FILE),
+        ({key: value for key, value in PACK.items() if key != "name"}, NAME_RULE),
+        (b"not json at all", BAD_FILE),
+        (b"\xff\xfe", BAD_FILE),
     ],
     ids=[
         "old_list_of_texts",
@@ -229,8 +246,9 @@ def test_an_uploaded_pack_is_saved(app, client, sign_in):
         "no_texts",
         "61_texts",
         "5001_letters",
-        "answer_in_capitals",
         "only_spaces",
+        "texts_as_plain_strings",
+        "extra_field_in_a_text",
         "no_pace",
         "extra_field",
         "no_name",
@@ -238,14 +256,42 @@ def test_an_uploaded_pack_is_saved(app, client, sign_in):
         "not_text",
     ],
 )
-def test_a_file_that_is_not_a_pack_is_refused(app, client, sign_in, contents):
+def test_a_file_that_is_not_a_pack_names_the_problem(
+    app, client, sign_in, contents, problem
+):
     sign_in("mei-chen")
 
     response = upload(client, contents)
 
     assert response.status_code == 400
-    assert BAD_FILE in response.text
+    assert f'<div class="message-box" role="alert">{problem}</div>' in response.text
     assert not stored_packs(app)
+
+
+def test_a_file_may_write_the_answer_and_pace_in_capitals(app, client, sign_in):
+    sign_in("mei-chen")
+    texts = [{"text": "a", "answer": "AI"}, {"text": "b", "answer": "Mixed"}]
+
+    response = upload(client, {**PACK, "pace": "Quick", "texts": texts})
+
+    assert response.status_code == 302
+    assert stored_packs(app)[0]["pace"] == "quick"
+    assert [text["answer"] for text in stored_packs(app)[0]["texts"]] == ["ai", "mixed"]
+
+
+def test_the_example_file_uploads_as_a_pack(app, client, sign_in):
+    sign_in("mei-chen")
+    example = client.get("/static/example-pack.json")
+
+    response = upload(client, example.get_data())
+
+    assert response.status_code == 302
+    assert [text["answer"] for text in stored_packs(app)[0]["texts"]] == [
+        "human",
+        "mixed",
+        "ai",
+    ]
+    assert 'href="/static/example-pack.json" download' in client.get("/lounges").text
 
 
 def test_a_file_saved_by_notepad_is_accepted(app, client, sign_in):
@@ -258,7 +304,7 @@ def test_a_file_saved_by_notepad_is_accepted(app, client, sign_in):
     assert stored_packs(app)[0]["texts"] == TEXTS
 
 
-@pytest.mark.parametrize("filename", ["pack.txt", "pack.json.exe", ""])
+@pytest.mark.parametrize("filename", ["pack.txt", "pack.json.exe"])
 def test_only_json_files_are_accepted(app, client, sign_in, filename):
     sign_in("mei-chen")
 
@@ -273,9 +319,11 @@ def test_an_upload_with_no_file_is_refused(client, sign_in):
     sign_in("mei-chen")
 
     response = client.post("/packs/upload", content_type="multipart/form-data")
+    unchosen = upload(client, b"", filename="")
 
-    assert response.status_code == 400
-    assert NOT_A_JSON_FILE in response.text
+    assert response.status_code == unchosen.status_code == 400
+    assert NO_FILE in response.text
+    assert NO_FILE in unchosen.text
 
 
 def test_a_file_at_the_size_limit_is_accepted(app, client, sign_in):
@@ -331,9 +379,8 @@ def test_a_player_sees_only_their_own_packs_newest_first(client, sign_in):
 
     assert page.index("Newer") < page.index("Older")
     assert "Kai&#39;s pack" not in page
-    assert "<span>Packs</span><span>2 of 5</span>" in page
+    assert "<span>2 of 5</span>" in page
     assert "2 texts &middot; Normal &middot; 23 hours left" in page
-    assert page.count('<span class="pack-new">New</span>') == 2
 
 
 def test_the_list_shows_no_text_and_no_answer(client, sign_in):
@@ -372,7 +419,7 @@ def test_an_empty_list_asks_for_the_first_pack(client, sign_in):
     page = client.get("/lounges").text
 
     assert "No packs yet." in page
-    assert "<span>Packs</span><span>0 of 5</span>" in page
+    assert "<span>0 of 5</span>" in page
 
 
 def test_an_old_pack_is_gone_before_mongodb_deletes_it(app, client, sign_in):

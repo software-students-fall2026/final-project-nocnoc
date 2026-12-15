@@ -3,7 +3,7 @@
     <textarea name="text" rows="5" maxlength="{{ max_text_characters }}" required>{{ row.text }}</textarea>
   </label>
   <div class="row">
-    <label>Who wrote it?
+    <label>Answer
       <select name="answer">
         {% for value, label in answers.items() %}
         <option value="{{ value }}"{% if value == row.answer %} selected{% endif %}>{{ label }}</option>

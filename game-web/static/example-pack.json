@@ -1,0 +1,18 @@
+{
+  "name": "Example",
+  "pace": "normal",
+  "texts": [
+    {
+      "text": "I missed the bus, so I read the case study on my phone. Half of it made sense by the second stop.",
+      "answer": "human"
+    },
+    {
+      "text": "I missed the bus, so I read the case study on my phone. Overall, it offers valuable insights into stakeholder alignment.",
+      "answer": "mixed"
+    },
+    {
+      "text": "In today's fast-paced world, case studies offer valuable insights into the complex interplay of stakeholder needs.",
+      "answer": "ai"
+    }
+  ]
+}

@@ -1,19 +1,18 @@
 {% extends "base.html" %}
-{% import "parts.html" as parts %}
 
 {% block title %}New pack - Homework, Please{% endblock %}
-{% block monitor_size %}wide{% endblock %}
+{% block place %}Peer Review{% endblock %}
 
 {% block desktop %}
 <main class="desktop" data-layout="pack-form">
   <h1 class="screen-name">New pack</h1>
-  {% call parts.window("New pack", "pack-form", url_for('lounges.show_lounges'), "Back to the faculty lounge") %}
+  {% call parts.window("New pack", "pack-form", url_for('lounges.show_lounges'), "Back") %}
   {{ parts.message(error) }}
   <form class="pack-form" method="post" action="{{ url_for('packs.write_pack') }}" enctype="multipart/form-data" novalidate>
     <div class="row">
-      <label for="pack-name">Name:</label>
+      <label for="pack-name">Name</label>
       <input id="pack-name" class="grow" type="text" name="name" value="{{ pack.name }}" maxlength="{{ max_name_characters }}" autocomplete="off" required>
-      <label for="pack-pace">Pace:</label>
+      <label for="pack-pace">Pace</label>
       <select id="pack-pace" name="pace">
         {% for value, pace in paces.items() %}
         <option value="{{ value }}"{% if value == pack.pace %} selected{% endif %}>{{ pace.label }}</option>
@@ -26,8 +25,8 @@
       {% endfor %}
     </ol>
     <div class="row">
-      <button type="button" hx-get="{{ url_for('packs.add_row') }}" hx-target="#pack-rows" hx-swap="beforeend" hx-params="none">Add a text</button>
-      <span class="field grow">Up to {{ max_texts }} texts.</span>
+      <button type="button" hx-get="{{ url_for('packs.add_row') }}" hx-target="#pack-rows" hx-swap="beforeend" hx-params="none">Add text</button>
+      <span class="note grow">Up to {{ max_texts }}.</span>
       <button type="submit" data-default="true">Save</button>
     </div>
   </form>
