@@ -210,6 +210,7 @@ lounge:
     - username: kai-lee
       guesses: {"1": human, "3": ai}   # text number to guess; a text skipped has none
   version: 14                   # goes up by 1 with every change a player can see
+  guessing_ends_at: 2026-12-12T14:46:30Z   # 30 seconds after Start or Next
   delete_after: 2026-12-12T15:00:00Z
 ```
 
@@ -235,7 +236,12 @@ There are no sockets. Each Lounge screen asks the server for its own view every 
 3. If the `version` is the one the screen sent, the answer is 204 and htmx swaps nothing.
 4. Otherwise the server reads the one text on screen and draws the view.
 
-Joining, a guess, Start, Show the answer and Next each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
+Joining, a guess, Start, Show the answer, Next and a reveal by itself each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
+
+A text is revealed by itself in two ways. Like the host's Show the answer, each is a conditional update filtered on the phase `guessing` and the text number. Two requests at once reveal it once.
+
+- After a guess, the server reads the guests again. If every guest has guessed the text on screen, it reveals it. A guest who joins while a text is up must guess it too.
+- Start and Next set `guessing_ends_at` to 30 seconds later. A poll or page load that arrives after it, from any player, reveals the text, as a request after `shift_ends_at` ends a shift. There is no background timer. The screen counts down from the seconds left that the server sends, so a wrong clock on the player's computer changes nothing, and the countdown is only decoration.
 
 The view is rendered per player. A guess, and a text's answer, are in the HTML only when the phase is `revealed`. Before that, a card shows only whether its guest has guessed.
 

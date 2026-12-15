@@ -246,9 +246,9 @@ A Lounge is a private room with an 8-digit code. The host uploads a set of texts
 
 1. The host creates the Lounge by uploading a file and gets the code.
 2. Up to 10 guests join with the code. Everyone must be signed in. The host does not guess.
-3. The host presses Start. Everyone sees one text.
-4. Each guest picks Human or AI, and may change their mind until the reveal.
-5. The host presses Show the answer. The answer is revealed and each correct guess scores 1 point.
+3. The host presses Start. Everyone sees one text and a 30-second countdown.
+4. Each guest picks Human or AI, and may change their mind until the reveal. The last guest to pick reveals the answer, so their pick is final.
+5. The answer is revealed as soon as every guest has guessed, when the countdown reaches 0, or when the host presses Show the answer, whichever comes first. Each correct guess scores 1 point. A guest who did not guess in time scores nothing for that text.
 6. The host presses Next for the next text. After the last text, the Lounge is finished.
 
 The table works like planning poker. Every guest is a card that everyone can see:
@@ -260,7 +260,7 @@ The table works like planning poker. Every guest is a card that everyone can see
 | Revealed | Their name, their score, their guess turned over, and whether it was right |
 | Finished | Their place, name and score. Guests with the same score share a place: 1, 1, 3. |
 
-Every screen refreshes by itself every 2 seconds. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start and advance a Lounge. There is no timer on a text. Players cannot see the answer before the host reveals it.
+Every screen refreshes by itself every 2 seconds. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start a Lounge and move to the next text. Players cannot see the answer before it is revealed.
 
 A Lounge is meant for one sitting, so it does not stay open:
 
