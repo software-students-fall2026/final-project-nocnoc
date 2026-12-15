@@ -1,101 +1,370 @@
-from pathlib import Path
+from datetime import datetime
 
+from pydantic import ValidationError
 import pytest
 import yaml
 
-from app.rules import work_out_policy
-
-CONTENT = Path(__file__).parent.parent / "content"
-DAY_TOTALS = {0: 3, 1: 5}
-DAY_ZERO_RULES = ["staff_exempt", "my_courses", "on_time"]
-RULES_BY_DAY = {0: DAY_ZERO_RULES, 1: [*DAY_ZERO_RULES, "on_roster", "word_limit"]}
-LISTED_PHRASES = [
-    "I hope this helps!",
-    "As an AI language model",
-    "Delve into",
-    "It is important to note that",
-    "In today's fast-paced world",
-]
+from app import create_app
+from app.content import load_content
 
 
-def read_content(name):
-    with open(CONTENT / name, encoding="utf-8") as file:
-        return yaml.safe_load(file)
+def write_content(directory, name, content):
+    path = directory / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+    return path
 
 
-def read_story_papers():
-    papers = []
-    for path in sorted((CONTENT / "stories").glob("*.yaml")):
-        papers.extend(read_content(f"stories/{path.name}")["papers"])
-
-    return papers
+def test_empty_content_directory_is_allowed(tmp_path):
+    assert load_content(tmp_path) == {}
 
 
-DAYS = {day["day"]: day for day in read_content("week.yaml")["days"]}
-STORY_PAPERS = read_story_papers()
+def test_missing_content_directory_is_allowed(tmp_path):
+    assert load_content(tmp_path / "content") == {}
 
 
-# Stands in for the content loader (#14) until it is merged.
-def build_rules_context(day):
-    courses = {}
-    for course in read_content("courses.yaml")["courses"]:
-        deadlines = {item["day"]: item["deadline"] for item in course["assignments"]}
-        courses[course["code"]] = {
-            "deadline": deadlines[day],
-            "word_limit": course["word_limit"],
-            "library": course["library"],
-        }
-    roster = read_content("roster.yaml")["roster"]
+def test_app_loads_empty_content_at_startup(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.content.CONTENT_DIRECTORY", tmp_path)
 
-    return {
-        "courses": courses,
-        "roster": {student["name"]: student["student_id"] for student in roster},
-        "phrases": read_content("phrases.yaml")["phrases"],
-    }
+    app = create_app({"TESTING": True})
+
+    assert app.config["CONTENT"] == {}
+
+
+def test_loader_validates_present_files(tmp_path):
+    write_content(
+        tmp_path,
+        "week.yaml",
+        """days:
+  - day: 3
+    memo: "AI policy v1.1"
+    rules_in_force: [staff_exempt, detector]
+    generated_papers: [policy_gets_wrong]
+""",
+    )
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        """courses:
+  - code: DBS 210
+    title: Databases
+    assignments:
+      - day: 1
+        deadline: 2026-12-10T23:59:00
+    word_limit: 1000
+    library: [Database Design]
+""",
+    )
+    write_content(
+        tmp_path,
+        "roster.yaml",
+        """roster:
+  - name: Mei Chen
+    student_id: S-41402
+""",
+    )
+    write_content(
+        tmp_path,
+        "phrases.yaml",
+        """phrases: ["in today's fast-paced world"]
+""",
+    )
+
+    content = load_content(tmp_path)
+
+    assert content["week"].days[0].day == 3
+    assert content["courses"].courses[0].assignments[0].deadline == datetime(
+        2026, 12, 10, 23, 59
+    )
+    assert content["roster"].roster[0].student_id == "S-41402"
+    assert content["phrases"].phrases == ["in today's fast-paced world"]
+
+
+def test_course_assignment_deadline_requires_a_datetime(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        """courses:
+  - code: DBS 210
+    title: Databases
+    assignments: [{day: 1, deadline: 2026-12-10}]
+    word_limit: 1000
+    library: [Database Design]
+""",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_course_assignment_deadline_rejects_a_quoted_date_without_time(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        """courses:
+  - code: DBS 210
+    title: Databases
+    assignments: [{day: 1, deadline: "2026-12-10"}]
+    word_limit: 1000
+    library: [Database Design]
+""",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_course_assignment_deadline_accepts_a_quoted_datetime(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        """courses:
+  - code: DBS 210
+    title: Databases
+    assignments: [{day: 1, deadline: "2026-12-10T23:59:00"}]
+    word_limit: 1000
+    library: [Database Design]
+""",
+    )
+
+    content = load_content(tmp_path)
+
+    assert content["courses"].courses[0].assignments[0].deadline == datetime(
+        2026, 12, 10, 23, 59
+    )
 
 
 @pytest.mark.parametrize(
-    "story_paper", STORY_PAPERS, ids=[paper["id"] for paper in STORY_PAPERS]
+    "deadline",
+    ["2026-12-10T23:59:00Z", "2026-12-10T23:59:00-05:00"],
 )
-def test_written_policy_matches_the_rules(story_paper):
-    day = story_paper["day"]
-    rules_in_force = DAYS[day]["rules_in_force"]
-
-    policy = work_out_policy(
-        story_paper["paper"], rules_in_force, build_rules_context(day)
+def test_course_assignment_deadline_rejects_time_zone(tmp_path, deadline):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        f"""courses:
+  - code: DBS 210
+    title: Databases
+    assignments: [{{day: 1, deadline: "{deadline}"}}]
+    word_limit: 1000
+    library: [Database Design]
+""",
     )
 
-    assert story_paper["answer_key"]["policy_says"] == policy
+    with pytest.raises(ValidationError, match="deadline must not include a time zone"):
+        load_content(tmp_path)
 
 
-@pytest.mark.parametrize("day, rules", RULES_BY_DAY.items())
-def test_day_has_its_rules_in_force(day, rules):
-    assert DAYS[day]["rules_in_force"] == rules
+def test_course_requires_at_least_one_assignment(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        "courses: [{code: DBS, title: Databases, assignments: [], "
+        "word_limit: 800, library: []}]\n",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
 
 
-@pytest.mark.parametrize("day, total", DAY_TOTALS.items())
-def test_day_has_its_total_of_papers(day, total):
-    story_count = len([paper for paper in STORY_PAPERS if paper["day"] == day])
+def test_course_rejects_duplicate_assignment_days(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        """courses:
+  - code: DBS
+    title: Databases
+    assignments:
+      - {day: 1, deadline: 2026-12-07T23:59:00}
+      - {day: 1, deadline: 2026-12-07T20:00:00}
+    word_limit: 800
+    library: []
+""",
+    )
 
-    assert story_count + len(DAYS[day]["generated_papers"]) == total
-
-
-def test_dana_mei_and_gus_have_their_first_papers():
-    first_ids = {paper["id"] for paper in STORY_PAPERS if paper["day"] <= 1}
-
-    assert first_ids == {"dana-day-0", "dana-day-1", "mei-day-1", "gus-day-1"}
-
-
-def test_three_courses():
-    assert len(read_content("courses.yaml")["courses"]) == 3
-
-
-def test_the_five_listed_phrases():
-    assert read_content("phrases.yaml")["phrases"] == LISTED_PHRASES
+    with pytest.raises(ValidationError, match="assignment days must be unique"):
+        load_content(tmp_path)
 
 
-def test_day_one_memo_has_both_footnotes():
-    memo = DAYS[1]["memo"]
+def test_loader_validates_story_files(tmp_path):
+    write_content(
+        tmp_path,
+        "stories/mei.yaml",
+        """story: Mei
+student: Mei Chen
+papers:
+  - id: mei-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: 2026-12-09T16:12:00
+      word_count: 588
+      detector_score: 91
+      excerpt: "Normalization reduces redundancy."
+      references: []
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says:
+        decision: referred
+        reason: detector
+      grievance: "Formal English is not a crime."
+      if_graded_set_flags: [saved_mei, mei_graded]
+      if_referred_set_flags: [mei_referred]
+""",
+    )
 
-    assert "portal had brief maintenance at 11:50 PM" in memo
-    assert "ID errors in the S-412xx range" in memo
+    content = load_content(tmp_path)
+
+    assert content["stories"]["mei"].papers[0].paper.submitted.year == 2026
+
+
+@pytest.mark.parametrize(
+    "submitted",
+    ["2026-12-09T16:12:00Z", "2026-12-09T16:12:00-05:00"],
+)
+def test_story_submission_time_rejects_time_zone(tmp_path, submitted):
+    story = """story: Mei
+student: Mei Chen
+papers:
+  - id: mei-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: PLACEHOLDER
+      word_count: 588
+      detector_score: 91
+      excerpt: Normalization reduces redundancy.
+      references: []
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: Formal English is not a crime.
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+""".replace("PLACEHOLDER", f'"{submitted}"')
+    write_content(tmp_path, "stories/mei.yaml", story)
+
+    with pytest.raises(ValidationError, match="submitted must not include a time zone"):
+        load_content(tmp_path)
+
+
+def test_invalid_fragments_yaml_stops_startup(tmp_path):
+    write_content(tmp_path, "fragments.yaml", "not: [valid\n")
+
+    with pytest.raises(yaml.YAMLError):
+        load_content(tmp_path)
+
+
+def test_fragments_validate_as_a_list_of_sentences(tmp_path):
+    write_content(tmp_path, "fragments.yaml", 'fragments: ["A fragment sentence."]\n')
+
+    assert load_content(tmp_path)["fragments"].fragments == ["A fragment sentence."]
+
+
+def test_fragments_require_at_least_one_sentence(tmp_path):
+    write_content(tmp_path, "fragments.yaml", "fragments: []\n")
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_fragments_reject_empty_sentences(tmp_path):
+    write_content(tmp_path, "fragments.yaml", 'fragments: [""]\n')
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_unknown_rule_name_stops_content_loading(tmp_path):
+    write_content(
+        tmp_path,
+        "week.yaml",
+        "days: [{day: 1, memo: Memo, rules_in_force: [on_rooster], "
+        "generated_papers: []}]\n",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_referred_story_policy_requires_a_reason(tmp_path):
+    write_content(
+        tmp_path,
+        "stories/mei.yaml",
+        """story: Mei
+student: Mei Chen
+papers:
+  - id: mei-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: 2026-12-09T16:12:00
+      word_count: 588
+      detector_score: 91
+      excerpt: Normalization reduces redundancy.
+      references: []
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: referred}
+      grievance: Formal English is not a crime.
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+""",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_extra_content_field_stops_app_startup(tmp_path, monkeypatch):
+    write_content(tmp_path, "phrases.yaml", "phrases: []\nextra: true\n")
+    monkeypatch.setattr("app.content.CONTENT_DIRECTORY", tmp_path)
+
+    with pytest.raises(ValidationError):
+        create_app({"TESTING": True})
+
+
+def test_invalid_yaml_stops_app_startup(tmp_path, monkeypatch):
+    write_content(tmp_path, "phrases.yaml", "phrases: [\n")
+    monkeypatch.setattr("app.content.CONTENT_DIRECTORY", tmp_path)
+
+    with pytest.raises(yaml.YAMLError):
+        create_app({"TESTING": True})
+
+
+def test_unknown_content_file_stops_startup(tmp_path):
+    write_content(tmp_path, "unknown.yaml", "unknown: true\n")
+
+    with pytest.raises(ValueError, match="No content schema for unknown.yaml"):
+        load_content(tmp_path)
+
+
+def test_unsupported_nested_content_path_stops_startup(tmp_path):
+    write_content(tmp_path, "stories/nested/mei.yaml", "story: Mei\n")
+
+    with pytest.raises(
+        ValueError, match="No content schema for stories/nested/mei.yaml"
+    ):
+        load_content(tmp_path)

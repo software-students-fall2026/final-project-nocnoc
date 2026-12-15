@@ -37,7 +37,20 @@ def check_my_courses(paper, context):
 
 
 def check_on_time(paper, context):
-    deadline = context["courses"][paper["course"]]["deadline"]
+    """Compare the paper with its course assignment for the current day."""
+    assignments = context["courses"][paper["course"]]["assignments"]
+    assignment = next(
+        (
+            assignment
+            for assignment in assignments
+            if assignment["day"] == context["day"]
+        ),
+        None,
+    )
+    if assignment is None:
+        return None
+
+    deadline = assignment["deadline"]
     if datetime.fromisoformat(paper["submitted"]) > datetime.fromisoformat(deadline):
         return "late"
     return None

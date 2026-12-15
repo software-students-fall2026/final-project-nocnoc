@@ -1,6 +1,6 @@
 # Testing
 
-Each custom subsystem has its own `tests/` folder and its own `pytest.ini`. Each must reach 80% coverage, measured with `--cov=app` so test files do not count, and enforced by `--cov-fail-under=80` in its workflow.
+Each custom subsystem has its own `tests/` folder and its own `pytest.ini`. Each must reach 100% coverage, measured with `--cov=app` so test files do not count, and enforced with `--cov-fail-under=100` in its workflow. The game-web JavaScript tests enforce 100% line, branch and function coverage for `static/game.js` with Node's built-in test coverage.
 
 A good test fails when the behavior is wrong. Coverage alone proves nothing.
 
@@ -77,7 +77,7 @@ Break the code on purpose, such as changing `10` to `11`, and watch your test go
 
 Fake only what we do not own: MongoDB and the network. Never patch our own functions to test other ones. Test our logic with plain data. Every test asserts something. Never print instead.
 
-mongomock does not delete expired documents. Test that the Lounge TTL index exists, and let MongoDB do the deleting.
+mongomock 4.3 hides a document past a TTL index's time when it is read, though it never deletes it. So to test our own check for an expired Lounge, drop the TTL index first, as MongoDB may delete up to a minute late. Test that the index exists, and let MongoDB do the deleting.
 
 ## Tests that must exist
 
@@ -102,7 +102,7 @@ mongomock does not delete expired documents. Test that the Lounge TTL index exis
 - Stamping, buying or finishing twice changes things once.
 - No response contains an answer key or the seed.
 - A player can read and change only their own data.
-- Only the host can start and advance a Lounge. A Lounge holds 30 guests. Uploads over the limits are rejected. No answer appears in the Lounge HTML before the reveal.
+- Only the host can start, advance and close a Lounge. A Lounge holds 10 guests. It closes by itself at the times in game-design.md, and a Lounge closed before it finishes adds nothing to the stats. Uploads over the limits are rejected. No answer, and no guest's guess, appears in the Lounge HTML before the reveal. An unchanged `version` gets 204, and a poll never reads the text bodies it does not show. A text is revealed by itself, once, when every guest has guessed or its 30 seconds are up.
 - Unstamped papers are graded automatically when the shift ends, with no points and no flags. Patience at 0 ends the shift.
 - A wrong password and an unknown username get the same answer. Only a hash of the password is stored, and no page shows it or the session token.
 - Sign-out ends the session on every device. A `POST` from another website is refused on every route.

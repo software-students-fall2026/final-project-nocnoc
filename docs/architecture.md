@@ -4,28 +4,27 @@ How the game in [game-design.md](game-design.md) is built. How it is deployed is
 
 ## 1. The system
 
-Four containers on one Digital Ocean Droplet.
+Three containers on AWS: two services on ECS and MongoDB on one machine. Where each runs, its size and how it scales are in [deployment.md](deployment.md#what-runs-where).
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|HTTPS| C[Caddy]
-  C --> G[game-web]
+  B[Browser] -->|HTTPS| L[AWS load balancer]
+  L --> G[game-web]
   G -->|HTTP, internal| S[submission-service]
   G --> M[(MongoDB)]
 ```
 
 | Container | What it is | Public | Job |
 | --- | --- | --- | --- |
-| Caddy | Official `caddy` image | Ports 80 and 443 | HTTPS, and forwards to game-web |
-| game-web | Flask, gunicorn | Only through Caddy | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, Lounges |
+| game-web | Flask, gunicorn | Only through the load balancer | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, Lounges |
 | submission-service | Flask, gunicorn | No | Builds the rulebook and the papers for a day |
 | MongoDB | Official `mongo` image | No | Stores players, story runs and Lounges |
 
-- Only Caddy is reachable from the internet.
+- Only the load balancer is reachable from the internet. It ends HTTPS and forwards to game-web, which adds the security headers itself.
 - submission-service has no database. It reads its content from files at startup and keeps it in memory (a few KB).
-- Only game-web talks to MongoDB, as an app user with rights on the game database only.
+- Only game-web talks to MongoDB, as an app user that is not root. The app user may read and write any database, so a schema change can start a new database by changing one name in the code (see [deployment.md](deployment.md#a-new-database)).
 - The browser never receives an answer key. Answer keys stay on the server.
-- game-web applies werkzeug's `ProxyFix(x_proto=1, x_host=1)`, so Flask knows the request came over HTTPS and builds `https://` URLs, and the cross-site check compares `Origin` with the real address. This trusts `X-Forwarded-Proto` and `X-Forwarded-Host`, which is safe only because Caddy is the one way in: game-web publishes no port, and Caddy replaces those headers rather than passing on a visitor's.
+- game-web applies werkzeug's `ProxyFix(x_proto=1)`, so Flask knows the request came over HTTPS and builds `https://` URLs. This trusts `X-Forwarded-Proto`, which is safe because the load balancer is the one way in and replaces that header. It does not trust `X-Forwarded-Host`, which the load balancer passes on as a visitor sent it. The `Host` header arrives as sent to our address, so the cross-site check compares `Origin` with it.
 
 ## 2. Sign-in
 
@@ -50,7 +49,7 @@ There is no password reset or change, because the game has no email: a forgotten
 
 The session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days after the player's last visit (`session.permanent` is set at sign-in, and Flask renews the cookie on every request). Flask signs it but keeps nothing on the server, so on its own it could not be taken back. That is why `login_required` looks up the player on every request and checks that the cookie's `session_token` matches: sign-out, a deleted player and a name registered again by someone else all end an old cookie at once.
 
-Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
+Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one exception is the Lounge upload, `POST /lounges`, which allows a 1 MB file. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
 
 An error page, such as 403, 404, 405, 413 or a crash (500), is `templates/error.html`: the game window with plain words in a `.message-box` and a link back to the game, never Flask's own page.
 
@@ -66,7 +65,7 @@ Every later game-web issue relies on what sign-in guarantees. Each guarantee has
 | --- | --- | --- |
 | Every route needs sign-in, except the public ones listed above | Put `@login_required`, from `app.login`, under the route decorator | `test_every_route_but_the_public_ones_needs_sign_in`, which visits every route the app registers. A new public route goes in its `PUBLIC_ENDPOINTS` and in the list above, with the reason. |
 | The session holds only `username` and `session_token` | Read `session["username"]`. Keep everything else in MongoDB. | `test_session_holds_only_the_username_and_token` |
-| One players collection, in the `homework` database | `players_collection()`, from `app.login`, filtered on `{"username": session["username"]}` | The tests in `test_login.py` read `homework` directly, so a rename fails them |
+| One players collection, in the database named by `DATABASE` in `app.login`, now `homework`. A schema change that breaks old documents renames it instead of migrating. | `players_collection()`, from `app.login`, filtered on `{"username": session["username"]}` | The tests in `test_login.py` read the name directly, so a rename must change them too |
 | Behind `login_required`, the player always exists and the cookie is current | Read the player without checking for `None`. Sign-out ends every device. | `test_session_that_matches_no_player_is_signed_out`, `test_sign_out_ends_the_session_on_every_device`, `test_old_cookie_cannot_open_a_new_account_with_the_same_name` |
 | Another website cannot send any of our `POST`s | Nothing to do: the check runs before every route. Never add a route that skips it. | `test_every_post_refuses_other_websites`, which sends every `POST` route the app registers from another site |
 | Registering creates every field in [A player](#a-player), with `character` and `story_run` null, every stat 0, `endings_reached` empty and `lounge_guesses` at 0 of 0 | Update fields with `$set` and `$inc`. Never add a field that is not in `new_player()`. | `test_register_creates_a_player_with_every_stat_at_zero` |
@@ -76,7 +75,7 @@ Every later game-web issue relies on what sign-in guarantees. Each guarantee has
 
 A new player field goes in `new_player()` and the shape test, and in the table under [A player](#a-player). Players who registered before it existed do not have it, so read it with a default.
 
-`login_required` answers a signed-out request with a plain redirect to `/login`. An htmx request follows that redirect and would swap the Title screen into its target, so the first polling screen (#40) must send htmx requests to `/login` another way, and add a test here.
+`login_required` answers a signed-out request with a plain redirect to `/login`. An htmx request, which has the header `HX-Request: true`, gets an empty answer with `HX-Redirect: /login` instead, so htmx reloads the whole page at the Title screen rather than swapping it into the box it updates. Pinned by `test_signed_out_htmx_request_reloads_the_whole_page_to_sign_in`.
 
 In tests, `sign_in("mei-chen")` creates the player, with every field of `new_player()` and a fake hash and token, and signs the test client in. Change the player with `$set` afterwards to set up a test.
 
@@ -200,24 +199,65 @@ Flags named `saved_<name>` count as saved students. The flag `referred_dean` end
 
 ```yaml
 lounge:
-  code: QXZP
+  code: "40718263"              # 8 digits, a string so a leading 0 stays
   host_username: mei-chen
   phase: guessing               # lobby, guessing, revealed or finished
   text_number: 3                # which text is on screen, starting at 1
   texts:
     - {text: "...", is_ai: false}
-  players:                      # guests only, at most 30
+  players:                      # guests only, at most 10
     - username: kai-lee
-      score: 2
-      guess_this_round: ai      # human, ai or none
+      guesses: {"1": human, "3": ai}   # text number to guess; a text skipped has none
+  version: 14                   # goes up by 1 with every change a player can see
+  guessing_ends_at: 2026-12-12T14:46:30Z   # 30 seconds after Start or Next
   delete_after: 2026-12-12T15:00:00Z
 ```
 
-A database TTL index deletes the Lounge after `delete_after`. Only the player whose username is `host_username` may start or advance it. A phase change is a conditional update filtered on the expected phase and text number, so a double "Next" cannot skip a reveal.
+A score is never stored. It is counted from a guest's guesses and the texts already revealed, so a guess and a reveal at the same moment cannot lose each other. When the Lounge finishes, each guest's `lounge_guesses.correct` goes up by their score, and `total` by the number of guesses they made.
+
+A Lounge is open while `delete_after` is in the future. Every read treats a Lounge past it as gone, and a database TTL index deletes it up to a minute later. There is no background timer: closing is only a time stored in the Lounge, so any copy of game-web gives the same answer.
+
+| When | `delete_after` becomes |
+| --- | --- |
+| The Lounge opens | 15 minutes later. Joining does not change it. |
+| The host starts it, presses Next, or has the Lounge screen open | 10 minutes later. The host's polling writes only when the stored time is more than a minute old, so it is not a write every 2 seconds. Guests do not keep a Lounge open. |
+| It finishes | 5 minutes later |
+| The host closes it, or opens another Lounge | Now |
+
+Guests may join while the Lounge is open and not finished. The code is 8 random digits from `secrets`. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is. A clash tries another code, three codes in all, and then shows the error page, which with 100 million codes does not happen in practice. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal. A guess sends the text number it was made on too, and counts only while that text is being guessed, so a screen left behind cannot guess on a text the guest never saw. A join looks up only a code of 8 digits.
 
 ### Live updates
 
-There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`. When the Lounge is finished, the server answers with status 286 and htmx stops asking. The view is rendered per player, and a text's answer is in the HTML only when the phase is `revealed`.
+There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`, and sends the `version` it is showing.
+
+1. The server reads the Lounge without the text bodies: the phase, the guests, the `version`, and only `is_ai` from each text. A text body is up to 5,000 characters, and a poll never needs more than one.
+2. If the Lounge is gone, closed or finished, or the player is not in it, the answer has status 286 and htmx stops asking.
+3. If the `version` is the one the screen sent, the answer is 204 and htmx swaps nothing.
+4. Otherwise the server reads the one text on screen and draws the view.
+
+Joining, a guess, Start, Show the answer, Next and a reveal by itself each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
+
+A text is revealed by itself in two ways. Like the host's Show the answer, each is a conditional update filtered on the phase `guessing` and the text number. Two requests at once reveal it once.
+
+- After a guess, the server reads the guests again. If every guest has guessed the text on screen, it reveals it. A guest who joins while a text is up must guess it too.
+- Start and Next set `guessing_ends_at` to 30 seconds later. A poll or page load that arrives after it, from any player, reveals the text, as a request after `shift_ends_at` ends a shift. There is no background timer. The screen counts down from the seconds left that the server sends, so a wrong clock on the player's computer changes nothing, and the countdown is only decoration.
+
+The view is rendered per player. A guess, and a text's answer, are in the HTML only when the phase is `revealed`. Before that, a card shows only whether its guest has guessed.
+
+A guess redraws every screen, because every card shows Waiting or Guessed. So the Human and AI buttons and the host's buttons carry `hx-preserve` and an `id` made from the phase and text number. htmx keeps those elements as they are through a redraw, so a click or the keyboard focus is never lost. When the step changes, the `id` changes and the new buttons take their place.
+
+### Running many Lounges
+
+Many hosts run Lounges at once, through every gunicorn worker and, later, through more than one game-web container. That works because game-web keeps nothing between requests: the session is the signed cookie, and every Lounge lives only in MongoDB and changes only by conditional updates. Keep it that way:
+
+| Never | Because | Instead |
+| --- | --- | --- |
+| Keep game state in a module variable or an in-process cache | Each worker and container would see different data | MongoDB |
+| Write uploads or texts to the container's disk | Other containers cannot see them, and a redeploy loses them | MongoDB |
+| Start a background thread or scheduler, for example to close Lounges | It runs once per copy and dies with the container | Work out the answer from a stored time when reading |
+| Count requests in memory to limit them | Each copy counts on its own | Store the counts in MongoDB |
+| Use sockets for live updates | Needs sticky sessions and a shared message bus | Polling, which any copy can answer |
+| Give copies different `SECRET_KEY`s | A cookie signed by one copy fails on another | One key in Parameter Store, `/nocnoc/prod/SECRET_KEY` |
 
 ## 4. submission-service
 
@@ -236,10 +276,10 @@ The exact request and response shapes, and the names of rules, reasons, kinds an
 ```
 submission-service/content/
   week.yaml          each day: memo, rules in force, which papers to build
-  courses.yaml       each course: code, title, deadline, word limit, library
-  roster.yaml        each student: name and id
+  courses.yaml       each course: code, title, assignments, word limit, library
+  roster.yaml        roster entries: name and student_id
   phrases.yaml       the five listed AI phrases
-  fragments.yaml     sentences used to build generated papers
+  fragments.yaml     a fragments list of sentences used to build generated papers
   stories/
     dana.yaml
     mei.yaml
@@ -270,6 +310,10 @@ days:
 ```
 
 The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers plus generated papers equal the day's total for every flag combination.
+
+`courses.yaml` has a `courses` list. Each course has `code`, `title`, `assignments`, `word_limit` and `library`; each course has at least one assignment, and its assignment days are unique. Each assignment has a `day` and a `deadline`. The rule checks the assignment deadline for the current day; if that course has no assignment that day, there is no deadline to check. Deadlines and paper submission times are ISO 8601 date-times without a time-zone offset, matching the in-game time convention in [contracts.md](contracts.md). `roster.yaml` has a `roster` list with each student's `name` and `student_id`. `phrases.yaml` has a `phrases` list of strings. `fragments.yaml` has a non-empty `fragments` list of non-empty sentence strings; it does not define categories or template variables.
+
+`week.yaml` validates each `rules_in_force` entry against the rule names in [contracts.md](contracts.md), so a misspelling fails startup rather than silently disabling a rule.
 
 ### Rules
 
@@ -362,6 +406,8 @@ To add a story, add one YAML file. No Python changes.
 - htmx is configured with a `<meta name="htmx-config">` tag so it adds no inline styles and evaluates no code. Templates have no inline `style` or event attributes.
 - A small handler shows an error on screen when a response is 4xx or 5xx or the server cannot be reached, and clears it after the next successful request.
 - One small `game.js` for the error handler, the shift clock, the typewriter effect and the printing.
+- Put `data-typewriter` on the complete memo text. game.js adds keyboard focus and button semantics; click, Enter or Space reveals the full text. Reduced motion leaves it complete immediately.
+- Put `data-print-animation` on the printout wrapper, and include a child button with `data-skip-print` so the player can finish the animation early. The wrapper moves from `data-state="printing"` to `data-state="printed"` after 1.2 seconds or when skipped. Reduced motion moves it straight to `printed`; without the skip button, the animation is disabled. Swapped htmx content receives the same effects. The memo and print markup in #22 and #31 must follow these hooks.
 - Vendored under `game-web/static/`, pinned, no CDN: htmx and the typewriter font for the papers. The computer uses the system's Tahoma-style font, which we may not ship.
 - A hand-written stylesheet with the color palette as CSS variables.
 - Jinja escapes all text, including uploaded texts.
@@ -421,10 +467,9 @@ submission-service/
   requirements.txt         what the service needs to run
   requirements-dev.txt     adds the test and lint tools
   pytest.ini
-Caddyfile
-docker-compose.yml
-docker-compose.prod.yml
-deploy.sh
+docker-compose.yml          local only
+mongo-init/                 creates the local app user
+infra/aws.yml               the AWS template: every part of production
 .env.example
 .github/workflows/game-web.yml
 .github/workflows/submission-service.yml
@@ -443,7 +488,7 @@ The instructor's files are never edited or removed: `.automations/`, `.claude/se
 | A | submission-service: rules, generator, detector, content loader, routes |
 | B | game-web story: sign-in, players and stats, story run, scoring, endings, shop, leaderboard |
 | C | Templates, stylesheet, sprites, and writing the story files, memos, near-misses and epilogues |
-| D | Dockerfiles, compose files, Caddy, both workflows, the Droplet, README |
+| D (Matthew) | Dockerfiles, the compose file, the AWS template and account, both workflows, README |
 | E | Lounges and uploads |
 
 1. Agree the response shape of `POST /api/batches`. Everyone codes against it.

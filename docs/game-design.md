@@ -242,16 +242,33 @@ The leaderboard ranks players by best score.
 
 ## Peer Review
 
-A Lounge is a private room with a 4-letter code. The host uploads a set of texts, each labeled human or AI. Guests join with the code and guess which texts are AI.
+A Lounge is a private room with an 8-digit code. The host uploads a set of texts, each labeled human or AI. Guests join with the code and guess which texts are AI.
 
 1. The host creates the Lounge by uploading a file and gets the code.
-2. Up to 30 guests join with the code. Everyone must be signed in. The host does not guess.
-3. The host presses Start. Everyone sees one text.
-4. Each guest picks Human or AI.
-5. The host presses Next. The answer is revealed and each correct guess scores 1 point.
-6. The host presses Next again for the next text. After the last text, the Lounge is finished.
+2. Up to 10 guests join with the code. Everyone must be signed in. The host does not guess.
+3. The host presses Start. Everyone sees one text and a 30-second countdown.
+4. Each guest picks Human or AI, and may change their mind until the reveal. The last guest to pick reveals the answer, so their pick is final.
+5. The answer is revealed as soon as every guest has guessed, when the countdown reaches 0, or when the host presses Show the answer, whichever comes first. Each correct guess scores 1 point. A guest who did not guess in time scores nothing for that text.
+6. The host presses Next for the next text. After the last text, the Lounge is finished.
 
-Every screen refreshes by itself every 2 seconds. Only the host can start and advance a Lounge. There are no timers. Players cannot see the answer before the host reveals it. A Lounge deletes itself a day after it was last used.
+The table works like planning poker. Every guest is a card that everyone can see:
+
+| Phase | Each guest's card shows |
+| --- | --- |
+| Lobby | Their name |
+| Guessing | Their name, their score, and Waiting or Guessed, face down |
+| Revealed | Their name, their score, their guess turned over, and whether it was right |
+| Finished | Their place, name and score. Guests with the same score share a place: 1, 1, 3. |
+
+Every screen refreshes by itself every 2 seconds. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start a Lounge and move to the next text. Players cannot see the answer before it is revealed.
+
+A Lounge is meant for one sitting, so it does not stay open:
+
+- The host can close it at any time.
+- It closes by itself 15 minutes after it opens if the host never starts it, after 10 minutes without the host, and 5 minutes after it finishes, so everyone can read the final scores.
+- A host has one Lounge open at a time. Opening a new one closes the old one.
+- Once a Lounge has closed, every screen in it says so, and its code no longer works.
+- Only a finished Lounge adds to the guests' Lounge guesses. One closed partway through adds nothing.
 
 The upload is a `.json` file:
 
