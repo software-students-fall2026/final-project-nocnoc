@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "run_macros.html" import advance_button, stamp_mark, violation_notice %}
+
+{% block window_title %}Report card{% endblock %}
+
+{% block content %}
+<h1>Day {{ day }}</h1>
+{{ violation_notice(notice) }}
+<p>The policy caught {{ report.ai_caught }} of {{ report.ai_count }} AI papers today. It flagged {{ report.innocents_flagged }} innocent {{ "student" if report.innocents_flagged == 1 else "students" }}.</p>
+<ul>
+  <li>Policy score: {{ policy_score }}</li>
+  <li>Patience: {{ patience }}</li>
+  <li>Truth ledger: {{ truth_ledger }}</li>
+</ul>
+{% for paper in report.papers %}
+<article class="paper">
+  <h2>{{ paper.student }}</h2>
+  <ul>
+    <li>Your stamp: {{ stamp_mark(paper.your_stamp, paper.stamp_labels) }}{% if paper.is_automatic %} (automatic){% endif %}</li>
+    <li>The policy: {{ stamp_mark(paper.policy_decision, paper.stamp_labels) }}{% if paper.policy_reason %} ({{ paper.policy_reason }}){% endif %}</li>
+    <li>The truth: {{ paper.truth }}</li>
+  </ul>
+  {% if paper.grievance %}
+  <p>Grievance: {{ paper.grievance }}</p>
+  {% endif %}
+</article>
+{% endfor %}
+{% if not is_last_day %}
+{{ advance_button(day, "report", "Go to the shop") }}
+{% endif %}
+{% endblock %}
