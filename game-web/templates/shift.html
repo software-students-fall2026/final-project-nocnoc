@@ -1,12 +1,23 @@
 {% extends "base.html" %}
 {% from "run_macros.html" import paper_text, shift_clock, stamp_mark, violation_notice %}
 
-{% block window_title %}Your office{% endblock %}
+{% block title %}Day {{ day }} - Homework, Please{% endblock %}
+{% block start %}{% endblock %}
+{% block monitor_size %}desk{% endblock %}
+{% block place %}Day {{ day }}{% endblock %}
 
-{% block content %}
-<div class="desktop">
+{% block tray %}
+<li>Patience: {{ patience }}</li>
+<li>Policy score: {{ policy_score }}</li>
+<li>Truth ledger: ???</li>
+<li>{% if seconds_left is none %}No time limit{% else %}Time left: {{ shift_clock(seconds_left, stamped_id) }}{% endif %}</li>
+{% endblock %}
+
+{% block desktop %}
+<main class="desktop" data-layout="shift">
+  <h1 class="screen-name">Day {{ day }}</h1>
   <section class="window mail-window">
-    <h2 class="title-bar">Inbox ({{ inbox | length }})</h2>
+    <h2 class="title-bar"><span class="title-text">Inbox ({{ inbox | length }})</span></h2>
     <ul class="inbox" hx-boost="true" hx-push-url="false" hx-swap="innerHTML show:none" hx-sync="body:drop">
       {% for paper in inbox %}
       <li><a href="{{ url_for('story_run.show_run', paper=paper.id) }}" {% if printed and paper.id == printed.id %}aria-current="true"{% endif %} {% if loop.first and not printed %}autofocus{% endif %}><img src="{{ url_for('static', filename='icons/mail.svg') }}" alt="">{{ paper.student }}, {{ paper.course }}</a></li>
@@ -16,7 +27,7 @@
   <details class="program" name="reference" id="rulebook-{{ day }}" hx-preserve="true">
     <summary><img src="{{ url_for('static', filename='icons/rulebook.svg') }}" alt="">Rulebook</summary>
     <div class="window program-window">
-      <h2 class="title-bar">Rulebook</h2>
+      <h2 class="title-bar"><span class="title-text">Rulebook</span></h2>
       <ol>
         {% for rule in rulebook %}
         <li>{{ rule }}</li>
@@ -27,7 +38,7 @@
   <details class="program" name="reference" id="cabinet-{{ day }}-{{ pile | length }}" hx-preserve="true">
     <summary><img src="{{ url_for('static', filename='icons/cabinet.svg') }}" alt="">Filing cabinet</summary>
     <div class="window program-window">
-      <h2 class="title-bar">Filing cabinet</h2>
+      <h2 class="title-bar"><span class="title-text">Filing cabinet</span></h2>
       {% for filed in filing_cabinet %}
       <h3>Day {{ filed.day }}</h3>
       <p class="memo">{{ filed.memo }}</p>
@@ -40,16 +51,7 @@
       {% endfor %}
     </div>
   </details>
-  <div class="taskbar">
-    <h1>Day {{ day }}</h1>
-    <ul class="tray">
-      <li>Patience: {{ patience }}</li>
-      <li>Policy score: {{ policy_score }}</li>
-      <li>Truth ledger: ???</li>
-      <li>{% if seconds_left is none %}No time limit{% else %}Time left: {{ shift_clock(seconds_left, stamped_id) }}{% endif %}</li>
-    </ul>
-  </div>
-</div>
+</main>
 {% endblock %}
 
 {% block desk %}
@@ -60,14 +62,14 @@
     <div class="desk-clock">{{ shift_clock(seconds_left, stamped_id) }}</div>
     {% endif %}
     <div class="view-switch">
-      <button type="button" data-view-button="both">Monitor and desk</button>
-      <button type="button" data-view-button="monitor">Monitor only</button>
-      <button type="button" data-view-button="paper">Paper only</button>
+      <button type="button" data-view-button="both">Both</button>
+      <button type="button" data-view-button="monitor">Monitor</button>
+      <button type="button" data-view-button="paper">Desk</button>
     </div>
     <div class="paper-tray">
       <div class="printer">
         <div class="printer-panel">
-          <span class="printer-display">{% if printed %}1 page. Drag it to the mat.{% else %}Pick a paper from the inbox to print it.{% endif %}</span>
+          <span class="printer-display">{% if printed %}Printed.{% else %}Pick a paper.{% endif %}</span>
           <span class="printer-light"></span>
         </div>
         <div class="printer-slot"></div>
@@ -75,8 +77,8 @@
       {% if printed %}
       <article class="paper printout" tabindex="-1" autofocus data-paper data-print-animation>
         {{ paper_text(printed) }}
-        <button type="button" data-skip-print>Skip printing</button>
-        <button type="button" data-move-to-mat>Move to the stamps</button>
+        <button type="button" data-skip-print>Skip</button>
+        <button type="button" data-move-to-mat>To the stamps</button>
         <p class="office-box">Office use only</p>
       </article>
       {% endif %}
@@ -85,7 +87,7 @@
     {% if printed %}
     <form class="stamp-mat" data-stamp-mat data-state="empty" method="post" action="{{ url_for('story_run.stamp_one_paper') }}" hx-swap="innerHTML show:none swap:500ms">
       <input type="hidden" name="paper" value="{{ printed.id }}">
-      <p class="mat-hint">Drag the paper here to stamp it.</p>
+      <p class="mat-hint">Drop here.</p>
       <div class="stamps">
         {% for decision, label in printed.stamp_labels.items() %}
         <button type="submit" class="stamp" data-stamp data-decision="{{ decision }}" name="decision" value="{{ decision }}">{{ label }}</button>

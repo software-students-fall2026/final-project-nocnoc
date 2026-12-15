@@ -20,7 +20,7 @@ from tests.run_helpers import (
     replace_run,
 )
 
-MAIL_ROOM_DOWN = "The mail room is not answering. Wait a moment and try again!"
+MAIL_ROOM_DOWN = "Mail room unavailable."
 
 
 @pytest.fixture(name="run_at_memo")
@@ -106,7 +106,7 @@ def test_memo_page_shows_the_day_and_the_memo(app, client, run_at_memo):
     page = client.get("/run").text
 
     memo = html.escape(run_at_memo["memo"])
-    assert "<h1>Day 4</h1>" in page
+    assert '<span class="taskbar-place">Day 4</span>' in page
     assert f'<div class="memo" data-typewriter>{memo}</div>' in page
     assert '<form method="post" action="/run/advance">' in page
     assert '<input type="hidden" name="day" value="4">' in page
@@ -258,15 +258,15 @@ def test_home_offers_to_start_a_story(client, sign_in):
     page = client.get("/").text
 
     assert '<form method="post" action="/run/start">' in page
-    assert "Continue your story" not in page
+    assert "Replaces your story" not in page
 
 
 def test_home_offers_to_continue_an_unfinished_story(client, run_at_memo):
     page = client.get("/").text
 
     assert run_at_memo["ending"] is None
-    assert '<a href="/run">Continue your story</a>' in page
-    assert "A new story replaces the one you have not finished." in page
+    assert '<a class="button menu-item" href="/run" data-default="true">' in page
+    assert "Replaces your story" in page
 
 
 def test_shift_does_not_start_without_its_rulebook(

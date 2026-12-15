@@ -99,7 +99,7 @@ def test_time_up_grades_the_rest_and_shows_the_report(app, client, run_at_shift)
     assert run["flags"] == []
     assert run["patience"] == 3
     assert run["truth_ledger"] == -2 - 1 + 1 + 1 - 1
-    assert "Report card" in page
+    assert '<span class="title-text">Report</span>' in page
     assert page.count("(automatic)") == 4
 
 
@@ -138,8 +138,8 @@ def test_patience_at_zero_ends_the_shift(app, client, run_at_shift):
     assert find_run(app) == after_stamp
     assert late.headers["Location"] == "/run"
     page = client.get(response.headers["Location"], follow_redirects=True).text
-    assert "Report card" in page
-    assert "you broke the policy on Dana Okafor" in page
+    assert '<span class="title-text">Report</span>' in page
+    assert "Dean: Dana Okafor should be" in page
     assert find_run(app)["policy_score"] == 0
 
 
@@ -229,5 +229,5 @@ def test_player_stamps_are_not_marked_automatic(client, run_at_shift):
     page = open_run(client)
 
     assert run_at_shift["day"] == 1
-    assert "Report card" in page
+    assert '<span class="title-text">Report</span>' in page
     assert "(automatic)" not in page
