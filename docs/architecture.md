@@ -236,10 +236,10 @@ The exact request and response shapes, and the names of rules, reasons, kinds an
 ```
 submission-service/content/
   week.yaml          each day: memo, rules in force, which papers to build
-  courses.yaml       each course: code, title, deadline, word limit, library
-  roster.yaml        each student: name and id
+  courses.yaml       each course: code, title, assignments, word limit, library
+  roster.yaml        roster entries: name and student_id
   phrases.yaml       the five listed AI phrases
-  fragments.yaml     sentences used to build generated papers
+  fragments.yaml     a fragments list of sentences used to build generated papers
   stories/
     dana.yaml
     mei.yaml
@@ -271,7 +271,9 @@ days:
 
 The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers plus generated papers equal the day's total for every flag combination.
 
-`courses.yaml` has a `courses` list with `code`, `title`, `deadline`, `word_limit` and `library` for each course. `deadline` is an ISO 8601 date-time because `on_time` compares it with the paper's submission time. `roster.yaml` has a `students` list with each student's `name` and `id`. `phrases.yaml` has a `phrases` list of strings. The `fragments.yaml` shape is not defined yet; #14 parses the YAML but cannot validate its fields until the team defines that contract.
+`courses.yaml` has a `courses` list. Each course has `code`, `title`, `assignments`, `word_limit` and `library`; each course has at least one assignment, and its assignment days are unique. Each assignment has a `day` and a `deadline`. The rule checks the assignment deadline for the current day; if that course has no assignment that day, there is no deadline to check. Deadlines and paper submission times are ISO 8601 date-times without a time-zone offset, matching the in-game time convention in [contracts.md](contracts.md). `roster.yaml` has a `roster` list with each student's `name` and `student_id`. `phrases.yaml` has a `phrases` list of strings. `fragments.yaml` has a non-empty `fragments` list of non-empty sentence strings; it does not define categories or template variables.
+
+`week.yaml` validates each `rules_in_force` entry against the rule names in [contracts.md](contracts.md), so a misspelling fails startup rather than silently disabling a rule.
 
 ### Rules
 

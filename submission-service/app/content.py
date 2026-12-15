@@ -15,6 +15,18 @@ ReferralReason = Literal[
     "detector",
     "fake_citation",
 ]
+RULE_NAMES = (
+    "staff_exempt",
+    "my_courses",
+    "on_time",
+    "on_roster",
+    "word_limit",
+    "ai_phrase",
+    "detector",
+    "real_citations",
+    "form_rule",
+)
+RuleName = Literal[*RULE_NAMES]
 
 
 class ContentModel(BaseModel):
@@ -24,7 +36,7 @@ class ContentModel(BaseModel):
 class Day(ContentModel):
     day: int = Field(ge=0, le=5)
     memo: str
-    rules_in_force: list[str]
+    rules_in_force: list[RuleName]
     generated_papers: list[str]
 
 
@@ -32,12 +44,9 @@ class WeekContent(ContentModel):
     days: list[Day]
 
 
-class Course(ContentModel):
-    code: str
-    title: str
+class Assignment(ContentModel):
+    day: int = Field(ge=0, le=5)
     deadline: datetime
-    word_limit: int = Field(gt=0)
-    library: list[str]
 
     @field_validator("deadline", mode="before")
     @classmethod
@@ -55,6 +64,29 @@ class Course(ContentModel):
 
         return value
 
+    @field_validator("deadline")
+    @classmethod
+    def require_naive_deadline(cls, value):
+        if value.utcoffset() is not None:
+            raise ValueError("deadline must not include a time zone")
+        return value
+
+
+class Course(ContentModel):
+    code: str
+    title: str
+    assignments: list[Assignment] = Field(min_length=1)
+    word_limit: int = Field(gt=0)
+    library: list[str]
+
+    @field_validator("assignments")
+    @classmethod
+    def require_unique_assignment_days(cls, value):
+        days = [assignment.day for assignment in value]
+        if len(days) != len(set(days)):
+            raise ValueError("assignment days must be unique")
+        return value
+
 
 class CoursesContent(ContentModel):
     courses: list[Course]
@@ -62,15 +94,19 @@ class CoursesContent(ContentModel):
 
 class Student(ContentModel):
     name: str
-    id: str
+    student_id: str
 
 
 class RosterContent(ContentModel):
-    students: list[Student]
+    roster: list[Student]
 
 
 class PhrasesContent(ContentModel):
     phrases: list[str]
+
+
+class FragmentsContent(ContentModel):
+    fragments: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
 
 
 class Paper(ContentModel):
@@ -84,6 +120,13 @@ class Paper(ContentModel):
     detector_score: int | None = Field(ge=0, le=100)
     excerpt: str
     references: list[str]
+
+    @field_validator("submitted")
+    @classmethod
+    def require_naive_submission_time(cls, value):
+        if value.utcoffset() is not None:
+            raise ValueError("submitted must not include a time zone")
+        return value
 
 
 class GradedPolicySays(ContentModel):
@@ -132,6 +175,7 @@ CONTENT_MODELS = {
     "courses.yaml": CoursesContent,
     "roster.yaml": RosterContent,
     "phrases.yaml": PhrasesContent,
+    "fragments.yaml": FragmentsContent,
 }
 
 
@@ -157,11 +201,6 @@ def load_content(content_directory=None):
 
 def add_content_file(content, content_directory, path):
     relative_path = path.relative_to(content_directory)
-    if relative_path.parts == ("fragments.yaml",):
-        # The docs omit its shape, so only parse it until the team defines a model.
-        content["fragments"] = yaml.safe_load(path.read_text(encoding="utf-8"))
-        return content
-
     if len(relative_path.parts) == 1:
         return add_root_content_file(content, path)
 

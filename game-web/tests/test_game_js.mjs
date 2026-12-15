@@ -199,6 +199,29 @@ test("initial page content receives effects", async () => {
   document.dispatch("htmx:afterSwap");
 });
 
+test("htmx swaps do not restart effects on existing elements", () => {
+  const memo = new FakeElement("Memo text");
+  memo.dataset.typewriter = "";
+  const print = new FakeElement();
+  print.dataset.printAnimation = "";
+  print.skipButton = new FakeElement();
+  print.skipButton.dataset.skipPrint = "";
+
+  const { document, timers } = loadGameScript({
+    typewriterElements: [memo],
+    printElements: [print],
+  });
+  timers.shift()();
+  assert.equal(memo.textContent, "Me");
+  const activeTimerCount = timers.length;
+
+  document.dispatch("htmx:afterSwap");
+
+  assert.equal(timers.length, activeTimerCount);
+  assert.equal(memo.textContent, "Me");
+  assert.equal(print.dataset.state, "printing");
+});
+
 test("reduced motion keeps memo text complete and skips print animation", async () => {
   const memo = new FakeElement("Memo text");
   memo.dataset.typewriter = "";

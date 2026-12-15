@@ -49,7 +49,9 @@ def test_loader_validates_present_files(tmp_path):
         """courses:
   - code: DBS 210
     title: Databases
-    deadline: 2026-12-10T23:59:00
+    assignments:
+      - day: 1
+        deadline: 2026-12-10T23:59:00
     word_limit: 1000
     library: [Database Design]
 """,
@@ -57,9 +59,9 @@ def test_loader_validates_present_files(tmp_path):
     write_content(
         tmp_path,
         "roster.yaml",
-        """students:
+        """roster:
   - name: Mei Chen
-    id: S-41402
+    student_id: S-41402
 """,
     )
     write_content(
@@ -72,19 +74,21 @@ def test_loader_validates_present_files(tmp_path):
     content = load_content(tmp_path)
 
     assert content["week"].days[0].day == 3
-    assert content["courses"].courses[0].deadline == datetime(2026, 12, 10, 23, 59)
-    assert content["roster"].students[0].id == "S-41402"
+    assert content["courses"].courses[0].assignments[0].deadline == datetime(
+        2026, 12, 10, 23, 59
+    )
+    assert content["roster"].roster[0].student_id == "S-41402"
     assert content["phrases"].phrases == ["in today's fast-paced world"]
 
 
-def test_course_deadline_requires_a_datetime(tmp_path):
+def test_course_assignment_deadline_requires_a_datetime(tmp_path):
     write_content(
         tmp_path,
         "courses.yaml",
         """courses:
   - code: DBS 210
     title: Databases
-    deadline: 2026-12-10
+    assignments: [{day: 1, deadline: 2026-12-10}]
     word_limit: 1000
     library: [Database Design]
 """,
@@ -94,14 +98,14 @@ def test_course_deadline_requires_a_datetime(tmp_path):
         load_content(tmp_path)
 
 
-def test_course_deadline_rejects_a_quoted_date_without_time(tmp_path):
+def test_course_assignment_deadline_rejects_a_quoted_date_without_time(tmp_path):
     write_content(
         tmp_path,
         "courses.yaml",
         """courses:
   - code: DBS 210
     title: Databases
-    deadline: "2026-12-10"
+    assignments: [{day: 1, deadline: "2026-12-10"}]
     word_limit: 1000
     library: [Database Design]
 """,
@@ -111,14 +115,14 @@ def test_course_deadline_rejects_a_quoted_date_without_time(tmp_path):
         load_content(tmp_path)
 
 
-def test_course_deadline_accepts_a_quoted_datetime(tmp_path):
+def test_course_assignment_deadline_accepts_a_quoted_datetime(tmp_path):
     write_content(
         tmp_path,
         "courses.yaml",
         """courses:
   - code: DBS 210
     title: Databases
-    deadline: "2026-12-10T23:59:00"
+    assignments: [{day: 1, deadline: "2026-12-10T23:59:00"}]
     word_limit: 1000
     library: [Database Design]
 """,
@@ -126,7 +130,61 @@ def test_course_deadline_accepts_a_quoted_datetime(tmp_path):
 
     content = load_content(tmp_path)
 
-    assert content["courses"].courses[0].deadline == datetime(2026, 12, 10, 23, 59)
+    assert content["courses"].courses[0].assignments[0].deadline == datetime(
+        2026, 12, 10, 23, 59
+    )
+
+
+@pytest.mark.parametrize(
+    "deadline",
+    ["2026-12-10T23:59:00Z", "2026-12-10T23:59:00-05:00"],
+)
+def test_course_assignment_deadline_rejects_time_zone(tmp_path, deadline):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        f"""courses:
+  - code: DBS 210
+    title: Databases
+    assignments: [{{day: 1, deadline: "{deadline}"}}]
+    word_limit: 1000
+    library: [Database Design]
+""",
+    )
+
+    with pytest.raises(ValidationError, match="deadline must not include a time zone"):
+        load_content(tmp_path)
+
+
+def test_course_requires_at_least_one_assignment(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        "courses: [{code: DBS, title: Databases, assignments: [], "
+        "word_limit: 800, library: []}]\n",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_course_rejects_duplicate_assignment_days(tmp_path):
+    write_content(
+        tmp_path,
+        "courses.yaml",
+        """courses:
+  - code: DBS
+    title: Databases
+    assignments:
+      - {day: 1, deadline: 2026-12-07T23:59:00}
+      - {day: 1, deadline: 2026-12-07T20:00:00}
+    word_limit: 800
+    library: []
+""",
+    )
+
+    with pytest.raises(ValidationError, match="assignment days must be unique"):
+        load_content(tmp_path)
 
 
 def test_loader_validates_story_files(tmp_path):
@@ -168,6 +226,43 @@ papers:
     assert content["stories"]["mei"].papers[0].paper.submitted.year == 2026
 
 
+@pytest.mark.parametrize(
+    "submitted",
+    ["2026-12-09T16:12:00Z", "2026-12-09T16:12:00-05:00"],
+)
+def test_story_submission_time_rejects_time_zone(tmp_path, submitted):
+    story = """story: Mei
+student: Mei Chen
+papers:
+  - id: mei-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: PLACEHOLDER
+      word_count: 588
+      detector_score: 91
+      excerpt: Normalization reduces redundancy.
+      references: []
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: Formal English is not a crime.
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+""".replace("PLACEHOLDER", f'"{submitted}"')
+    write_content(tmp_path, "stories/mei.yaml", story)
+
+    with pytest.raises(ValidationError, match="submitted must not include a time zone"):
+        load_content(tmp_path)
+
+
 def test_invalid_fragments_yaml_stops_startup(tmp_path):
     write_content(tmp_path, "fragments.yaml", "not: [valid\n")
 
@@ -175,10 +270,72 @@ def test_invalid_fragments_yaml_stops_startup(tmp_path):
         load_content(tmp_path)
 
 
-def test_fragments_are_parsed_without_a_schema(tmp_path):
-    write_content(tmp_path, "fragments.yaml", "A fragment sentence.\n")
+def test_fragments_validate_as_a_list_of_sentences(tmp_path):
+    write_content(tmp_path, "fragments.yaml", 'fragments: ["A fragment sentence."]\n')
 
-    assert load_content(tmp_path)["fragments"] == "A fragment sentence."
+    assert load_content(tmp_path)["fragments"].fragments == ["A fragment sentence."]
+
+
+def test_fragments_require_at_least_one_sentence(tmp_path):
+    write_content(tmp_path, "fragments.yaml", "fragments: []\n")
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_fragments_reject_empty_sentences(tmp_path):
+    write_content(tmp_path, "fragments.yaml", 'fragments: [""]\n')
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_unknown_rule_name_stops_content_loading(tmp_path):
+    write_content(
+        tmp_path,
+        "week.yaml",
+        "days: [{day: 1, memo: Memo, rules_in_force: [on_rooster], "
+        "generated_papers: []}]\n",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
+
+
+def test_referred_story_policy_requires_a_reason(tmp_path):
+    write_content(
+        tmp_path,
+        "stories/mei.yaml",
+        """story: Mei
+student: Mei Chen
+papers:
+  - id: mei-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: 2026-12-09T16:12:00
+      word_count: 588
+      detector_score: 91
+      excerpt: Normalization reduces redundancy.
+      references: []
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: referred}
+      grievance: Formal English is not a crime.
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+""",
+    )
+
+    with pytest.raises(ValidationError):
+        load_content(tmp_path)
 
 
 def test_extra_content_field_stops_app_startup(tmp_path, monkeypatch):

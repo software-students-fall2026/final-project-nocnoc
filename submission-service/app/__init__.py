@@ -1,12 +1,13 @@
-from flask import Flask
+from importlib import import_module
 
-from app.content import load_content
+from flask import Flask
 
 
 def create_app(config=None):
     app = Flask(__name__)
     app.config.update(config or {})
-    app.config["CONTENT"] = load_content()
+    content = import_module(".content", package=__package__)
+    app.config["CONTENT"] = content.load_content()
 
     app.add_url_rule("/health", view_func=check_health)
 
