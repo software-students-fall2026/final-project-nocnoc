@@ -31,6 +31,18 @@ document.addEventListener("htmx:responseError", showResponseError);
 document.addEventListener("htmx:sendError", showSendError);
 document.addEventListener("htmx:afterRequest", hideErrorAfterSuccess);
 
+// The server sends the seconds left with each redraw and reveals the answer itself,
+// so this count is only for show.
+function tickCountdowns() {
+  for (const clock of document.querySelectorAll("[data-seconds-left]")) {
+    const left = Math.max(0, Number(clock.dataset.secondsLeft) - 1);
+    clock.dataset.secondsLeft = left;
+    clock.textContent = left;
+  }
+}
+
+window.setInterval(tickCountdowns, 1000);
+
 const TYPEWRITER_INTERVAL_MS = 25;
 const PRINT_DURATION_MS = 1200;
 const typewriterElements = new WeakSet();
