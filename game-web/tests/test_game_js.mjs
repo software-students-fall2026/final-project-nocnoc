@@ -210,13 +210,13 @@ function advanceTimers(timers) {
   }
 }
 
-test("response errors show their HTTP status", () => {
+test("response errors show one plain message", () => {
   const { document } = loadGameScript();
 
   document.dispatch("htmx:responseError", { detail: { xhr: { status: 502 } } });
 
   assert.equal(document.errorBox.hidden, false);
-  assert.equal(document.errorBox.textContent, "Something went wrong (502). Try again.");
+  assert.equal(document.errorBox.textContent, "Something went wrong.");
 });
 
 test("send errors show the connection message", () => {
@@ -227,7 +227,7 @@ test("send errors show the connection message", () => {
   assert.equal(document.errorBox.hidden, false);
   assert.equal(
     document.errorBox.textContent,
-    "Could not reach the server. Check your connection and try again.",
+    "No connection.",
   );
 });
 

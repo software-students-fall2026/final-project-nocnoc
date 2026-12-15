@@ -20,13 +20,13 @@ COOKIE_SETTINGS = {
     "PERMANENT_SESSION_LIFETIME": timedelta(days=7),
 }
 ERROR_MESSAGES = {
-    403: "Whoa! We stopped that to keep you safe.",
-    404: "This page is not here. Maybe it went home for the day.",
-    405: "That button does not work like that.",
-    413: "That is way too much to send at once.",
-    502: "The mail room is not answering. Wait a moment and try again!",
+    403: "Request blocked.",
+    404: "Page not found.",
+    405: "Not allowed.",
+    413: "Too much to send.",
+    502: "Mail room unavailable.",
 }
-OTHER_ERROR = "Oops, something went wrong. Try again!"
+OTHER_ERROR = "Something went wrong."
 
 
 def create_app(config=None):

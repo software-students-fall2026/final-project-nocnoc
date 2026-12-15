@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 
-{% block window_title %}Oops!{% endblock %}
+{% block window_title %}Error{% endblock %}
 
 {% block content %}
-<div class="message-box" role="alert">{{ message }}</div>
-<p><a href="{{ url_for('players.show_home') }}">Back to the game</a></p>
+{{ parts.message(message) }}
+<div class="row" data-align="end">
+  <a class="button" href="{{ url_for('players.show_home') }}" data-default="true">OK</a>
+</div>
 {% endblock %}

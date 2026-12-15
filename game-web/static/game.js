@@ -8,11 +8,11 @@ function showError(message) {
 }
 
 function showResponseError(event) {
-  showError(`Something went wrong (${event.detail.xhr.status}). Try again.`);
+  showError("Something went wrong.");
 }
 
 function showSendError() {
-  showError("Could not reach the server. Check your connection and try again.");
+  showError("No connection.");
 }
 
 // Only a success clears the last error. Clearing before every request would make
