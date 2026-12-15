@@ -311,6 +311,8 @@ A form is checked by `form_rule` alone, in place of the other rules: approve wit
 
 The rules read the content as plain data, with the courses dumped by `model_dump(mode="json")`, because `on_time` parses deadlines from strings. The line the player reads for each rule is `RULE_TEXTS` in `rules.py`.
 
+At startup, `check_content` stops the service, naming the day, when the content cannot fill a day that needs generated papers: a missing content file, no course with an assignment that day, a word limit under 300, no roster student outside the stories, or, on a `roster_typo` day, no such student with an S-412xx ID whose last two digits differ.
+
 ### The detector
 
 `detector_score` is a number from 0 to 100. It comes from whether the paper is AI written, which generation of AI wrote it, and a hidden formality value from 0 to 1.
@@ -420,11 +422,10 @@ submission-service/
   app/
     __init__.py
     routes.py
-    schemas.py             pydantic models
+    content.py             pydantic models; reads and checks content/
     rules.py               one function per rule name
     generator.py
     detector.py
-    content_loader.py      reads and checks content/
   content/                 see section 4
   tests/
   Dockerfile
