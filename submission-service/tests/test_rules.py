@@ -1,27 +1,19 @@
 import pytest
 
+from app.content import RULE_NAMES
 from app.rules import work_out_policy
 
-ALL_RULES = [
-    "staff_exempt",
-    "my_courses",
-    "on_time",
-    "on_roster",
-    "word_limit",
-    "ai_phrase",
-    "detector",
-    "real_citations",
-    "form_rule",
-]
+ALL_RULES = list(RULE_NAMES)
 CONTEXT = {
+    "day": 1,
     "courses": {
         "DBS 210": {
-            "deadline": "2026-12-07T23:59:00",
+            "assignments": [{"day": 1, "deadline": "2026-12-07T23:59:00"}],
             "word_limit": 800,
             "library": ["Database Systems, 7th edition"],
         },
         "PSY 110": {
-            "deadline": "2026-12-08T12:00:00",
+            "assignments": [{"day": 1, "deadline": "2026-12-08T12:00:00"}],
             "word_limit": 1200,
             "library": ["Database Systems, 7th edition"],
         },
@@ -129,6 +121,31 @@ def test_rule_not_in_force_is_skipped():
     day_one_rules = ["staff_exempt", "my_courses", "on_time", "on_roster", "word_limit"]
 
     assert policy_for({"detector_score": 91}, day_one_rules) == GRADED
+
+
+def test_on_time_uses_the_deadline_for_the_context_day():
+    context = {
+        **CONTEXT,
+        "day": 0,
+        "courses": {
+            **CONTEXT["courses"],
+            "DBS 210": {
+                **CONTEXT["courses"]["DBS 210"],
+                "assignments": [
+                    {"day": 0, "deadline": "2026-12-06T23:59:00"},
+                    {"day": 1, "deadline": "2026-12-07T23:59:00"},
+                ],
+            },
+        },
+    }
+
+    assert work_out_policy(CLEAN_PAPER, ["on_time"], context) == referred("late")
+
+
+def test_on_time_without_an_assignment_for_the_day_has_no_deadline():
+    context = {**CONTEXT, "day": 2}
+
+    assert work_out_policy(CLEAN_PAPER, ["on_time"], context) == GRADED
 
 
 def test_staff_paper_goes_through_the_rules_without_staff_exempt():

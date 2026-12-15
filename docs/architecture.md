@@ -276,10 +276,10 @@ The exact request and response shapes, and the names of rules, reasons, kinds an
 ```
 submission-service/content/
   week.yaml          each day: memo, rules in force, which papers to build
-  courses.yaml       each course: code, title, deadline, word limit, library
-  roster.yaml        each student: name and id
+  courses.yaml       each course: code, title, assignments, word limit, library
+  roster.yaml        roster entries: name and student_id
   phrases.yaml       the five listed AI phrases
-  fragments.yaml     sentences used to build generated papers
+  fragments.yaml     a fragments list of sentences used to build generated papers
   stories/
     dana.yaml
     mei.yaml
@@ -310,6 +310,10 @@ days:
 ```
 
 The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers plus generated papers equal the day's total for every flag combination.
+
+`courses.yaml` has a `courses` list. Each course has `code`, `title`, `assignments`, `word_limit` and `library`; each course has at least one assignment, and its assignment days are unique. Each assignment has a `day` and a `deadline`. The rule checks the assignment deadline for the current day; if that course has no assignment that day, there is no deadline to check. Deadlines and paper submission times are ISO 8601 date-times without a time-zone offset, matching the in-game time convention in [contracts.md](contracts.md). `roster.yaml` has a `roster` list with each student's `name` and `student_id`. `phrases.yaml` has a `phrases` list of strings. `fragments.yaml` has a non-empty `fragments` list of non-empty sentence strings; it does not define categories or template variables.
+
+`week.yaml` validates each `rules_in_force` entry against the rule names in [contracts.md](contracts.md), so a misspelling fails startup rather than silently disabling a rule.
 
 ### Rules
 
@@ -402,6 +406,8 @@ To add a story, add one YAML file. No Python changes.
 - htmx is configured with a `<meta name="htmx-config">` tag so it adds no inline styles and evaluates no code. Templates have no inline `style` or event attributes.
 - A small handler shows an error on screen when a response is 4xx or 5xx or the server cannot be reached, and clears it after the next successful request.
 - One small `game.js` for the error handler, the shift clock, the typewriter effect and the printing.
+- Put `data-typewriter` on the complete memo text. game.js adds keyboard focus and button semantics; click, Enter or Space reveals the full text. Reduced motion leaves it complete immediately.
+- Put `data-print-animation` on the printout wrapper, and include a child button with `data-skip-print` so the player can finish the animation early. The wrapper moves from `data-state="printing"` to `data-state="printed"` after 1.2 seconds or when skipped. Reduced motion moves it straight to `printed`; without the skip button, the animation is disabled. Swapped htmx content receives the same effects. The memo and print markup in #22 and #31 must follow these hooks.
 - Vendored under `game-web/static/`, pinned, no CDN: htmx and the typewriter font for the papers. The computer uses the system's Tahoma-style font, which we may not ship.
 - A hand-written stylesheet with the color palette as CSS variables.
 - Jinja escapes all text, including uploaded texts.
