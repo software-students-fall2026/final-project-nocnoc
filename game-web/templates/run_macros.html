@@ -1,0 +1,38 @@
+{% macro advance_button(day, stage, label) %}
+<form method="post" action="{{ url_for('story_run.advance') }}">
+  <input type="hidden" name="day" value="{{ day }}">
+  <input type="hidden" name="stage" value="{{ stage }}">
+  <p><button type="submit">{{ label }}</button></p>
+</form>
+{% endmacro %}
+
+{% macro stamp_mark(decision, labels) %}
+<strong class="stamp-mark" data-decision="{{ decision }}">{{ labels[decision] }}</strong>
+{% endmacro %}
+
+{% macro paper_text(paper) %}
+<h2>{{ paper.student }} ({% if paper.is_staff %}Staff{% else %}{{ paper.student_id }}{% endif %})</h2>
+<ul>
+  <li>Kind: {{ paper.kind | replace("_", " ") }}</li>
+  <li>Course: {{ paper.course }}</li>
+  <li>Submitted: {{ paper.submitted }}</li>
+  <li>Word count: {{ paper.word_count }}</li>
+  {% if paper.detector_score is not none %}
+  <li>Detector: {{ paper.detector_score }}%</li>
+  {% endif %}
+  {% for reference in paper.references %}
+  <li>Reference: {{ reference }}</li>
+  {% endfor %}
+</ul>
+<p class="excerpt">{{ paper.excerpt }}</p>
+{% endmacro %}
+
+{% macro violation_notice(notice) %}
+{% if notice %}
+<div class="message-box" role="alert">Notice from the Dean: you broke the policy on {{ notice.student }}. It says {{ notice.policy_stamp }}{% if notice.policy_reason %}: {{ notice.policy_reason }}{% endif %}. Patience -{{ notice.patience_cost }}.</div>
+{% endif %}
+{% endmacro %}
+
+{% macro shift_clock(seconds_left, stamped_id) %}
+<span class="clock" role="timer" aria-label="Time left" data-seconds-left="{{ seconds_left }}" data-when-time-is-up="{{ url_for('story_run.show_run', stamped=stamped_id) }}">{{ "%d:%02d" | format(seconds_left // 60, seconds_left % 60) }}</span>
+{% endmacro %}
