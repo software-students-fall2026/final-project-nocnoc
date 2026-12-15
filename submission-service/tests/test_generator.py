@@ -9,10 +9,12 @@ import sys
 
 import pytest
 
-from app.content import GENERATED_PAPER_SLOTS
+from app import create_app
+from app.content import GENERATED_PAPER_SLOTS, Student, find_day
 from app.generator import (
     GRIEVANCES,
     build_rules_context,
+    check_content,
     generate_batch,
     write_excerpt,
 )
@@ -51,6 +53,13 @@ BACKGROUND_ROSTER = {
     "Leo Park": "S-41609",
 }
 MISTYPED_STUDENT_IDS = {"Priya Nandakumar": "S-41239", "Hannah Weiss": "S-41285"}
+# Omar is in the S-412 range, but his last two digits are the same.
+NO_MISTYPABLE_ROSTER = {
+    "Dana Okafor": "S-41377",
+    "Omar Haddad": "S-41244",
+    "Tom Reyes": "S-41455",
+    "Leo Park": "S-41609",
+}
 DEADLINES = {0: datetime(2026, 12, 6, 23, 59), 1: datetime(2026, 12, 7, 23, 59)}
 WORD_LIMITS = {"DBS 210": 800, "SWE 330": 800, "HCI 120": 1000}
 SHOWN_TO_PLAYER_KEYS = [
@@ -117,6 +126,33 @@ def list_students(batch):
 
 def list_paper_ids(batch):
     return [paper["id"] for paper in batch["papers"]]
+
+
+def without(content, name):
+    return {key: value for key, value in content.items() if key != name}
+
+
+def with_roster(content, students):
+    roster = []
+    for name, student_id in students.items():
+        roster.append(Student(name=name, student_id=student_id))
+    roster_content = content["roster"].model_copy(update={"roster": roster})
+
+    return {**content, "roster": roster_content}
+
+
+def with_courses(content, courses):
+    courses_content = content["courses"].model_copy(update={"courses": courses})
+
+    return {**content, "courses": courses_content}
+
+
+def with_only_day(content, day, generated_papers):
+    week_day = find_day(content, day)
+    week_day = week_day.model_copy(update={"generated_papers": generated_papers})
+    week = content["week"].model_copy(update={"days": [week_day]})
+
+    return {**content, "week": week}
 
 
 @pytest.mark.parametrize("flags", [[], ["dana_graded"]])
@@ -316,3 +352,80 @@ def test_rules_context_refers_a_late_paper(content):
     )
 
     assert policy_says == {"decision": "referred", "reason": "late"}
+
+
+def test_content_that_fills_every_day_passes_the_check(content):
+    assert check_content(content) is None
+
+
+def test_empty_content_passes_the_check():
+    assert check_content({}) is None
+
+
+def test_day_with_no_generated_papers_needs_no_other_content(content):
+    week_only = with_only_day(content, 0, [])
+
+    assert check_content({"week": week_only["week"]}) is None
+
+
+@pytest.mark.parametrize("name", ["courses", "roster", "phrases", "fragments"])
+def test_missing_content_file_fails_the_check(content, name):
+    with pytest.raises(ValueError, match=f"^Day 0: missing {name}.yaml$"):
+        check_content(without(content, name))
+
+
+def test_only_the_day_of_a_skippable_story_paper_needs_generated_content(content):
+    # Day 0 has Dana's unflagged paper, and Day 1 her flagged one.
+    week = content["week"]
+    days = [day.model_copy(update={"generated_papers": []}) for day in week.days]
+    no_slots = {**content, "week": week.model_copy(update={"days": days})}
+
+    with pytest.raises(ValueError, match="^Day 1: missing fragments.yaml$"):
+        check_content(without(no_slots, "fragments"))
+
+
+def test_day_with_no_course_assignment_fails_the_check(content):
+    courses = content["courses"].courses
+    day_1_courses = [course for course in courses if course.code == "HCI 120"]
+
+    with pytest.raises(ValueError, match="^Day 0: no course has an assignment$"):
+        check_content(with_courses(content, day_1_courses))
+
+
+def test_course_with_a_word_limit_under_the_minimum_fails_the_check(content):
+    first, *others = content["courses"].courses
+    short = first.model_copy(update={"word_limit": MINIMUM_WORD_COUNT - 1})
+    message = f"^Day 0: DBS 210 has a word limit under {MINIMUM_WORD_COUNT}$"
+
+    with pytest.raises(ValueError, match=message):
+        check_content(with_courses(content, [short, *others]))
+
+
+def test_course_with_exactly_the_minimum_word_limit_passes_the_check(content):
+    first, *others = content["courses"].courses
+    exact = first.model_copy(update={"word_limit": MINIMUM_WORD_COUNT})
+
+    assert check_content(with_courses(content, [exact, *others])) is None
+
+
+def test_roster_with_only_story_students_fails_the_check(content):
+    story_roster = {"Dana Okafor": "S-41377"}
+    message = "^Day 0: no roster student is outside the stories$"
+
+    with pytest.raises(ValueError, match=message):
+        check_content(with_roster(content, story_roster))
+
+
+def test_roster_typo_day_with_no_mistypable_id_fails_the_check(content):
+    message = "^Day 1: no student ID that roster_typo can mistype$"
+
+    with pytest.raises(ValueError, match=message):
+        check_content(with_roster(content, NO_MISTYPABLE_ROSTER))
+
+
+def test_app_refuses_content_that_cannot_fill_a_day(content_dir, monkeypatch):
+    (content_dir / "fragments.yaml").unlink()
+    monkeypatch.setattr("app.content.CONTENT_DIRECTORY", content_dir)
+
+    with pytest.raises(ValueError, match="^Day 0: missing fragments.yaml$"):
+        create_app({"TESTING": True})

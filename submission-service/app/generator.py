@@ -13,6 +13,7 @@ MAXIMUM_EXCERPT_WORDS = 100
 REPLACEMENT_SLOT = "policy_gets_right"
 ROSTER_TYPO_SLOT = "roster_typo"
 TYPO_STUDENT_ID_PREFIX = "S-412"
+REQUIRED_CONTENT = ("courses", "roster", "phrases", "fragments")
 GRIEVANCES = {
     "policy_gets_right": "The paper broke no rule.",
     "roster_typo": (
@@ -39,6 +40,57 @@ def generate_batch(day, seed, flags, content):
     papers = label_papers(shown_papers + generated, rng)
 
     return {"day": day, "memo": week_day.memo, "papers": papers}
+
+
+def check_content(content):
+    """Raise ValueError, naming the day, if content cannot fill a day."""
+    days = content["week"].days if "week" in content else []
+    for week_day in days:
+        problems = list_fill_problems(week_day, content)
+        if problems:
+            raise ValueError(f"Day {week_day.day}: {'; '.join(problems)}")
+
+
+def list_fill_problems(week_day, content):
+    if not needs_generated_papers(week_day, content):
+        return []
+
+    missing = [name for name in REQUIRED_CONTENT if name not in content]
+    if missing:
+        return [f"missing {name}.yaml" for name in missing]
+
+    problems = list_course_problems(content, week_day.day)
+    if not list_background_students(content):
+        problems.append("no roster student is outside the stories")
+    is_typo_day = ROSTER_TYPO_SLOT in week_day.generated_papers
+    if is_typo_day and not list_mistypable_students(content):
+        problems.append("no student ID that roster_typo can mistype")
+
+    return problems
+
+
+def list_course_problems(content, day):
+    open_courses = list_open_courses(content, day)
+    if not open_courses:
+        return ["no course has an assignment"]
+
+    problems = []
+    for course in open_courses:
+        if course.word_limit < MINIMUM_WORD_COUNT:
+            problems.append(
+                f"{course.code} has a word limit under {MINIMUM_WORD_COUNT}"
+            )
+
+    return problems
+
+
+def needs_generated_papers(week_day, content):
+    """A story paper with flags may be skipped, and a generated paper replaces it."""
+    for story_paper in list_story_papers(content):
+        if story_paper.day == week_day.day and story_paper.appears_only_if_flags:
+            return True
+
+    return bool(week_day.generated_papers)
 
 
 def build_rules_context(content, day):
@@ -114,11 +166,16 @@ def build_shown_to_player(slot, content, day, rng):
 
 
 def pick_student(slot, content, rng):
-    students = list_background_students(content)
     if slot == ROSTER_TYPO_SLOT:
-        students = [student for student in students if can_mistype(student.student_id)]
+        return rng.choice(list_mistypable_students(content))
 
-    return rng.choice(students)
+    return rng.choice(list_background_students(content))
+
+
+def list_mistypable_students(content):
+    students = list_background_students(content)
+
+    return [student for student in students if can_mistype(student.student_id)]
 
 
 def list_background_students(content):
