@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from app import create_app
-from app.content import load_content
+from app.content import find_day, load_content
 
 
 def write_content(directory, name, content):
@@ -40,7 +40,7 @@ def test_loader_validates_present_files(tmp_path):
   - day: 3
     memo: "AI policy v1.1"
     rules_in_force: [staff_exempt, detector]
-    generated_papers: [policy_gets_wrong]
+    generated_papers: [policy_gets_right]
 """,
     )
     write_content(
@@ -300,6 +300,34 @@ def test_unknown_rule_name_stops_content_loading(tmp_path):
 
     with pytest.raises(ValidationError):
         load_content(tmp_path)
+
+
+def test_unknown_generated_paper_slot_stops_content_loading(tmp_path):
+    write_content(
+        tmp_path,
+        "week.yaml",
+        "days: [{day: 1, memo: Memo, rules_in_force: [on_roster], "
+        "generated_papers: [polcy_gets_right]}]\n",
+    )
+
+    with pytest.raises(ValidationError, match="generated_papers"):
+        load_content(tmp_path)
+
+
+def test_find_day_returns_that_day(content):
+    week_day = find_day(content, 1)
+
+    assert week_day.day == 1
+    assert week_day.generated_papers == ["roster_typo", "policy_gets_right"]
+
+
+@pytest.mark.parametrize("day", [-1, 2, 5])
+def test_find_day_returns_none_for_a_day_not_in_the_week(content, day):
+    assert find_day(content, day) is None
+
+
+def test_find_day_returns_none_without_week_content():
+    assert find_day({}, 0) is None
 
 
 def test_referred_story_policy_requires_a_reason(tmp_path):

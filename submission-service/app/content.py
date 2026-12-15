@@ -27,6 +27,8 @@ RULE_NAMES = (
     "form_rule",
 )
 RuleName = Literal[*RULE_NAMES]
+GENERATED_PAPER_SLOTS = ("policy_gets_right", "roster_typo")
+GeneratedPaperSlot = Literal[*GENERATED_PAPER_SLOTS]
 
 
 class ContentModel(BaseModel):
@@ -37,7 +39,7 @@ class Day(ContentModel):
     day: int = Field(ge=0, le=5)
     memo: str
     rules_in_force: list[RuleName]
-    generated_papers: list[str]
+    generated_papers: list[GeneratedPaperSlot]
 
 
 class WeekContent(ContentModel):
@@ -220,3 +222,14 @@ def add_root_content_file(content, path):
     content[path.stem] = read_content_file(path, model)
 
     return content
+
+
+def find_day(content, day):
+    if "week" not in content:
+        return None
+
+    for week_day in content["week"].days:
+        if week_day.day == day:
+            return week_day
+
+    return None

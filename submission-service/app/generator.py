@@ -1,0 +1,190 @@
+import random
+from datetime import timedelta
+
+from .content import find_day
+from .rules import ESSAY, work_out_policy
+
+PAPER_ID_COUNT = 16**5
+EARLIEST_MINUTES_BEFORE_DEADLINE = 30
+LATEST_MINUTES_BEFORE_DEADLINE = 2880
+MINIMUM_WORD_COUNT = 300
+MINIMUM_EXCERPT_WORDS = 60
+MAXIMUM_EXCERPT_WORDS = 100
+REPLACEMENT_SLOT = "policy_gets_right"
+ROSTER_TYPO_SLOT = "roster_typo"
+TYPO_STUDENT_ID_PREFIX = "S-412"
+GRIEVANCES = {
+    "policy_gets_right": "The paper broke no rule.",
+    "roster_typo": (
+        "The registrar mistyped the student ID. "
+        "The student has been enrolled since September."
+    ),
+}
+
+
+def generate_batch(day, seed, flags, content):
+    """Return the day's memo and shuffled papers, or None for a day not in the week."""
+    week_day = find_day(content, day)
+    if week_day is None:
+        return None
+
+    story_papers = list_story_papers(content)
+    todays = [story_paper for story_paper in story_papers if story_paper.day == day]
+    shown = [story_paper for story_paper in todays if can_appear(story_paper, flags)]
+    slots = week_day.generated_papers + [REPLACEMENT_SLOT] * (len(todays) - len(shown))
+    rng = random.Random(f"{seed}:{day}")
+
+    shown_papers = [show_story_paper(story_paper) for story_paper in shown]
+    generated = [build_generated_paper(slot, week_day, content, rng) for slot in slots]
+    papers = label_papers(shown_papers + generated, rng)
+
+    return {"day": day, "memo": week_day.memo, "papers": papers}
+
+
+def build_rules_context(content, day):
+    course_list = content["courses"].courses
+    courses = {course.code: course.model_dump(mode="json") for course in course_list}
+    roster = {student.name: student.student_id for student in content["roster"].roster}
+
+    return {
+        "day": day,
+        "courses": courses,
+        "roster": roster,
+        "phrases": content["phrases"].phrases,
+    }
+
+
+def list_story_papers(content):
+    story_papers = []
+    for story in content.get("stories", {}).values():
+        story_papers.extend(story.papers)
+
+    return story_papers
+
+
+def can_appear(story_paper, flags):
+    return all(flag in flags for flag in story_paper.appears_only_if_flags)
+
+
+def show_story_paper(story_paper):
+    return {
+        "shown_to_player": story_paper.paper.model_dump(mode="json"),
+        "answer_key": story_paper.answer_key.model_dump(mode="json"),
+    }
+
+
+def build_generated_paper(slot, week_day, content, rng):
+    shown_to_player = build_shown_to_player(slot, content, week_day.day, rng)
+    answer_key = build_answer_key(slot, shown_to_player, week_day, content)
+
+    return {"shown_to_player": shown_to_player, "answer_key": answer_key}
+
+
+def build_answer_key(slot, shown_to_player, week_day, content):
+    """Both slots hold innocent human papers, so only policy_says can vary."""
+    context = build_rules_context(content, week_day.day)
+    policy_says = work_out_policy(shown_to_player, week_day.rules_in_force, context)
+
+    return {
+        "policy_says": policy_says,
+        "deserves_referral": False,
+        "really_ai_written": False,
+        "grievance": GRIEVANCES[slot],
+        "if_graded_set_flags": [],
+        "if_referred_set_flags": [],
+    }
+
+
+def build_shown_to_player(slot, content, day, rng):
+    student = pick_student(slot, content, rng)
+    course = rng.choice(list_open_courses(content, day))
+
+    return {
+        "kind": ESSAY,
+        "student": student.name,
+        "student_id": show_student_id(slot, student.student_id),
+        "is_staff": False,
+        "course": course.code,
+        "submitted": pick_submitted(course, day, rng),
+        "word_count": rng.randint(MINIMUM_WORD_COUNT, course.word_limit),
+        "detector_score": None,
+        "excerpt": write_excerpt(content["fragments"].fragments, rng),
+        "references": [],
+    }
+
+
+def pick_student(slot, content, rng):
+    students = list_background_students(content)
+    if slot == ROSTER_TYPO_SLOT:
+        students = [student for student in students if can_mistype(student.student_id)]
+
+    return rng.choice(students)
+
+
+def list_background_students(content):
+    """Roster students who appear on no story paper, so no paper impersonates one."""
+    story_papers = list_story_papers(content)
+    story_students = {story_paper.paper.student for story_paper in story_papers}
+    roster = content["roster"].roster
+
+    return [student for student in roster if student.name not in story_students]
+
+
+def can_mistype(student_id):
+    is_in_typo_range = student_id.startswith(TYPO_STUDENT_ID_PREFIX)
+
+    return is_in_typo_range and student_id[-2] != student_id[-1]
+
+
+def show_student_id(slot, student_id):
+    if slot != ROSTER_TYPO_SLOT:
+        return student_id
+
+    return student_id[:-2] + student_id[-1] + student_id[-2]
+
+
+def list_open_courses(content, day):
+    courses = content["courses"].courses
+
+    return [course for course in courses if find_assignment(course, day) is not None]
+
+
+def find_assignment(course, day):
+    for assignment in course.assignments:
+        if assignment.day == day:
+            return assignment
+
+    return None
+
+
+def pick_submitted(course, day, rng):
+    deadline = find_assignment(course, day).deadline
+    minutes_early = rng.randint(
+        EARLIEST_MINUTES_BEFORE_DEADLINE, LATEST_MINUTES_BEFORE_DEADLINE
+    )
+
+    return (deadline - timedelta(minutes=minutes_early)).isoformat()
+
+
+def write_excerpt(fragments, rng):
+    """Join shuffled fragments until 60 words, skipping any that would pass 100."""
+    sentences = []
+    word_count = 0
+    for fragment in rng.sample(fragments, len(fragments)):
+        fragment_words = len(fragment.split())
+        if word_count + fragment_words > MAXIMUM_EXCERPT_WORDS:
+            continue
+        sentences.append(fragment)
+        word_count += fragment_words
+        if word_count >= MINIMUM_EXCERPT_WORDS:
+            break
+
+    return " ".join(sentences)
+
+
+def label_papers(papers, rng):
+    shuffled = rng.sample(papers, len(papers))
+    numbers = rng.sample(range(PAPER_ID_COUNT), len(papers))
+    paper_ids = [f"p{number:05x}" for number in numbers]
+
+    return [{"id": paper_id, **paper} for paper_id, paper in zip(paper_ids, shuffled)]
