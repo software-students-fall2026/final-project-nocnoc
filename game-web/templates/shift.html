@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "run_macros.html" import paper_text, stamp_mark, violation_notice %}
+{% from "run_macros.html" import paper_text, shift_clock, stamp_mark, violation_notice %}
 
 {% block window_title %}Your office{% endblock %}
 
@@ -40,7 +40,15 @@
       {% endfor %}
     </div>
   </details>
-  <div class="taskbar"><h1>Day {{ day }}</h1></div>
+  <div class="taskbar">
+    <h1>Day {{ day }}</h1>
+    <ul class="tray">
+      <li>Patience: {{ patience }}</li>
+      <li>Policy score: {{ policy_score }}</li>
+      <li>Truth ledger: ???</li>
+      <li>{% if seconds_left is none %}No time limit{% else %}Time left: {{ shift_clock(seconds_left, stamped_id) }}{% endif %}</li>
+    </ul>
+  </div>
 </div>
 {% endblock %}
 
@@ -48,6 +56,9 @@
 <div class="office" data-desk hx-boost="true" hx-push-url="false" hx-swap="innerHTML show:none" hx-sync="body:drop">
   <div class="monitor-stand"></div>
   <section class="desk" aria-label="Your desk">
+    {% if seconds_left is not none %}
+    <div class="desk-clock">{{ shift_clock(seconds_left, stamped_id) }}</div>
+    {% endif %}
     <div class="view-switch">
       <button type="button" data-view-button="both">Monitor and desk</button>
       <button type="button" data-view-button="monitor">Monitor only</button>

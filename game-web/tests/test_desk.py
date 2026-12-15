@@ -221,7 +221,7 @@ def test_filing_cabinet_keeps_earlier_days(
     app, client, run_at_shift, submission_service
 ):
     stamp_every_paper(client)
-    change_run(app, {"stage": "shop"})
+    change_run(app, {"stage": "shop", "patience": 3})
     submission_service.post(BATCH_URL, json={**BATCH, "memo": "AI policy v1."})
     answer_with_rulebook(submission_service, 2)
     advance(client, 1, "shop")

@@ -16,7 +16,7 @@
 <article class="paper">
   <h2>{{ paper.student }}</h2>
   <ul>
-    <li>Your stamp: {{ stamp_mark(paper.your_stamp, paper.stamp_labels) }}</li>
+    <li>Your stamp: {{ stamp_mark(paper.your_stamp, paper.stamp_labels) }}{% if paper.is_automatic %} (automatic){% endif %}</li>
     <li>The policy: {{ stamp_mark(paper.policy_decision, paper.stamp_labels) }}{% if paper.policy_reason %} ({{ paper.policy_reason }}){% endif %}</li>
     <li>The truth: {{ paper.truth }}</li>
   </ul>

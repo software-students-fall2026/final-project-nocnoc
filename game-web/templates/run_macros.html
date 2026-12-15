@@ -32,3 +32,7 @@
 <div class="message-box" role="alert">Notice from the Dean: you broke the policy on {{ notice.student }}. It says {{ notice.policy_stamp }}{% if notice.policy_reason %}: {{ notice.policy_reason }}{% endif %}. Patience -{{ notice.patience_cost }}.</div>
 {% endif %}
 {% endmacro %}
+
+{% macro shift_clock(seconds_left, stamped_id) %}
+<span class="clock" role="timer" aria-label="Time left" data-seconds-left="{{ seconds_left }}" data-when-time-is-up="{{ url_for('story_run.show_run', stamped=stamped_id) }}">{{ "%d:%02d" | format(seconds_left // 60, seconds_left % 60) }}</span>
+{% endmacro %}

@@ -1,3 +1,4 @@
+from app.clock import count_seconds_left
 from app.labels import REASON_LABELS, pick_stamp_labels
 from app.scoring import PATIENCE_COST_OF_DEFYING
 
@@ -8,6 +9,9 @@ def build_desk(run, printed_id, stamped_id):
 
     return {
         "day": run["day"],
+        "patience": run["patience"],
+        "policy_score": run["policy_score"],
+        "seconds_left": count_seconds_left(run["shift_ends_at"]),
         "inbox": inbox,
         "pile": [paper for paper in papers if paper["your_stamp"]],
         "printed": find_paper(inbox, printed_id),

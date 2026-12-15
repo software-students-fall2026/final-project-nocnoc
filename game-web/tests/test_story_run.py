@@ -1,5 +1,6 @@
 import html
 import json
+from unittest.mock import ANY
 
 import pytest
 import requests
@@ -131,6 +132,7 @@ def test_advancing_stores_the_papers_for_the_day(
         "stage": "shift",
         "papers_today": [{**paper, "your_stamp": None} for paper in BATCH["papers"]],
         "rulebook": RULES,
+        "shift_ends_at": ANY,
     }
 
 

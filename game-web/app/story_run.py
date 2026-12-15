@@ -1,4 +1,5 @@
 import secrets
+from datetime import timedelta
 
 from flask import (
     Blueprint,
@@ -10,6 +11,7 @@ from flask import (
     url_for,
 )
 
+from app.clock import count_seconds_left, now
 from app.desk import build_desk, describe_violation, file_day, find_paper
 from app.login import login_required, players_collection
 from app.mailroom_client import fetch_batch, fetch_rulebook
@@ -19,7 +21,9 @@ from app.scoring import patience_change, policy_points, truth_change
 FIRST_DAY = 0
 LAST_DAY = 5
 PATIENCE_AT_START = 3
+SHIFT_LENGTH = timedelta(minutes=2)
 DECISIONS = {"graded", "referred"}
+AUTOMATIC_STAMP = {"decision": "graded", "is_automatic": True}
 # MongoDB stores whole numbers of up to 63 bits and a sign.
 SEED_BITS = 63
 NEW_RUN = {
@@ -82,11 +86,13 @@ def begin_shift(run):
     batch = fetch_batch(run["day"], run["flags"], run["seed"])
     papers = [{**paper, "your_stamp": None} for paper in batch["papers"]]
     rules = fetch_rulebook(run["day"])["rules"]
+    is_timed = run["day"] != FIRST_DAY
 
     shift = {
         "story_run.stage": "shift",
         "story_run.papers_today": papers,
         "story_run.rulebook": [rule["text"] for rule in rules],
+        "story_run.shift_ends_at": now() + SHIFT_LENGTH if is_timed else None,
     }
     players_collection().update_one(match_stage(run, "memo"), {"$set": shift})
 
@@ -96,6 +102,8 @@ def stamp_paper(run, paper, stamp):
     unstamped = {"$elemMatch": {"id": paper["id"], "your_stamp": None}}
     match = {**match_stage(run, "shift"), "story_run.papers_today": unstamped}
     new_flags = paper["answer_key"][f"if_{stamp['decision']}_set_flags"]
+    if stamp.get("is_automatic"):
+        new_flags = []
 
     change = {
         "$set": {"story_run.papers_today.$.your_stamp": stamp},
@@ -123,11 +131,19 @@ def score_stamp(stamp, answer_key):
 
 
 def is_shift_over(run):
-    return all(paper["your_stamp"] for paper in run["papers_today"])
+    is_done = all(paper["your_stamp"] for paper in run["papers_today"])
+
+    is_time_up = count_seconds_left(run["shift_ends_at"]) == 0
+
+    return is_done or run["patience"] <= 0 or is_time_up
 
 
 def end_shift(run):
-    report = {"$set": {"story_run.stage": "report"}}
+    """Automatic stamps may take Patience below 0. The report starts from 0."""
+    for paper in run["papers_today"]:
+        stamp_paper(run, paper, AUTOMATIC_STAMP)
+
+    report = {"$set": {"story_run.stage": "report"}, "$max": {"story_run.patience": 0}}
     players_collection().update_one(match_stage(run, "shift"), report)
 
 
@@ -226,7 +242,11 @@ def stamp_one_paper():
     run = find_run()
     papers = [] if run is None else run["papers_today"]
     paper = find_paper(papers, request.form.get("paper"))
-    if paper is None or not stamp_paper(run, paper, {"decision": decision}):
+    if (
+        paper is None
+        or is_shift_over(run)
+        or not stamp_paper(run, paper, {"decision": decision})
+    ):
         return redirect(url_for("story_run.show_run"))
 
     return redirect(url_for("story_run.show_run", stamped=paper["id"]))

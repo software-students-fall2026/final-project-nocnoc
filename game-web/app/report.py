@@ -28,6 +28,7 @@ def describe_paper(paper):
         "student": paper["shown_to_player"]["student"],
         "stamp_labels": pick_stamp_labels(paper["shown_to_player"]["kind"]),
         "your_stamp": decision,
+        "is_automatic": "is_automatic" in paper["your_stamp"],
         "policy_decision": answer_key["policy_says"]["decision"],
         "policy_reason": REASON_LABELS.get(answer_key["policy_says"]["reason"]),
         "truth": describe_truth(answer_key),

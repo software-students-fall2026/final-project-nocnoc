@@ -1,7 +1,6 @@
-import math
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Annotated
 
 from flask import (
@@ -17,6 +16,7 @@ from flask import (
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from pymongo.errors import DuplicateKeyError
 
+from app.clock import count_seconds_left, now
 from app.login import DATABASE, login_required, players_collection
 
 MAX_FILE_BYTES = 1024 * 1024
@@ -86,10 +86,6 @@ UPLOAD = TypeAdapter(
 
 def lounges_collection():
     return current_app.config["MONGO_CLIENT"][DATABASE]["lounges"]
-
-
-def now():
-    return datetime.now(timezone.utc)
 
 
 def still_open(code):
@@ -319,7 +315,9 @@ def build_view(lounge, username, text):
         "my_guess": GUESS_LABELS.get(my_guess),
         "cards": rank_cards(cards) if lounge["phase"] == "finished" else cards,
         "seconds_left": (
-            count_seconds_left(lounge) if lounge["phase"] == "guessing" else None
+            count_seconds_left(lounge["guessing_ends_at"])
+            if lounge["phase"] == "guessing"
+            else None
         ),
         **show_current_text(lounge, text),
     }
@@ -422,16 +420,12 @@ def reveal(code, number):
     lounges_collection().update_one(guessing, change)
 
 
-def count_seconds_left(lounge):
-    """MongoDB gives back a UTC time with no time zone attached."""
-    ends_at = lounge["guessing_ends_at"].replace(tzinfo=timezone.utc)
-
-    return max(0, math.ceil((ends_at - now()).total_seconds()))
-
-
 def reveal_when_time_is_up(lounge):
     """Another request may have revealed it first, so read it again either way."""
-    if lounge["phase"] != "guessing" or count_seconds_left(lounge) > 0:
+    if (
+        lounge["phase"] != "guessing"
+        or count_seconds_left(lounge["guessing_ends_at"]) > 0
+    ):
         return lounge
 
     reveal(lounge["code"], lounge["text_number"])

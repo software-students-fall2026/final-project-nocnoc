@@ -33,11 +33,29 @@ document.addEventListener("htmx:afterRequest", hideErrorAfterSuccess);
 
 // The server sends the seconds left with each redraw and reveals the answer itself,
 // so this count is only for show.
+let hasAskedForReport = false;
+
 function tickCountdowns() {
   for (const clock of document.querySelectorAll("[data-seconds-left]")) {
-    const left = Math.max(0, Number(clock.dataset.secondsLeft) - 1);
+    const before = Number(clock.dataset.secondsLeft);
+    const left = Math.max(0, before - 1);
     clock.dataset.secondsLeft = left;
     clock.textContent = left;
+    if (clock.dataset.whenTimeIsUp !== undefined) {
+      showShiftTime(clock, before, left);
+    }
+  }
+}
+
+// The server rounds the time up, so the page waits one more second at 0. A stamp
+// still on its way goes first, or its notice would be lost.
+function showShiftTime(clock, before, left) {
+  const seconds = String(left % 60).padStart(2, "0");
+  clock.textContent = `${Math.floor(left / 60)}:${seconds}`;
+  const isBusy = document.querySelector(".htmx-request, .htmx-swapping") !== null;
+  if (before === 0 && !isBusy && !hasAskedForReport) {
+    hasAskedForReport = true;
+    window.location.assign(clock.dataset.whenTimeIsUp);
   }
 }
 

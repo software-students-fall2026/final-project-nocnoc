@@ -96,6 +96,12 @@ class FakeDocument {
     this.clocks = [];
     this.desks = [];
     this.body = { dataset: {} };
+    this.busyElement = null;
+  }
+
+  querySelector(selector) {
+    assert.equal(selector, ".htmx-request, .htmx-swapping");
+    return this.busyElement;
   }
 
   addEventListener(name, listener) {
@@ -141,7 +147,9 @@ function loadGameScript({
   document.printElements.push(...printElements);
   const timers = [];
   const intervals = [];
+  const visits = [];
   const window = {
+    location: { assign: (address) => visits.push(address) },
     matchMedia: () => ({ matches: reduceMotion }),
     setTimeout: (callback) => timers.push(callback),
     setInterval: (callback, delay) => intervals.push({ callback, delay }),
@@ -151,7 +159,7 @@ function loadGameScript({
   delete require.cache[require.resolve(GAME_SCRIPT)];
   require(GAME_SCRIPT);
 
-  return { document, timers, intervals };
+  return { document, timers, intervals, visits };
 }
 
 function countRealTimers() {
@@ -381,7 +389,7 @@ test("reduced motion disables print keyframes in CSS", async () => {
 test("the countdown drops by one each second and stops at zero", () => {
   const clock = new FakeElement("2");
   clock.dataset.secondsLeft = "2";
-  const { document, intervals } = loadGameScript();
+  const { document, intervals, visits } = loadGameScript();
   document.clocks.push(clock);
 
   assert.equal(intervals.length, 1);
@@ -393,6 +401,59 @@ test("the countdown drops by one each second and stops at zero", () => {
   tick();
   assert.equal(clock.textContent, 0);
   assert.equal(clock.dataset.secondsLeft, 0);
+  assert.deepEqual(visits, []);
+});
+
+function startShiftClocks(...secondsLeft) {
+  const { document, intervals, visits } = loadGameScript();
+  for (const seconds of secondsLeft) {
+    const clock = new FakeElement("");
+    clock.dataset.secondsLeft = String(seconds);
+    clock.dataset.whenTimeIsUp = "/run?stamped=p1";
+    document.clocks.push(clock);
+  }
+
+  return { document, visits, tick: intervals[0].callback };
+}
+
+test("the shift clock shows minutes and seconds", () => {
+  const { document, tick } = startShiftClocks(66, 60, 1);
+
+  tick();
+
+  assert.deepEqual(
+    document.clocks.map((clock) => clock.textContent),
+    ["1:05", "0:59", "0:00"],
+  );
+});
+
+test("both clocks together ask for the report once, a second after 0", () => {
+  const { visits, tick } = startShiftClocks(1, 1);
+
+  tick();
+  assert.deepEqual(visits, []);
+  tick();
+  tick();
+  assert.deepEqual(visits, ["/run?stamped=p1"]);
+});
+
+test("a page that arrives at 0 still asks for the report", () => {
+  const { visits, tick } = startShiftClocks(0);
+
+  tick();
+
+  assert.deepEqual(visits, ["/run?stamped=p1"]);
+});
+
+test("a stamp on its way is answered before the report opens", () => {
+  const { document, visits, tick } = startShiftClocks(0);
+  document.busyElement = new FakeElement();
+  tick();
+  assert.deepEqual(visits, []);
+
+  document.busyElement = null;
+  tick();
+  assert.deepEqual(visits, ["/run?stamped=p1"]);
 });
 
 // A real timer that never stops keeps Node running, so the test step never ends.

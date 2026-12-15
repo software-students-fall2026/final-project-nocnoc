@@ -401,6 +401,34 @@ input[type="password"] {
   margin: 0;
 }
 
+.tray {
+  display: flex;
+  gap: 14px;
+  margin: 0 0 0 auto;
+  padding: 3px 10px;
+  box-shadow: var(--sunken);
+  list-style: none;
+}
+
+.clock {
+  font-weight: bold;
+}
+
+/* A small clock standing on the desk, seen even when the monitor is hidden. */
+.desk-clock {
+  position: absolute;
+  top: 8px;
+  left: 24px;
+  padding: 4px 12px;
+  background: var(--display);
+  border: 4px solid var(--bezel-shade);
+  border-radius: 6px;
+  box-shadow: 0 4px 8px var(--bevel-dark);
+  color: var(--light-on);
+  font-family: var(--font-paper);
+  font-size: 18px;
+}
+
 .office {
   max-width: 1100px;
   margin: 0 auto;
