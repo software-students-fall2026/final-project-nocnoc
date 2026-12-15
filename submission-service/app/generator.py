@@ -10,6 +10,7 @@ LATEST_MINUTES_BEFORE_DEADLINE = 2880
 MINIMUM_WORD_COUNT = 300
 MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
+MAXIMUM_FRAGMENT_WORDS = MAXIMUM_EXCERPT_WORDS - MINIMUM_EXCERPT_WORDS
 REPLACEMENT_SLOT = "policy_gets_right"
 ROSTER_TYPO_SLOT = "roster_typo"
 TYPO_STUDENT_ID_PREFIX = "S-412"
@@ -36,7 +37,7 @@ def generate_batch(day, seed, flags, content):
     rng = random.Random(f"{seed}:{day}")
 
     shown_papers = [show_story_paper(story_paper) for story_paper in shown]
-    generated = [build_generated_paper(slot, week_day, content, rng) for slot in slots]
+    generated = build_generated_papers(slots, week_day, content, rng)
     papers = label_papers(shown_papers + generated, rng)
 
     return {"day": day, "memo": week_day.memo, "papers": papers}
@@ -52,7 +53,8 @@ def check_content(content):
 
 
 def list_fill_problems(week_day, content):
-    if not needs_generated_papers(week_day, content):
+    paper_count = count_possible_generated_papers(week_day, content)
+    if not paper_count:
         return []
 
     missing = [name for name in REQUIRED_CONTENT if name not in content]
@@ -60,6 +62,7 @@ def list_fill_problems(week_day, content):
         return [f"missing {name}.yaml" for name in missing]
 
     problems = list_course_problems(content, week_day.day)
+    problems += list_fragment_problems(content["fragments"].fragments, paper_count)
     if not list_background_students(content):
         problems.append("no roster student is outside the stories")
     is_typo_day = ROSTER_TYPO_SLOT in week_day.generated_papers
@@ -76,21 +79,38 @@ def list_course_problems(content, day):
 
     problems = []
     for course in open_courses:
-        if course.word_limit < MINIMUM_WORD_COUNT:
+        if course.word_limit <= MINIMUM_WORD_COUNT:
             problems.append(
-                f"{course.code} has a word limit under {MINIMUM_WORD_COUNT}"
+                f"{course.code} has a word limit of {MINIMUM_WORD_COUNT} or less"
             )
 
     return problems
 
 
-def needs_generated_papers(week_day, content):
+def list_fragment_problems(fragments, paper_count):
+    """Short fragments are never skipped, so each excerpt uses fewer than 100 words."""
+    problems = []
+    if any(len(fragment.split()) > MAXIMUM_FRAGMENT_WORDS for fragment in fragments):
+        problems.append(f"a fragment has over {MAXIMUM_FRAGMENT_WORDS} words")
+    total_words = len(" ".join(fragments).split())
+    needed_words = paper_count * MAXIMUM_EXCERPT_WORDS
+    if total_words < needed_words:
+        problems.append(
+            f"fragments have {total_words} words, and {paper_count} papers need "
+            f"{needed_words}"
+        )
+
+    return problems
+
+
+def count_possible_generated_papers(week_day, content):
     """A story paper with flags may be skipped, and a generated paper replaces it."""
+    paper_count = len(week_day.generated_papers)
     for story_paper in list_story_papers(content):
         if story_paper.day == week_day.day and story_paper.appears_only_if_flags:
-            return True
+            paper_count += 1
 
-    return bool(week_day.generated_papers)
+    return paper_count
 
 
 def build_rules_context(content, day):
@@ -125,8 +145,20 @@ def show_story_paper(story_paper):
     }
 
 
-def build_generated_paper(slot, week_day, content, rng):
-    shown_to_player = build_shown_to_player(slot, content, week_day.day, rng)
+def build_generated_papers(slots, week_day, content, rng):
+    if not slots:
+        return []
+
+    excerpts = deal_excerpts(content["fragments"].fragments, len(slots), rng)
+    papers = []
+    for slot, excerpt in zip(slots, excerpts):
+        papers.append(build_generated_paper(slot, excerpt, week_day, content, rng))
+
+    return papers
+
+
+def build_generated_paper(slot, excerpt, week_day, content, rng):
+    shown_to_player = build_shown_to_player(slot, excerpt, content, week_day.day, rng)
     answer_key = build_answer_key(slot, shown_to_player, week_day, content)
 
     return {"shown_to_player": shown_to_player, "answer_key": answer_key}
@@ -147,7 +179,7 @@ def build_answer_key(slot, shown_to_player, week_day, content):
     }
 
 
-def build_shown_to_player(slot, content, day, rng):
+def build_shown_to_player(slot, excerpt, content, day, rng):
     student = pick_student(slot, content, rng)
     course = rng.choice(list_open_courses(content, day))
 
@@ -158,9 +190,9 @@ def build_shown_to_player(slot, content, day, rng):
         "is_staff": False,
         "course": course.code,
         "submitted": pick_submitted(course, day, rng),
-        "word_count": rng.randint(MINIMUM_WORD_COUNT, course.word_limit),
+        "word_count": pick_word_count(course, rng),
         "detector_score": None,
-        "excerpt": write_excerpt(content["fragments"].fragments, rng),
+        "excerpt": excerpt,
         "references": [],
     }
 
@@ -223,20 +255,38 @@ def pick_submitted(course, day, rng):
     return (deadline - timedelta(minutes=minutes_early)).isoformat()
 
 
-def write_excerpt(fragments, rng):
-    """Join shuffled fragments until 60 words, skipping any that would pass 100."""
+def deal_excerpts(fragments, count, rng):
+    """Shuffle once and deal, so no two papers in a batch share a fragment."""
+    deck = rng.sample(fragments, len(fragments))
+    excerpts = []
+    for _ in range(count):
+        excerpt, deck = write_excerpt(deck)
+        excerpts.append(excerpt)
+
+    return excerpts
+
+
+def pick_word_count(course, rng):
+    """Stay under the limit: exactly the limit is a soft tell in game-design.md."""
+    return rng.randint(MINIMUM_WORD_COUNT, course.word_limit - 1)
+
+
+def write_excerpt(deck):
+    """Return an excerpt of 60 words or more and the fragments left for the next."""
     sentences = []
+    skipped = []
     word_count = 0
-    for fragment in rng.sample(fragments, len(fragments)):
+    for position, fragment in enumerate(deck):
+        if word_count >= MINIMUM_EXCERPT_WORDS:
+            return " ".join(sentences), skipped + deck[position:]
         fragment_words = len(fragment.split())
         if word_count + fragment_words > MAXIMUM_EXCERPT_WORDS:
+            skipped.append(fragment)
             continue
         sentences.append(fragment)
         word_count += fragment_words
-        if word_count >= MINIMUM_EXCERPT_WORDS:
-            break
 
-    return " ".join(sentences)
+    return " ".join(sentences), skipped
 
 
 def label_papers(papers, rng):

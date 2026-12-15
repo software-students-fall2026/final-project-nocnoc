@@ -1,4 +1,5 @@
 import pytest
+import yaml
 
 from app import create_app
 from app.content import load_content
@@ -50,16 +51,10 @@ PHRASES_YAML = """phrases:
   - "It is important to note that"
   - "In today's fast-paced world"
 """
-FRAGMENTS_YAML = """fragments:
-  - "We watched five people try to buy a train ticket at the same machine."
-  - "Four of them gave up at the screen that asked for a loyalty number."
-  - "Our team skipped the retrospective twice and nobody remembered why."
-  - "By the third sprint the build broke every morning before nine."
-  - "A foreign key keeps two tables honest with each other, most days."
-  - "I rewrote the query three times before the join finally made sense."
-  - "The professor said a good diagram saves a page of words, and he was right."
-  - "My group met in the library basement because the wifi upstairs kept dropping."
-"""
+FRAGMENT = "Sentence {} gives one plain idea from the reading in my own words."
+FRAGMENT_COUNT = 30
+FRAGMENTS = [FRAGMENT.format(number) for number in range(FRAGMENT_COUNT)]
+FRAGMENTS_YAML = yaml.safe_dump({"fragments": FRAGMENTS})
 DANA_YAML = """story: Dana
 student: Dana Okafor
 papers:

@@ -27,6 +27,7 @@ DAY_PAPER_COUNT = 3
 MINIMUM_WORD_COUNT = 300
 MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
+MAXIMUM_FRAGMENT_WORDS = 40
 LONG_FRAGMENT = " ".join(["long"] * 55)
 SHORT_FRAGMENT = " ".join(["short"] * 10)
 PAPER_ID_PATTERN = re.compile(r"^p[0-9a-f]{5}$")
@@ -147,6 +148,12 @@ def with_courses(content, courses):
     return {**content, "courses": courses_content}
 
 
+def with_fragments(content, fragments):
+    fragments_content = content["fragments"].model_copy(update={"fragments": fragments})
+
+    return {**content, "fragments": fragments_content}
+
+
 def with_only_day(content, day, generated_papers):
     week_day = find_day(content, day)
     week_day = week_day.model_copy(update={"generated_papers": generated_papers})
@@ -199,10 +206,42 @@ def test_every_slot_has_a_grievance():
 @pytest.mark.parametrize("seed", SEEDS)
 def test_excerpt_stays_within_the_contract_word_range(seed):
     fragments = [LONG_FRAGMENT, LONG_FRAGMENT, *[SHORT_FRAGMENT] * 6]
+    deck = random.Random(seed).sample(fragments, len(fragments))
 
-    excerpt = write_excerpt(fragments, random.Random(seed))
+    excerpt, _ = write_excerpt(deck)
 
     assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS
+
+
+def test_excerpt_stops_as_soon_as_it_reaches_the_minimum():
+    deck = [SHORT_FRAGMENT] * 7
+
+    excerpt, rest = write_excerpt(deck)
+
+    assert len(excerpt.split()) == MINIMUM_EXCERPT_WORDS
+    assert rest == [SHORT_FRAGMENT]
+
+
+def test_excerpt_leaves_skipped_and_unused_fragments_for_the_next_paper():
+    deck = [LONG_FRAGMENT, LONG_FRAGMENT, SHORT_FRAGMENT, SHORT_FRAGMENT]
+
+    excerpt, rest = write_excerpt(deck)
+
+    assert excerpt == f"{LONG_FRAGMENT} {SHORT_FRAGMENT}"
+    assert rest == [LONG_FRAGMENT, SHORT_FRAGMENT]
+
+
+@pytest.mark.parametrize("day", [0, 1])
+@pytest.mark.parametrize("seed", SEEDS)
+def test_no_two_generated_papers_share_a_fragment(content, day, seed):
+    batch = generate_batch(day, seed, [], content)
+    excerpts = []
+    for grievance in GRIEVANCES.values():
+        for paper in find_papers(batch, grievance):
+            excerpts.append(paper["shown_to_player"]["excerpt"])
+
+    for fragment in content["fragments"].fragments:
+        assert sum(fragment in excerpt for excerpt in excerpts) <= 1
 
 
 def test_batch_is_shuffled(content):
@@ -286,7 +325,7 @@ def assert_innocent_essay(shown_to_player, day):
     assert shown_to_player["is_staff"] is False
     assert shown_to_player["submitted"] == submitted.isoformat()
     assert submitted <= DEADLINES[day]
-    assert MINIMUM_WORD_COUNT <= shown_to_player["word_count"] <= word_limit
+    assert MINIMUM_WORD_COUNT <= shown_to_player["word_count"] < word_limit
     assert len(shown_to_player["excerpt"].split()) >= MINIMUM_EXCERPT_WORDS
     assert shown_to_player["detector_score"] is None
     assert shown_to_player["references"] == []
@@ -362,6 +401,14 @@ def test_empty_content_passes_the_check():
     assert check_content({}) is None
 
 
+def test_day_with_no_generated_papers_shows_only_its_story_papers(content):
+    no_slots = without(with_only_day(content, 0, []), "fragments")
+
+    batch = generate_batch(0, SEED, [], no_slots)
+
+    assert list_students(batch) == ["Dana Okafor"]
+
+
 def test_day_with_no_generated_papers_needs_no_other_content(content):
     week_only = with_only_day(content, 0, [])
 
@@ -392,18 +439,18 @@ def test_day_with_no_course_assignment_fails_the_check(content):
         check_content(with_courses(content, day_1_courses))
 
 
-def test_course_with_a_word_limit_under_the_minimum_fails_the_check(content):
+def test_course_with_a_word_limit_at_the_minimum_fails_the_check(content):
     first, *others = content["courses"].courses
-    short = first.model_copy(update={"word_limit": MINIMUM_WORD_COUNT - 1})
-    message = f"^Day 0: DBS 210 has a word limit under {MINIMUM_WORD_COUNT}$"
+    short = first.model_copy(update={"word_limit": MINIMUM_WORD_COUNT})
+    message = f"^Day 0: DBS 210 has a word limit of {MINIMUM_WORD_COUNT} or less$"
 
     with pytest.raises(ValueError, match=message):
         check_content(with_courses(content, [short, *others]))
 
 
-def test_course_with_exactly_the_minimum_word_limit_passes_the_check(content):
+def test_course_with_a_word_limit_just_over_the_minimum_passes_the_check(content):
     first, *others = content["courses"].courses
-    exact = first.model_copy(update={"word_limit": MINIMUM_WORD_COUNT})
+    exact = first.model_copy(update={"word_limit": MINIMUM_WORD_COUNT + 1})
 
     assert check_content(with_courses(content, [exact, *others])) is None
 
@@ -429,3 +476,69 @@ def test_app_refuses_content_that_cannot_fill_a_day(content_dir, monkeypatch):
 
     with pytest.raises(ValueError, match="^Day 0: missing fragments.yaml$"):
         create_app({"TESTING": True})
+
+
+def test_fragment_too_long_to_deal_safely_fails_the_check(content):
+    long_fragment = " ".join(["word"] * (MAXIMUM_FRAGMENT_WORDS + 1))
+    fragments = [long_fragment, *content["fragments"].fragments]
+
+    with pytest.raises(
+        ValueError, match=f"^Day 0: a fragment has over {MAXIMUM_FRAGMENT_WORDS} words$"
+    ):
+        check_content(with_fragments(content, fragments))
+
+
+def test_exactly_enough_fragment_words_of_the_longest_kind_pass_the_check(content):
+    # Two papers need 200 words, the least the check accepts.
+    longest_fragment = " ".join(["word"] * MAXIMUM_FRAGMENT_WORDS)
+    fragments = [longest_fragment] * 5
+    day_0_only = with_only_day(content, 0, ["policy_gets_right", "policy_gets_right"])
+
+    assert check_content(with_fragments(day_0_only, fragments)) is None
+
+
+def test_too_few_fragment_words_for_the_day_fails_the_check(content):
+    fragments = content["fragments"].fragments[:10]
+    message = "^Day 0: fragments have 130 words, and 2 papers need 200$"
+
+    with pytest.raises(ValueError, match=message):
+        check_content(with_fragments(content, fragments))
+
+
+def test_skippable_story_paper_counts_toward_the_fragment_words_needed(content):
+    fragments = content["fragments"].fragments[:20]
+    message = "^Day 1: fragments have 260 words, and 3 papers need 300$"
+
+    with pytest.raises(ValueError, match=message):
+        check_content(with_fragments(content, fragments))
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_worst_case_fragments_the_check_accepts_still_fill_every_excerpt(content, seed):
+    # 19 and 40 words leave an excerpt at 59, so another 40 takes it to 99,
+    # the most a paper can use when the check passes.
+    fragments = [" ".join(["word"] * count) for count in [19, 40, 40, 19, 40, 40, 2]]
+    worst = with_fragments(
+        with_only_day(content, 0, ["policy_gets_right"] * 2), fragments
+    )
+    check_content(worst)
+
+    batch = generate_batch(0, seed, [], worst)
+
+    for paper in find_papers(batch, POLICY_GETS_RIGHT_GRIEVANCE):
+        excerpt_words = len(paper["shown_to_player"]["excerpt"].split())
+        assert MINIMUM_EXCERPT_WORDS <= excerpt_words <= MAXIMUM_EXCERPT_WORDS
+
+
+def test_generated_word_count_never_equals_the_course_limit(content):
+    # A limit just over the minimum leaves one allowed count, so a paper that
+    # could reach the limit would show up here.
+    courses = content["courses"].courses
+    tight = []
+    for course in courses:
+        tight.append(course.model_copy(update={"word_limit": MINIMUM_WORD_COUNT + 1}))
+
+    for seed in SEEDS:
+        batch = generate_batch(0, seed, [], with_courses(content, tight))
+        for paper in find_papers(batch, POLICY_GETS_RIGHT_GRIEVANCE):
+            assert paper["shown_to_player"]["word_count"] == MINIMUM_WORD_COUNT
