@@ -6,6 +6,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "VT323";
+  src: url("fonts/vt323/vt323-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --desktop: #004e98;
   --title-dark: #0a246a;
@@ -25,10 +33,49 @@
   --stamp-green: #3f8a3a;
   --monitor: #d8d0b8;
   --office-gray: #8c8f93;
+  --monitor-light: #f1ebdc;
+  --monitor-dark: #a39a81;
+  --screen-edge: #1a1a1a;
+  --power: #5bd36a;
+  --desktop-light: #0d62b3;
+  --desktop-dark: #003c78;
+  --stamp-blue: #1d4fb8;
+  --felt: #0b6b36;
+  --felt-ink: #d5ecd9;
+  --led-red: #ff3b30;
+  --led-red-off: #2a0404;
+  --led-green: #9dff9f;
+  --led-green-off: #16301a;
+  --gold: #ffd21f;
+  --gold-light: #fff9c4;
+  --gold-dark: #a87400;
+  --bronze: #c98a54;
+  --bronze-dark: #7d4a20;
+  --night: #04041c;
+  --star: #cfd8ff;
+  --link: #0000ee;
+  --web-paper: #fffbe8;
+  --web-faded: #333333;
+  --row-stripe: #eef1f6;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --shade: rgba(0, 0, 0, 0.3);
+  --glint: rgba(255, 255, 255, 0.07);
+  --card-weave: rgba(255, 255, 255, 0.6);
+  --grain-dark: rgba(60, 50, 20, 0.13);
+  --grain-light: rgba(255, 255, 255, 0.22);
+  --ink-grain: rgba(107, 91, 78, 0.14);
+  --felt-light: rgba(255, 255, 255, 0.1);
+  --felt-dark: rgba(0, 0, 0, 0.28);
+  --led-glow-red: rgba(255, 59, 48, 0.65);
+  --led-glow-green: rgba(141, 255, 149, 0.6);
+  --nebula: rgba(100, 60, 170, 0.28);
 
   /* Tahoma is Microsoft's and may not be shipped, so the system's copy is used. */
   --font-computer: Tahoma, Verdana, "DejaVu Sans", sans-serif;
   --font-paper: "Courier Prime", "Courier New", monospace;
+  --font-led: "VT323", "Courier Prime", monospace;
+  /* The web page inside the faculty lounge, in the style of a 1998 home page. */
+  --font-web: "Times New Roman", Times, serif;
 
   --raised:
     inset -1px -1px var(--bevel-dark),
@@ -40,6 +87,39 @@
     inset 1px 1px var(--bevel-dark),
     inset -2px -2px var(--face),
     inset 2px 2px var(--bevel-shadow);
+  --etched:
+    inset -1px -1px var(--bevel-shadow),
+    inset 1px 1px var(--white),
+    inset -2px -2px var(--white),
+    inset 2px 2px var(--bevel-shadow);
+
+  /* Textures, all drawn with gradients: no image files. */
+  --dither: repeating-conic-gradient(var(--glint) 0 25%, transparent 0 50%) 0 0 / 2px
+    2px;
+  --checker: repeating-conic-gradient(var(--white) 0 25%, var(--face) 0 50%) 0 0 / 2px
+    2px;
+  --bezel-grain:
+    radial-gradient(var(--grain-dark) 0.6px, transparent 0.9px) 0 0 / 3px 3px,
+    radial-gradient(var(--grain-light) 0.6px, transparent 0.9px) 1px 2px / 5px 5px;
+  --paper-grain:
+    radial-gradient(var(--ink-grain) 0.5px, transparent 0.8px) 0 0 / 4px 4px,
+    radial-gradient(var(--ink-grain) 0.5px, transparent 0.8px) 2px 3px / 7px 7px;
+  --felt-grain:
+    radial-gradient(var(--felt-light) 0.6px, transparent 0.9px) 0 0 / 3px 3px,
+    radial-gradient(var(--felt-dark) 0.6px, transparent 0.9px) 1px 1px / 4px 4px;
+  --weave:
+    repeating-linear-gradient(45deg, var(--desktop-light) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, var(--desktop-dark) 0 2px, transparent 2px 8px);
+  --scanlines:
+    repeating-linear-gradient(0deg, var(--shade) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, var(--shade) 0 1px, transparent 1px 3px);
+  --starfield:
+    radial-gradient(2px 2px at 14px 20px, var(--white), transparent),
+    radial-gradient(1.5px 1.5px at 70px 44px, var(--star), transparent),
+    radial-gradient(2.5px 2.5px at 104px 96px, var(--white), transparent),
+    radial-gradient(1.5px 1.5px at 38px 110px, var(--gold-light), transparent),
+    radial-gradient(1px 1px at 88px 70px, var(--star), transparent),
+    radial-gradient(60px 40px at 100px 30px, var(--nebula), transparent);
 }
 
 body {
@@ -70,7 +150,8 @@ textarea {
   font: inherit;
 }
 
-button {
+button,
+.button {
   min-width: 75px;
   min-height: 23px;
   padding: 0 12px;
@@ -81,11 +162,20 @@ button {
   color: var(--ink);
 }
 
-button:active {
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+button:active,
+.button:active {
   box-shadow: var(--sunken);
 }
 
-button:focus-visible {
+button:focus-visible,
+.button:focus-visible {
   outline: 1px dotted var(--ink);
   outline-offset: -4px;
 }
@@ -151,74 +241,1108 @@ input[type="password"] {
   text-align: center;
 }
 
-/* Lounge: the text, the countdown and a planning-poker table of guest cards. */
-.lounge-text {
-  max-height: 240px;
-  margin: 0 0 8px;
-  padding: 12px;
-  overflow-y: auto;
-  background: var(--paper);
-  box-shadow: var(--sunken);
-  font-family: var(--font-paper);
-  font-size: 13px;
-  white-space: pre-wrap;
+/* Small helpers */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.countdown {
+.row[data-align="center"] {
+  justify-content: center;
+}
+
+.grow {
+  flex: 1;
+}
+
+.field {
+  margin: 0;
+  padding: 4px 7px;
+  background: var(--white);
+  box-shadow: var(--sunken);
+}
+
+.hint {
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--ink);
+  background: var(--tooltip);
+}
+
+.group {
+  padding: 9px 10px;
+  box-shadow: var(--etched);
+}
+
+/* Hidden from sight, still read out by screen readers. */
+.screen-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-default="true"] {
+  box-shadow: 0 0 0 1px var(--ink), var(--raised);
+}
+
+[aria-pressed="true"] {
+  background: var(--checker);
+  box-shadow: var(--sunken);
+}
+
+select,
+textarea {
+  padding: 2px 3px;
+  background: var(--white);
+  border: none;
+  border-radius: 0;
+  box-shadow: var(--sunken);
+  color: var(--ink);
+}
+
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: -3px;
+}
+
+/*
+ * The wide monitor: several windows tiled on one desktop that fills the browser.
+ * A page asks for it with {% block monitor_size %}wide{% endblock %}.
+ */
+.monitor[data-size="wide"] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  aspect-ratio: auto;
+  margin: 0;
+  padding: 14px 14px 0;
+  background:
+    var(--bezel-grain),
+    linear-gradient(var(--monitor-light), var(--monitor));
+  border: none;
+  border-radius: 0;
+  box-shadow:
+    inset 2px 2px var(--monitor-light),
+    inset -2px -2px var(--monitor-dark);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* The chin under the screen, with the name and a power light. */
+.monitor[data-size="wide"]::after {
+  content: "HOMEWORK, PLEASE";
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px;
+  background: radial-gradient(circle at calc(100% - 10px) 50%, var(--power) 3px, transparent 4px);
+  color: var(--monitor-dark);
+  font: bold 9px var(--font-computer);
+  letter-spacing: 3px;
+  text-shadow: 1px 1px var(--monitor-light);
+}
+
+.desktop {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  background: var(--weave), var(--desktop);
+  border-radius: 9px / 7px;
+  box-shadow:
+    0 0 0 3px var(--screen-edge),
+    0 0 0 4px var(--monitor-dark),
+    inset 0 0 46px var(--shade);
+}
+
+.desktop .window {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.desktop .title-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  margin: 0;
+  padding: 1px 2px 1px 6px;
+  background:
+    var(--dither),
+    linear-gradient(90deg, var(--title-dark), var(--title-light));
+  font-size: inherit;
+}
+
+.title-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  background: var(--face);
+  box-shadow: var(--raised);
+  color: var(--ink);
+  font: bold 13px/1 var(--font-computer);
+  text-decoration: none;
+}
+
+.desktop .window-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.desktop .window-body > p,
+.desktop form {
+  margin: 0;
+}
+
+/* A failed request shows its message box over the desktop, as a dialog would. */
+.desktop > .message-box {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 3;
+  width: min(400px, calc(100% - 32px));
+  background: var(--face);
+  box-shadow: var(--raised), 4px 4px 0 var(--shadow);
+  transform: translateX(-50%);
+}
+
+/* The part a poll redraws gives its windows to the desktop's grid. */
+.live {
+  display: contents;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: repeating-conic-gradient(var(--shade) 0 25%, transparent 0 50%) 0 0 /
+    2px 2px;
+}
+
+.dialog .window {
+  width: min(340px, 100%);
+  box-shadow: var(--raised), 4px 4px 0 var(--shadow);
+}
+
+.dialog .title-bar {
+  margin: 0;
+  font-size: inherit;
+}
+
+/* Where each window sits, for each screen. */
+[data-window="join"] { grid-area: join; }
+[data-window="make"] { grid-area: make; }
+[data-window="tip"] { grid-area: tip; }
+[data-window="directory"] { grid-area: directory; }
+[data-window="pack-form"] { grid-area: pack-form; }
+[data-window="pack"] { grid-area: pack; }
+[data-window="code"] { grid-area: code; }
+[data-window="table"] { grid-area: table; }
+[data-window="paper"] { grid-area: paper; }
+[data-window="clock"] { grid-area: clock; }
+[data-window="actions"] { grid-area: actions; }
+[data-window="scores"] { grid-area: scores; }
+[data-window="recap"] { grid-area: recap; }
+
+[data-layout="faculty-lounge"] {
+  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "join directory"
+    "make directory"
+    "tip directory"
+    ". directory";
+}
+
+[data-layout="pack-form"] {
+  grid-template-areas: "pack-form";
+}
+
+[data-layout="lobby"] {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "code table"
+    "pack table";
+}
+
+[data-layout="guessing"],
+[data-layout="revealed"] {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "paper clock"
+    "paper table"
+    "actions table";
+}
+
+[data-layout="finished"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "scores recap";
+}
+
+/* Faculty lounge */
+.code-input {
+  width: 150px;
+  font: 24px/1.1 var(--font-led);
+  letter-spacing: 2px;
+}
+
+.tip {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background: var(--tooltip);
+  box-shadow: var(--sunken);
+}
+
+.tip p {
+  margin: 0;
+}
+
+.bulb {
+  flex: none;
+  width: 22px;
+  height: 30px;
+  border-radius: 50% 50% 30% 30% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, var(--white), var(--gold) 55%, var(--gold-dark));
+  box-shadow:
+    inset 0 -7px 0 -1px var(--bevel-shadow),
+    0 0 0 1px var(--ink);
+}
+
+[data-window="directory"] .window-body {
+  padding: 3px;
+}
+
+.web-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  overflow-y: auto;
+  background: var(--starfield), var(--night);
+  background-size: 140px 130px;
+  box-shadow: var(--sunken);
+  color: var(--white);
+}
+
+.web-page > * {
+  flex: none;
+}
+
+.web-banner {
+  margin: 0;
+  background: linear-gradient(var(--gold-light), var(--gold) 48%, var(--gold-dark) 54%, var(--gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(2px 2px 0 var(--stamp-red));
+  font: bold 30px/1.1 var(--font-web);
+  font-variant: small-caps;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.web-tagline {
+  margin: 0;
+  font: italic 14px var(--font-web);
+  text-align: center;
+}
+
+.web-rule {
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  background:
+    var(--dither),
+    linear-gradient(90deg, var(--stamp-red), var(--gold), var(--stamp-green), var(--title-light), var(--stamp-blue));
+  border: none;
+}
+
+.web-box {
+  background: var(--paper-grain), var(--web-paper);
+  border: 3px ridge var(--paper-shade);
+  box-shadow: 3px 3px 0 var(--shadow);
+  color: var(--ink);
+}
+
+.web-box-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 3px 8px;
+  background: var(--ink);
+  color: var(--white);
+  font: bold 14px/1.2 var(--font-web);
+  font-variant: small-caps;
+  letter-spacing: 1px;
+}
+
+.pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+}
+
+.pack {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 8px;
+}
+
+.pack-bullet {
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  background: var(--stamp-red);
+  transform: rotate(45deg);
+}
+
+.pack-name {
+  font: bold 17px/1.2 var(--font-web);
+  overflow-wrap: anywhere;
+}
+
+.pack-new {
+  color: var(--stamp-red);
+  font: bold 10px Verdana, sans-serif;
+}
+
+.pack-facts {
+  color: var(--web-faded);
+  font: 13px/1.35 var(--font-web);
+}
+
+.pack-empty {
+  margin: 0;
+  padding: 10px;
+  font: 15px var(--font-web);
+}
+
+.web-link {
+  color: var(--link);
+  font: 15px var(--font-web);
+}
+
+/* The form for a new pack */
+.pack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pack-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: text;
+}
+
+.pack-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  box-shadow: var(--etched);
+  counter-increment: text;
+}
+
+.pack-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font-weight: bold;
 }
 
-.lounge-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+.pack-row-name::after {
+  content: " " counter(text);
+}
+
+.pack-row textarea {
+  height: 92px;
+  padding: 4px 6px;
+  resize: vertical;
+  background: var(--paper-grain), var(--paper);
+  font: 13px/1.4 var(--font-paper);
+}
+
+/* Lobby */
+.how-to-play {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The digital clock and the Lounge code */
+.led {
+  flex: none;
+  align-self: center;
+  margin: 0;
+  padding: 2px 10px 0;
+  background: var(--scanlines), var(--led-red-off);
+  box-shadow: var(--sunken);
+  color: var(--led-red);
+  font: 400 64px/0.95 var(--font-led);
+  letter-spacing: 2px;
+  text-shadow: 0 0 6px var(--led-glow-red);
+}
+
+.led[data-color="green"] {
+  background: var(--scanlines), var(--led-green-off);
+  color: var(--led-green);
+  font-size: 56px;
+  text-shadow: 0 0 6px var(--led-glow-green);
+}
+
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  margin: 8px 0;
+}
+
+progress {
+  width: 100%;
+  height: 18px;
+  padding: 3px;
+  background: var(--white);
+  border: none;
+  box-shadow: var(--sunken);
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--white);
+}
+
+progress::-webkit-progress-value {
+  background: repeating-linear-gradient(90deg, var(--title-dark) 0 9px, transparent 9px 11px);
+}
+
+progress::-moz-progress-bar {
+  background: repeating-linear-gradient(90deg, var(--title-dark) 0 9px, transparent 9px 11px);
+}
+
+/* The printout of the text to judge, in a well under the printer. */
+[data-window="paper"] .window-body {
   padding: 0;
+}
+
+.paper-well {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 8px 8px 0;
+  overflow: hidden;
+  background: repeating-conic-gradient(var(--bevel-shadow) 0 25%, var(--office-gray) 0 50%) 0 0 / 2px 2px;
+  box-shadow: var(--sunken);
+}
+
+/* Tractor-feed holes down both edges, drawn as dots on a strip. */
+.printout {
+  flex: 1;
+  min-width: 0;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 30px 0;
+  background:
+    radial-gradient(circle at 8px 12px, var(--bevel-dark) 3px, transparent 4px) left top / 16px 24px repeat-y,
+    radial-gradient(circle at 8px 12px, var(--bevel-dark) 3px, transparent 4px) right top / 16px 24px repeat-y,
+    linear-gradient(var(--paper-shade), var(--paper-shade)) left / 16px 100% no-repeat,
+    linear-gradient(var(--paper-shade), var(--paper-shade)) right / 16px 100% no-repeat,
+    var(--paper-grain),
+    var(--paper);
+  box-shadow: 3px 0 0 var(--shade), -1px 0 0 var(--shade);
+}
+
+.printout-head {
+  flex: none;
+  margin: 0 0 8px;
+  color: var(--ink-faded);
+  font: 10px var(--font-paper);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.lounge-text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 12px;
+  overflow-y: auto;
+  font: 15px/1.5 var(--font-paper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Rubber stamps: one per answer, each in its own ink. */
+[data-answer="human"] {
+  color: var(--stamp-green);
+}
+
+[data-answer="mixed"] {
+  color: var(--stamp-blue);
+}
+
+[data-answer="ai"] {
+  color: var(--stamp-red);
+}
+
+.stamps {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.stamp {
+  flex: 1;
+  max-width: 170px;
+  min-height: 46px;
+  background: var(--paper-grain), var(--paper);
+  border: 4px double currentColor;
+  box-shadow: 2px 3px 0 var(--ink);
+  font: bold 20px/1 var(--font-paper);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.stamp:active,
+.stamp[aria-pressed="true"] {
+  background: var(--paper-grain), var(--paper-shade);
+  box-shadow: none;
+  transform: translate(2px, 3px);
+}
+
+.verdict {
+  align-self: center;
+  padding: 6px 16px;
+  border: 5px double currentColor;
+  font: bold 40px/1 var(--font-paper);
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
+  mask: radial-gradient(var(--ink) 50%, var(--shadow) 62%) 0 0 / 3px 3px;
+}
+
+/* The card table: a felt top with a card for each guest. */
+[data-window="table"] .window-body {
+  padding: 0;
+}
+
+.felt {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--felt-grain), var(--felt);
+  box-shadow: var(--sunken), inset 0 0 22px var(--shadow);
+  color: var(--white);
+}
+
+.lounge-cards {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px 8px;
+  margin: 0;
+  padding: 12px 11px;
   list-style: none;
 }
 
 .lounge-card {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-height: 72px;
-  padding: 8px;
-  background: var(--white);
-  box-shadow: var(--raised);
-  text-align: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-face {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  aspect-ratio: 5 / 7;
+  background: var(--paper-grain), var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 1px 2px 0 var(--shadow);
+  color: var(--ink);
+  font: bold 14px/1 var(--font-paper);
+}
+
+.card-words {
+  min-width: 0;
 }
 
 .card-name {
+  display: block;
+  overflow: hidden;
   font-weight: bold;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* The score is a chip, as in a card game. */
 .card-score {
-  font-size: 16px;
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 3px;
+  background: var(--gold);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--gold-dark);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: bold;
+  text-align: center;
 }
 
-.lounge-card[data-state="waiting"] {
-  background: var(--inactive-light);
-  color: var(--bevel-dark);
+.card-status {
+  color: var(--felt-ink);
+  font-size: 11px;
 }
 
-.lounge-card[data-state="guessed"] {
-  background: var(--title-light);
+.lounge-card[data-state="seated"] .card-score {
+  display: none;
 }
 
-/* White on this green is under 4.5:1, so the text stays black. */
-.lounge-card[data-state="right"] {
-  background: var(--stamp-green);
+.lounge-card[data-state="waiting"] .card-face {
+  background: none;
+  border: 1px dashed var(--felt-ink);
+  box-shadow: none;
 }
 
-.lounge-card[data-state="wrong"] {
-  background: var(--stamp-red);
-  color: var(--white);
+.lounge-card[data-state="guessed"] .card-face {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 3px, var(--card-weave) 3px 4px),
+    repeating-linear-gradient(-45deg, transparent 0 3px, var(--card-weave) 3px 4px),
+    var(--title-dark);
+  box-shadow: inset 0 0 0 2px var(--white), 1px 2px 0 var(--shadow);
 }
 
-.lounge-card[data-state="placed"] {
-  background: var(--tooltip);
+.lounge-card[data-state="right"] .card-face {
+  box-shadow: inset 0 6px var(--stamp-green), 1px 2px 0 var(--shadow);
+}
+
+.lounge-card[data-state="wrong"] .card-face {
+  box-shadow: inset 0 6px var(--stamp-red), 1px 2px 0 var(--shadow);
+}
+
+.lounge-card[data-me="true"] .card-face {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+[data-layout="lobby"] .card-face {
+  width: 38px;
+  font-size: 18px;
+}
+
+.table-note {
+  flex: none;
+  margin: 0;
+  padding: 6px 11px 9px;
+  color: var(--felt-ink);
+  font-size: 11px;
+}
+
+/* Final scores and the recap, as lists on white with medals. */
+.ranking,
+.recap {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  background: var(--white);
+  box-shadow: var(--sunken);
+  list-style: none;
+}
+
+.ranking .lounge-card,
+.recap li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 9px;
+}
+
+.ranking .lounge-card:nth-child(even),
+.recap li:nth-child(even) {
+  background: var(--row-stripe);
+}
+
+.ranking .card-face,
+.recap-number {
+  width: 24px;
+  height: 22px;
+  aspect-ratio: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--white);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+  font: bold 12px var(--font-computer);
+}
+
+.ranking .card-words {
+  display: contents;
+}
+
+.ranking .card-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ranking .card-name {
+  font-size: 14px;
+}
+
+.lounge-card[data-place="1"] .card-face {
+  background: linear-gradient(135deg, var(--gold-light), var(--gold) 50%, var(--gold-dark));
+}
+
+.lounge-card[data-place="2"] .card-face {
+  background: linear-gradient(135deg, var(--white), var(--inactive-light) 50%, var(--bevel-shadow));
+}
+
+.lounge-card[data-place="3"] .card-face {
+  background: linear-gradient(135deg, var(--paper), var(--bronze) 50%, var(--bronze-dark));
+}
+
+.recap-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stamp-word {
+  font: bold 12px var(--font-paper);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.recap-start {
+  overflow: hidden;
+  color: var(--ink-faded);
+  font: italic 12px/1.3 var(--font-paper);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tablets and small laptops: no bezel, and room for a finger on every button. */
+@media (max-width: 1099px) {
+  .monitor[data-size="wide"] {
+    padding: 0;
+    font-size: 13px;
+  }
+
+  .monitor[data-size="wide"]::after {
+    display: none;
+  }
+
+  .desktop {
+    border-radius: 0;
+    box-shadow: inset 0 0 46px var(--shade);
+  }
+
+  [data-layout="faculty-lounge"] {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  [data-layout="guessing"],
+  [data-layout="revealed"] {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+
+  [data-layout="guessing"] .lounge-cards,
+  [data-layout="revealed"] .lounge-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1099px), (pointer: coarse) {
+  .desktop button,
+  .desktop .button,
+  .dialog .button {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .desktop input,
+  .desktop select,
+  .desktop textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .desktop .title-bar {
+    min-height: 28px;
+  }
+
+  .title-close {
+    width: 44px;
+    height: 24px;
+    font-size: 15px;
+  }
+
+  .stamp {
+    min-height: 52px;
+  }
+}
+
+/* Phones held upright: one column, with the round fitting on one screen. */
+@media (max-width: 700px) {
+  .desktop {
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .desktop .window {
+    padding: 2px;
+  }
+
+  .desktop .window-body {
+    padding: 8px;
+  }
+
+  [data-layout] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  [data-layout="faculty-lounge"] {
+    grid-template-areas: "join" "make" "directory" "tip";
+  }
+
+  /* Outside a round the screen scrolls, so each window is as tall as what it holds. */
+  [data-layout="faculty-lounge"] .window,
+  [data-layout="pack-form"] .window,
+  [data-layout="lobby"] .window,
+  [data-layout="finished"] .window {
+    min-height: auto;
+  }
+
+  [data-layout="lobby"] {
+    grid-template-areas: "code" "table" "pack";
+  }
+
+  [data-layout="finished"] {
+    grid-template-areas: "scores" "recap";
+  }
+
+  [data-layout="guessing"],
+  [data-layout="revealed"] {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "clock" "paper" "actions" "table";
+  }
+
+  .web-page {
+    flex: none;
+    padding: 9px;
+    overflow: visible;
+  }
+
+  .web-banner {
+    font-size: 24px;
+  }
+
+  .pack {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .pack .row {
+    grid-column: 2;
+  }
+
+  .code-input {
+    flex: 1;
+    width: auto;
+  }
+
+  .pack-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ranking,
+  .recap {
+    flex: none;
+  }
+
+  .led[data-color="green"] {
+    font-size: 46px;
+  }
+
+  .printout {
+    padding: 9px 26px 0;
+  }
+
+  .lounge-text {
+    font-size: 14px;
+  }
+
+  .stamp {
+    max-width: none;
+  }
+}
+
+/* The round on a small screen: the clock is one line, and the table one row. */
+@media (max-width: 700px), (max-height: 500px) {
+  [data-window="clock"] .title-bar,
+  [data-window="clock"] .window-body > p {
+    display: none;
+  }
+
+  [data-window="clock"] .window-body {
+    padding: 2px 4px;
+  }
+
+  .clock {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .clock .led {
+    padding: 1px 6px 0;
+    font-size: 30px;
+  }
+
+  .paper-well {
+    padding: 4px 4px 0;
+  }
+
+  .verdict {
+    font-size: 28px;
+  }
+
+  [data-layout="guessing"] .lounge-cards,
+  [data-layout="revealed"] .lounge-cards {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+    padding: 7px 6px 2px;
+  }
+
+  [data-layout="guessing"] .lounge-card,
+  [data-layout="revealed"] .lounge-card {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  [data-layout="guessing"] .card-face,
+  [data-layout="revealed"] .card-face {
+    width: 100%;
+    max-width: 30px;
+  }
+
+  [data-layout="guessing"] .card-words,
+  [data-layout="revealed"] .card-words {
+    width: 100%;
+  }
+
+  [data-layout="guessing"] .card-name,
+  [data-layout="revealed"] .card-name {
+    width: 3ch;
+    margin: 0 auto;
+    font: 400 13px/1 var(--font-led);
+    text-overflow: clip;
+    text-transform: uppercase;
+  }
+
+  [data-layout="guessing"] .card-score,
+  [data-layout="guessing"] .card-status,
+  [data-layout="revealed"] .card-score,
+  [data-layout="revealed"] .card-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-note {
+    padding: 3px 7px 5px;
+  }
+}
+
+/* Phones turned sideways: the text on the left, the rest on the right. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .desktop {
+    gap: 4px;
+    padding: 4px;
+  }
+
+  [data-layout="guessing"],
+  [data-layout="revealed"] {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "paper clock"
+      "paper actions"
+      "paper table";
+  }
+
+  .stamp {
+    min-height: 44px;
+    font-size: 17px;
+  }
 }
 
 @keyframes print-feed {

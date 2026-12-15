@@ -45,13 +45,22 @@ def render_base_page(app, client):
 
 
 def test_page_sits_in_a_window_and_loads_our_files(page):
-    assert '<div class="monitor">' in page
+    assert '<div class="monitor" data-size="standard">' in page
     assert '<main class="window">' in page
     assert '<header class="title-bar">Homework, Please</header>' in page
     assert '<div id="error-box" class="message-box" role="alert" hidden></div>' in page
     assert 'href="/static/game.css"' in page
     assert 'src="/static/htmx.min.js"' in page
     assert 'src="/static/game.js"' in page
+
+
+def test_the_lounge_pages_use_the_wide_monitor(client, sign_in):
+    sign_in("mei-chen")
+
+    page = client.get("/lounges").text
+
+    assert '<div class="monitor" data-size="wide">' in page
+    assert '<main class="desktop" data-layout="faculty-lounge">' in page
 
 
 def test_htmx_config_allows_no_eval_or_inline_styles(page):
