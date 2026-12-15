@@ -1,4 +1,3 @@
-import json
 from datetime import timedelta
 
 import mongomock
@@ -6,48 +5,79 @@ import pytest
 from werkzeug.exceptions import ServiceUnavailable
 
 from app.lounges import (
-    BAD_TEXTS,
-    FILE_TOO_BIG,
+    LOUNGE_CLOSED,
     LOUNGE_FULL,
-    MAX_FILE_BYTES,
+    build_view,
     NO_SUCH_LOUNGE,
-    NOT_A_JSON_FILE,
+    NO_SUCH_PACK,
     create_lounge,
+    explain_failed_join,
     find_lounge,
+    read_text,
 )
 from tests.lounge_helpers import (
+    PACK,
     lounges_in_database,
+    packs_in_database,
     stored_lounge,
     time_left,
     set_lounge,
     expire,
-    upload,
     open_lounge,
+    open_lounge_with,
+    save_pack,
+    shown_on,
     join,
     advance,
     guess,
     add_guests,
     guest_names_in,
     card,
-    version_on,
     TEXTS,
 )
 
-# Opening a Lounge (#39)
+# Opening a Lounge from a pack (#39, #69)
 
 
-def test_host_uploads_texts_and_gets_an_eight_digit_code(app, client, sign_in):
+def test_host_opens_a_lounge_from_a_pack_and_gets_an_eight_digit_code(
+    app, client, sign_in
+):
     sign_in("mei-chen")
 
     code = open_lounge(client)
 
     lounge = stored_lounge(app, code)
     assert lounge["host_username"] == "mei-chen"
+    assert (lounge["pack_name"], lounge["pace"]) == ("Database essays", "normal")
     assert lounge["phase"] == "lobby"
     assert lounge["texts"] == TEXTS
     assert lounge["players"] == []
     assert lounge["version"] == 1
-    assert f"<strong>{code}</strong>" in client.get(f"/lounges/{code}").text
+    page = client.get(f"/lounges/{code}").text
+    assert f'<p class="led" data-color="green">{code[:4]} {code[4:]}</p>' in page
+
+
+@pytest.mark.parametrize("pack_id", ["", "not-an-id", "0" * 24])
+def test_a_lounge_needs_a_pack_that_is_there(app, client, sign_in, pack_id):
+    sign_in("mei-chen")
+
+    response = client.post("/lounges", data={"pack": pack_id})
+
+    assert response.status_code == 400
+    assert NO_SUCH_PACK in response.text
+    assert lounges_in_database(app).count_documents({}) == 0
+
+
+def test_a_lounge_keeps_its_texts_when_its_pack_is_deleted(app, client, sign_in):
+    sign_in("mei-chen")
+    pack_id = save_pack(client)
+    code = open_lounge_with(client, pack_id)
+
+    client.post(f"/packs/{pack_id}/delete")
+    advance(client, code, "lobby", 1)
+
+    assert packs_in_database(app).count_documents({}) == 0
+    assert "Normalization reduces redundancy." in client.get(f"/lounges/{code}").text
 
 
 def test_a_lounge_that_never_starts_closes_after_fifteen_minutes(app, client, sign_in):
@@ -70,17 +100,18 @@ def test_lounge_indexes_keep_codes_unique_and_delete_old_lounges(app, client, si
 
 def test_two_lounges_get_different_codes(client, sign_in):
     sign_in("mei-chen")
+    pack_id = save_pack(client)
 
-    codes = {open_lounge(client) for _ in range(20)}
+    codes = {open_lounge_with(client, pack_id) for _ in range(20)}
 
     assert len(codes) == 20
 
 
 def test_a_code_in_use_is_skipped_for_the_next_one(app):
     with app.app_context():
-        create_lounge("mei-chen", TEXTS, ["11111111"])
+        create_lounge("mei-chen", PACK, ["11111111"])
 
-        code = create_lounge("kai-lee", TEXTS, ["11111111", "22222222"])
+        code = create_lounge("kai-lee", PACK, ["11111111", "22222222"])
 
     assert code == "22222222"
     assert stored_lounge(app, "22222222")["host_username"] == "kai-lee"
@@ -89,10 +120,10 @@ def test_a_code_in_use_is_skipped_for_the_next_one(app):
 
 def test_when_every_code_is_in_use_the_host_is_asked_to_try_again(app):
     with app.app_context():
-        create_lounge("mei-chen", TEXTS, ["11111111"])
+        create_lounge("mei-chen", PACK, ["11111111"])
 
         with pytest.raises(ServiceUnavailable):
-            create_lounge("kai-lee", TEXTS, ["11111111", "11111111", "11111111"])
+            create_lounge("kai-lee", PACK, ["11111111", "11111111", "11111111"])
 
 
 def test_opening_a_lounge_closes_the_hosts_other_lounge(app, client, sign_in):
@@ -109,116 +140,9 @@ def test_opening_a_lounge_closes_the_hosts_other_lounge(app, client, sign_in):
         assert find_lounge(other_host) is not None
 
 
-def test_file_of_exactly_one_mb_is_accepted(app, client, sign_in):
+def test_a_text_with_markup_is_shown_as_plain_text(client, sign_in):
     sign_in("mei-chen")
-    padding = " " * (MAX_FILE_BYTES - len(json.dumps(TEXTS).encode()))
-    contents = (json.dumps(TEXTS) + padding).encode()
-
-    response = upload(client, contents)
-
-    assert len(contents) == MAX_FILE_BYTES
-    assert response.status_code == 302
-    assert lounges_in_database(app).count_documents({}) == 1
-
-
-def test_file_over_one_mb_is_rejected(app, client, sign_in):
-    sign_in("mei-chen")
-    padding = " " * (MAX_FILE_BYTES + 1 - len(json.dumps(TEXTS).encode()))
-
-    response = upload(client, (json.dumps(TEXTS) + padding).encode())
-
-    assert response.status_code == 400
-    assert FILE_TOO_BIG in response.text
-    assert lounges_in_database(app).count_documents({}) == 0
-
-
-def test_far_bigger_upload_is_refused_before_it_is_read(app, client, sign_in):
-    sign_in("mei-chen")
-
-    response = upload(client, b" " * (2 * MAX_FILE_BYTES))
-
-    assert response.status_code == 413
-    assert lounges_in_database(app).count_documents({}) == 0
-
-
-def test_other_forms_keep_the_small_size_limit(client, sign_in):
-    sign_in("mei-chen")
-
-    response = client.post("/login", data={"username": "x" * (32 * 1024)})
-
-    assert response.status_code == 413
-
-
-@pytest.mark.parametrize(
-    "texts",
-    [
-        [],
-        [{"text": "a", "is_ai": False}] * 201,
-        [{"text": "a" * 5001, "is_ai": False}],
-        [{"text": "", "is_ai": False}],
-        [{"text": "a", "is_ai": "yes"}],
-        [{"text": "a"}],
-        [{"text": "a", "is_ai": False, "answer": "human"}],
-        {"text": "a", "is_ai": False},
-        b"not json at all",
-        b"\xff\xfe",
-    ],
-    ids=[
-        "no_texts",
-        "201_texts",
-        "5001_characters",
-        "empty_text",
-        "is_ai_not_true_or_false",
-        "is_ai_missing",
-        "extra_field",
-        "not_a_list",
-        "not_json",
-        "not_text",
-    ],
-)
-def test_bad_texts_are_rejected(app, client, sign_in, texts):
-    sign_in("mei-chen")
-
-    response = upload(client, texts)
-
-    assert response.status_code == 400
-    assert BAD_TEXTS in response.text
-    assert lounges_in_database(app).count_documents({}) == 0
-
-
-def test_most_texts_and_longest_text_are_accepted(app, client, sign_in):
-    sign_in("mei-chen")
-    texts = [{"text": "a" * 5000, "is_ai": True}] * 200
-
-    response = upload(client, texts)
-
-    assert response.status_code == 302
-    assert lounges_in_database(app).find_one()["texts"] == texts
-
-
-@pytest.mark.parametrize("filename", ["texts.txt", "texts.json.exe", ""])
-def test_only_json_files_are_accepted(app, client, sign_in, filename):
-    sign_in("mei-chen")
-
-    response = upload(client, TEXTS, filename=filename)
-
-    assert response.status_code == 400
-    assert NOT_A_JSON_FILE in response.text
-    assert lounges_in_database(app).count_documents({}) == 0
-
-
-def test_upload_with_no_file_is_rejected(client, sign_in):
-    sign_in("mei-chen")
-
-    response = client.post("/lounges", data={}, content_type="multipart/form-data")
-
-    assert response.status_code == 400
-    assert NOT_A_JSON_FILE in response.text
-
-
-def test_uploaded_text_is_shown_as_plain_text(client, sign_in):
-    sign_in("mei-chen")
-    code = open_lounge(client, [{"text": "<script>alert(1)</script>", "is_ai": True}])
+    code = open_lounge(client, [{"text": "<script>alert(1)</script>", "answer": "ai"}])
 
     advance(client, code, "lobby", 1)
 
@@ -233,13 +157,14 @@ def test_home_page_links_to_peer_review(client, sign_in):
     assert '<a href="/lounges">Peer Review</a>' in client.get("/").text
 
 
-def test_lounges_page_has_the_upload_and_join_forms(client, sign_in):
+def test_the_faculty_lounge_has_the_join_and_pack_forms(client, sign_in):
     sign_in("mei-chen")
 
     page = client.get("/lounges").text
 
-    assert 'enctype="multipart/form-data"' in page
-    assert '<input type="file" name="texts"' in page
+    assert 'action="/packs/upload" enctype="multipart/form-data"' in page
+    assert 'type="file" name="pack"' in page
+    assert '<a class="button" href="/packs/new">' in page
     assert 'name="code" value="" inputmode="numeric"' in page
 
 
@@ -281,7 +206,7 @@ def test_unknown_code_is_refused(client, sign_in, code):
 
 def test_only_an_eight_digit_code_is_looked_up(app, client, sign_in):
     with app.app_context():
-        create_lounge("mei-chen", TEXTS, ["abcd1234"])
+        create_lounge("mei-chen", PACK, ["abcd1234"])
     sign_in("kai-lee")
 
     response = join(client, "abcd1234")
@@ -407,21 +332,37 @@ def test_the_screen_asks_every_two_seconds_and_says_what_it_shows(client, sign_i
     page = client.get(f"/lounges/{code}").text
 
     assert f'hx-get="/lounges/{code}/view" hx-trigger="every 2s"' in page
-    assert 'hx-vals=\'{"version": "1"}\'' in page
+    assert 'hx-vals=\'{"version": "1", "page": "lobby"}\'' in page
 
 
-def test_an_unchanged_lounge_is_not_sent_again(client, lounge_with_two_guests):
+def test_an_unchanged_lounge_is_not_sent_again(client, sign_in, lounge_with_two_guests):
     code = lounge_with_two_guests
-    seen = version_on(client.get(f"/lounges/{code}").text)
+    seen = shown_on(client.get(f"/lounges/{code}").text)
 
-    unchanged = client.get(f"/lounges/{code}/view", query_string={"version": seen})
-    advance(client, code, "lobby", 1)
-    changed = client.get(f"/lounges/{code}/view", query_string={"version": seen})
+    unchanged = client.get(f"/lounges/{code}/view", query_string=seen)
+    sign_in("ana")
+    join(client, code)
+    sign_in("mei-chen")
+    changed = client.get(f"/lounges/{code}/view", query_string=seen)
 
     assert unchanged.status_code == 204
     assert unchanged.text == ""
+    assert "HX-Refresh" not in unchanged.headers
     assert changed.status_code == 200
-    assert "Text 1 of 2" in changed.text
+    assert card("ana", 0, "") in changed.text
+
+
+def test_a_new_text_loads_the_whole_page_again(client, lounge_with_two_guests):
+    """The page holds the text, which a poll never sends, so the page reloads."""
+    code = lounge_with_two_guests
+    seen = shown_on(client.get(f"/lounges/{code}").text)
+
+    advance(client, code, "lobby", 1)
+    response = client.get(f"/lounges/{code}/view", query_string=seen)
+
+    assert response.status_code == 204
+    assert response.headers["HX-Refresh"] == "true"
+    assert shown_on(client.get(f"/lounges/{code}").text)["page"] == "1"
 
 
 def test_every_change_a_player_sees_raises_the_version(
@@ -445,23 +386,25 @@ def test_a_guess_shows_on_every_screen_without_the_guess(
     code = lounge_with_two_guests
     advance(client, code, "lobby", 1)
     sign_in("kai-lee")
-    seen = version_on(client.get(f"/lounges/{code}").text)
+    seen = shown_on(client.get(f"/lounges/{code}").text)
     sign_in("lena-park")
     guess(client, code, "ai")
     sign_in("kai-lee")
 
-    response = client.get(f"/lounges/{code}/view", query_string={"version": seen})
+    response = client.get(f"/lounges/{code}/view", query_string=seen)
 
     assert response.status_code == 200
+    assert "Normalization reduces redundancy." not in response.text
     assert card("lena-park", 0, "Guessed") in response.text
     assert card("kai-lee", 0, "Waiting") in response.text
 
 
-def test_a_poll_reads_only_the_text_on_screen(
+def test_a_poll_reads_no_text_and_a_page_reads_only_the_one_on_screen(
     client, sign_in, lounge_with_two_guests, monkeypatch
 ):
     code = lounge_with_two_guests
     advance(client, code, "lobby", 1)
+    seen = {"version": "1", "page": "1"}
     text_bodies_read = []
     real_find_one = mongomock.Collection.find_one
 
@@ -474,32 +417,37 @@ def test_a_poll_reads_only_the_text_on_screen(
     monkeypatch.setattr(mongomock.Collection, "find_one", find_one_and_count_texts)
     sign_in("kai-lee")
 
-    response = client.get(f"/lounges/{code}/view")
+    poll = client.get(f"/lounges/{code}/view", query_string=seen)
+    bodies_in_poll = max(text_bodies_read)
+    page = client.get(f"/lounges/{code}")
 
-    assert "Normalization reduces redundancy." in response.text
+    assert poll.status_code == 200
+    assert bodies_in_poll == 0
+    assert "Normalization reduces redundancy." in page.text
     assert max(text_bodies_read) == 1
 
 
 def test_view_tells_htmx_to_stop_once_the_lounge_is_finished(app, client, sign_in):
     sign_in("mei-chen")
     code = open_lounge(client)
-    assert client.get(f"/lounges/{code}/view").status_code == 200
+    seen = shown_on(client.get(f"/lounges/{code}").text)
+    assert client.get(f"/lounges/{code}/view", query_string=seen).status_code == 204
     set_lounge(app, code, phase="finished")
 
     response = client.get(f"/lounges/{code}/view", query_string={"version": "1"})
 
     assert response.status_code == 286
-    assert "hx-trigger" not in response.text
-    assert "final places" in response.text
+    assert response.headers["HX-Refresh"] == "true"
+    assert "hx-trigger" not in client.get(f"/lounges/{code}").text
 
 
 def test_no_answer_or_guess_is_in_the_page_before_the_reveal(client, sign_in):
     sign_in("mei-chen")
-    code = open_lounge(client, [{"text": "Certainly, here it is.", "is_ai": True}])
+    code = open_lounge(client, [{"text": "Certainly, here it is.", "answer": "ai"}])
     for guest_name in ("kai-lee", "lena-park"):
         sign_in(guest_name)
         join(client, code)
-    lobby = client.get(f"/lounges/{code}/view").text
+    lobby = client.get(f"/lounges/{code}").text
     sign_in("mei-chen")
     advance(client, code, "lobby", 1)
     sign_in("kai-lee")
@@ -508,17 +456,23 @@ def test_no_answer_or_guess_is_in_the_page_before_the_reveal(client, sign_in):
     pages = [lobby]
     for viewer in ("kai-lee", "lena-park", "mei-chen"):
         sign_in(viewer)
-        pages.append(client.get(f"/lounges/{code}/view").text)
+        pages.append(client.get(f"/lounges/{code}").text)
+        seen = {"version": "0", "page": "1"}
+        pages.append(client.get(f"/lounges/{code}/view", query_string=seen).text)
 
     for page in pages:
         assert "Written by" not in page
         assert "<strong>AI</strong>" not in page
+        assert "verdict" not in page
         assert ", right" not in page
         assert ", wrong" not in page
     for page in pages[1:]:
         assert card("kai-lee", 0, "Guessed") in page
     assert "You picked: AI" in pages[1]
-    assert "You picked" not in pages[2]
+    assert 'data-answer="ai" aria-pressed="true"' in pages[1]
+    assert "You picked" not in pages[3]
+    for page in [lobby, *pages[3:]]:
+        assert 'aria-pressed="true"' not in page
     assert "Certainly, here it is." not in lobby
 
 
@@ -536,3 +490,101 @@ def test_the_buttons_stay_still_while_the_screen_refreshes(
     assert '<form id="step-guessing-1" hx-preserve="true"' in host_guessing
     assert '<form id="close-lounge" hx-preserve="true"' in host_guessing
     assert '<form id="guess-1" hx-preserve="true"' in guest_guessing
+
+
+@pytest.mark.parametrize("phase", ["lobby", "guessing", "finished"])
+def test_the_answer_is_not_handed_to_the_page_before_the_reveal(
+    app, client, sign_in, phase
+):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    advance(client, code, "lobby", 1)
+    set_lounge(app, code, phase=phase)
+
+    with app.app_context():
+        view = build_view(find_lounge(code), "mei-chen")
+
+    assert "answer" not in view
+
+
+def test_the_lobby_says_one_text_for_a_pack_of_one(client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client, [{"text": "Only one.", "answer": "ai"}])
+
+    page = client.get(f"/lounges/{code}").text
+
+    assert "1 text. Normal." in page
+    assert "1 texts" not in page
+
+
+def test_a_text_read_brings_back_only_that_text(app, client, sign_in, monkeypatch):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    projections = []
+    real_find_one = type(lounges_in_database(app)).find_one
+
+    def find_one_and_keep_projection(collection, *args, **kwargs):
+        projections.append(args[1] if len(args) > 1 else None)
+        return real_find_one(collection, *args, **kwargs)
+
+    monkeypatch.setattr(
+        type(lounges_in_database(app)), "find_one", find_one_and_keep_projection
+    )
+
+    with app.app_context():
+        assert read_text(code, 2) == TEXTS[1]["text"]
+
+    assert projections[-1] == {"_id": 0, "code": 1, "texts": {"$slice": [1, 1]}}
+
+
+# Races found in the audit (#71)
+
+
+def test_joining_a_lounge_that_just_closed_says_it_is_gone(app, client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    expire(app, code)
+
+    with app.app_context():
+        assert explain_failed_join(code, "kai-lee") == NO_SUCH_LOUNGE
+
+
+def test_joining_a_lounge_that_just_finished_says_it_is_gone(app, client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    set_lounge(app, code, phase="finished")
+
+    with app.app_context():
+        assert explain_failed_join(code, "kai-lee") == NO_SUCH_LOUNGE
+
+
+def test_a_lounge_deleted_between_two_reads_says_it_has_closed(
+    app, client, sign_in, monkeypatch
+):
+    """The page reads the Lounge, then its text. The Lounge goes in between."""
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    advance(client, code, "lobby", 1)
+    real_read_text = read_text
+
+    def close_then_read(*args):
+        lounges_in_database(app).delete_one({"code": code})
+        return real_read_text(*args)
+
+    monkeypatch.setattr("app.lounges.read_text", close_then_read)
+
+    response = client.get(f"/lounges/{code}")
+
+    assert response.status_code == 404
+    assert LOUNGE_CLOSED in response.text
+
+
+def test_a_closed_lounge_says_so_when_its_page_loads(app, client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    expire(app, code)
+
+    response = client.get(f"/lounges/{code}")
+
+    assert response.status_code == 404
+    assert LOUNGE_CLOSED in response.text

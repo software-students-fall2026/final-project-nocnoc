@@ -1,8 +1,65 @@
 {% extends "base.html" %}
+{% import "parts.html" as parts %}
 
-{% block window_title %}Lounge {{ code }}{% endblock %}
+{% block title %}Lounge {{ code_shown }} - Homework, Please{% endblock %}
+{% block monitor_size %}wide{% endblock %}
 
-{% block content %}
-{% include "lounge_view.html" %}
-<p><a href="{{ url_for('lounges.show_lounges') }}">Back to the faculty lounge</a></p>
+{% block desktop %}
+<main class="desktop" data-layout="{{ phase }}">
+  <h1 class="screen-name">Lounge {{ code_shown }}</h1>
+  {{ parts.error_box() }}
+  {% if phase == "lobby" %}
+  {% call parts.window("Pack", "pack", url_for('lounges.show_lounges'), "Back to the faculty lounge") %}
+  <div class="group">
+    <b>{{ pack_name }}</b><br>
+    {{ size }}. {{ pace }}.
+  </div>
+  <div class="group">
+    <h3>How to play</h3>
+    <ol class="how-to-play">
+      <li>Read the text.</li>
+      <li>Pick who wrote it: a person, AI, or both.</li>
+      <li>A right pick is 1 point.</li>
+    </ol>
+  </div>
+  {% endcall %}
+  {% include "lounge_view.html" %}
+
+  {% elif phase == "finished" %}
+  {% call parts.window("Scores", "scores", url_for('lounges.show_lounges'), "Back to the faculty lounge") %}
+  <p>Done. Here are the final places.</p>
+  <ol class="ranking">
+    {% for card in cards %}
+    {{ parts.guest_card(card) }}
+    {% endfor %}
+  </ol>
+  <p class="field">Same score, same place.</p>
+  {% endcall %}
+  {% call parts.window("Answers", "recap") %}
+  <ol class="recap">
+    {% for line in recap %}
+    <li>
+      <span class="recap-number">{{ line.number }}</span>
+      <span class="recap-words"><b class="stamp-word" data-answer="{{ line.answer }}">{{ answers[line.answer] }}</b> <span class="recap-start">{{ line.start }}</span></span>
+      <span>{{ line.right_count }} of {{ guest_count }} right</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="row">
+    <a class="button" href="{{ url_for('lounges.show_lounges') }}" data-default="true">Done</a>
+  </div>
+  {% endcall %}
+
+  {% else %}
+  {% call parts.window("Text " ~ text_number ~ " of " ~ text_count, "paper", url_for('lounges.show_lounges'), "Back to the faculty lounge") %}
+  <div class="paper-well">
+    <div class="printout">
+      <p class="printout-head">{{ pack_name }} &middot; Text {{ text_number }} of {{ text_count }}</p>
+      <blockquote class="lounge-text">{{ text }}</blockquote>
+    </div>
+  </div>
+  {% endcall %}
+  {% include "lounge_view.html" %}
+  {% endif %}
+</main>
 {% endblock %}
