@@ -41,7 +41,7 @@ function tickCountdowns() {
   }
 }
 
-setInterval(tickCountdowns, 1000);
+window.setInterval(tickCountdowns, 1000);
 
 const TYPEWRITER_INTERVAL_MS = 25;
 const PRINT_DURATION_MS = 1200;
