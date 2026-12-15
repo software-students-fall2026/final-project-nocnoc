@@ -1,6 +1,6 @@
 # Testing
 
-Each custom subsystem has its own `tests/` folder and its own `pytest.ini`. Each must reach 80% coverage, measured with `--cov=app` so test files do not count, and enforced by `--cov-fail-under=80` in its workflow.
+Each custom subsystem has its own `tests/` folder and its own `pytest.ini`. Each must reach 100% coverage, measured with `--cov=app` so test files do not count, and enforced with `--cov-fail-under=100` in its workflow. The game-web JavaScript tests enforce 100% line, branch and function coverage for `static/game.js` with Node's built-in test coverage.
 
 A good test fails when the behavior is wrong. Coverage alone proves nothing.
 
