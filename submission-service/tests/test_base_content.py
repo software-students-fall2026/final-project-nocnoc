@@ -1,9 +1,13 @@
 import pytest
 
 from app.content import load_content
+from app.generator import GRIEVANCES, check_content, generate_batch
 from app.rules import work_out_policy
 
 DAY_TOTALS = {0: 3, 1: 5}
+SEEDS = range(40)
+MINIMUM_EXCERPT_WORDS = 60
+MAXIMUM_EXCERPT_WORDS = 100
 DAY_ZERO_RULES = ["staff_exempt", "my_courses", "on_time"]
 RULES_BY_DAY = {0: DAY_ZERO_RULES, 1: [*DAY_ZERO_RULES, "on_roster", "word_limit"]}
 LISTED_PHRASES = [
@@ -84,3 +88,34 @@ def test_day_one_memo_has_both_footnotes():
 
     assert "portal had brief maintenance at 11:50 PM" in memo
     assert "ID errors in the S-412xx range" in memo
+
+
+def test_base_content_can_fill_every_day():
+    assert check_content(CONTENT) is None
+
+
+def test_no_fragment_uses_a_listed_phrase():
+    for fragment in CONTENT["fragments"].fragments:
+        lowered = fragment.lower()
+        assert not any(phrase.lower() in lowered for phrase in LISTED_PHRASES)
+
+
+def test_no_fragment_repeats():
+    fragments = CONTENT["fragments"].fragments
+
+    assert len(set(fragments)) == len(fragments)
+
+
+@pytest.mark.parametrize("day", DAY_TOTALS)
+@pytest.mark.parametrize("seed", SEEDS)
+def test_generated_excerpts_fit_the_contract_and_use_no_listed_phrase(day, seed):
+    excerpts = []
+    for paper in generate_batch(day, seed, [], CONTENT)["papers"]:
+        if paper["answer_key"]["grievance"] in GRIEVANCES.values():
+            excerpts.append(paper["shown_to_player"]["excerpt"])
+
+    assert len(excerpts) == len(DAYS[day].generated_papers)
+    for excerpt in excerpts:
+        lowered = excerpt.lower()
+        assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS
+        assert not any(phrase.lower() in lowered for phrase in LISTED_PHRASES)

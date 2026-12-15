@@ -1,0 +1,36 @@
+# Sentences a generated paper's excerpt is built from. The generator deals
+# them out, so no two papers on a day share one. Each fits any course, uses
+# none of the phrases in phrases.yaml or the soft tells in game-design.md,
+# and has at most 40 words. The startup check needs 100 words for each
+# generated paper a day can have.
+fragments:
+  - "I started this assignment the night it was posted, which is a first for me."
+  - "My first draft was twice as long, so I cut every paragraph that repeated the lecture."
+  - "The reading made more sense once I tried the example myself instead of just reading it."
+  - "I am still not sure my second argument holds up, but I tried to support it."
+  - "Most of my time went into deciding what to leave out."
+  - "Reading my draft out loud showed me three places where I lost the thread."
+  - "Looking back, I would have spent less time on the outline and more on the examples."
+  - "This week's lecture changed how I read the case study from the start of term."
+  - "I kept a list of questions while reading, and most of them ended up in this essay."
+  - "The example in the second section came from my summer job, so I know it well."
+  - "I think small decisions early on shape most of what comes later."
+  - "I rewrote the introduction four times, and this version is the only one I liked."
+  - "Some of my claims need more evidence, and I say so where that is the case."
+  - "I tried my idea on a small problem first, then wrote about the bigger one."
+  - "By the end I understood why the course spends three weeks on this topic."
+  - "I wrote most of this on the train home, so the middle part is a bit rushed."
+  - "My notes from the second week turned out to be more useful than I expected."
+  - "I disagree with one point from the textbook, and I explain why near the end."
+  - "The first version of my argument fell apart when I tried to give an example."
+  - "I went to office hours on Tuesday, and that conversation is where the second half came from."
+  - "My roommate asked what the essay was about, and explaining it out loud helped."
+  - "I picked an example from my own life because the textbook one felt too neat."
+  - "The part I am least sure about is the last paragraph, but I left it in."
+  - "I left this essay for a day before the final read, and that helped a lot."
+  - "Halfway through I changed my mind about the main question, so I started over."
+  - "I tried to keep each paragraph to one idea, like the feedback on my last essay said."
+  - "There is a mistake in my first diagram that I only noticed after printing it."
+  - "I read two chapters ahead to understand where this topic was going."
+  - "The quiz last week showed me which parts I had only half understood."
+  - "This is the first essay this term that I actually enjoyed writing."
