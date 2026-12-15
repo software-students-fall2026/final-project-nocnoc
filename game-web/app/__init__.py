@@ -24,6 +24,7 @@ ERROR_MESSAGES = {
     404: "This page is not here. Maybe it went home for the day.",
     405: "That button does not work like that.",
     413: "That is way too much to send at once.",
+    502: "The mail room is not answering. Wait a moment and try again!",
 }
 OTHER_ERROR = "Oops, something went wrong. Try again!"
 
@@ -45,6 +46,7 @@ def create_app(config=None):
 def read_settings():
     return {
         "SECRET_KEY": os.environ["SECRET_KEY"],
+        "SUBMISSION_URL": os.environ["SUBMISSION_URL"],
         "MONGO_CLIENT": MongoClient(
             os.environ["MONGO_URI"], serverSelectionTimeoutMS=MONGO_TIMEOUT_MS
         ),

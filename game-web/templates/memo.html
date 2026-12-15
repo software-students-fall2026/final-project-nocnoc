@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "run_macros.html" import advance_button %}
+
+{% block window_title %}Memo from the Dean{% endblock %}
+
+{% block content %}
+<h1>Day {{ day }}</h1>
+<div class="memo" data-typewriter>{{ memo }}</div>
+{{ advance_button(day, "memo", "Start the shift") }}
+{% endblock %}

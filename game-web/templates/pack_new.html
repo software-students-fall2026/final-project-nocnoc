@@ -7,7 +7,6 @@
 {% block desktop %}
 <main class="desktop" data-layout="pack-form">
   <h1 class="screen-name">New pack</h1>
-  {{ parts.error_box() }}
   {% call parts.window("New pack", "pack-form", url_for('lounges.show_lounges'), "Back to the faculty lounge") %}
   {{ parts.message(error) }}
   <form class="pack-form" method="post" action="{{ url_for('packs.write_pack') }}" enctype="multipart/form-data" novalidate>

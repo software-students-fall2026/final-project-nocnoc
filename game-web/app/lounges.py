@@ -16,13 +16,13 @@ from flask import (
 )
 from pymongo.errors import DuplicateKeyError
 
+from app.clock import count_seconds_left, now
 from app.login import DATABASE, login_required, players_collection
 from app.packs import (
     ANSWER_LABELS,
     PACES,
     count_texts,
     find_pack,
-    now,
     render_faculty_lounge,
 )
 
@@ -342,7 +342,7 @@ def show_clock(lounge):
         return {}
 
     whole_time = lounge["guessing_ends_at"] - lounge["guessing_started_at"]
-    seconds_left = count_seconds_left(lounge)
+    seconds_left = count_seconds_left(lounge["guessing_ends_at"])
 
     return {
         "seconds_left": seconds_left,
@@ -570,16 +570,12 @@ def reveal(code, number):
     lounges_collection().update_one(being_guessed(code, number), change)
 
 
-def count_seconds_left(lounge):
-    """MongoDB gives back a UTC time with no time zone attached."""
-    ends_at = lounge["guessing_ends_at"].replace(tzinfo=timezone.utc)
-
-    return max(0, math.ceil((ends_at - now()).total_seconds()))
-
-
 def reveal_when_time_is_up(lounge):
     """Another request may have revealed it first, so read it again either way."""
-    if lounge["phase"] != "guessing" or count_seconds_left(lounge) > 0:
+    if (
+        lounge["phase"] != "guessing"
+        or count_seconds_left(lounge["guessing_ends_at"]) > 0
+    ):
         return lounge
 
     reveal(lounge["code"], lounge["text_number"])

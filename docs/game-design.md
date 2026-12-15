@@ -59,9 +59,11 @@ What the report card shows, with the story papers included.
 
 Day 5 depends on Gus: if you suspected him, his last paper is human. On Day 3 the detector starts hitting students who simply write formally. On Day 4 a new AI model arrives and the policy barely notices.
 
-Every report card shows the real numbers: "The policy caught 1 of 4 AI papers today. It flagged 2 students who didn't use AI."
+Every report card shows the real numbers: "The policy caught 1 of 4 AI papers today. It flagged 2 innocent students." Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
 
 ### Reading papers
+
+The player picks a paper from the inbox, and the printer on the desk prints it bit by bit. Only one paper is out at a time: printing another puts the first back in the inbox. The player drags the paper to the stamps, or presses Move to the stamps, stamps it, and it lands on the pile.
 
 The printout shows each paper's fields and an excerpt of its text, about 60 to 100 words. The word count field is the length of the whole essay, not of the excerpt. The filing cabinet on the monitor holds every memo and every paper you have already stamped, so you can compare a student's earlier work.
 
@@ -128,7 +130,7 @@ Every stamp changes the three meters.
 | Matches what the policy says | +10 |
 | Goes against the policy | 0 |
 
-**Patience.** A stamp against the policy costs 1. Any other stamp costs nothing. Defying the Dean always costs Patience, because the Dean only sees broken procedure. With 3 Patience you can defy twice safely, because the third defy brings it to 0. Each fruit basket you buy adds one more. There are six hard choices in the story, so you cannot save every student. When Patience reaches 0 the shift ends at once, the report card is shown, and you are fired.
+**Patience.** A stamp against the policy costs 1. Any other stamp costs nothing. Defying the Dean always costs Patience, because the Dean only sees broken procedure. A notice from the Dean says so at once, with what the policy says about that paper and why. It never says whether the student was innocent, which waits for the report card. With 3 Patience you can defy twice safely, because the third defy brings it to 0. Each fruit basket you buy adds one more. There are six hard choices in the story, so you cannot save every student. When Patience reaches 0 the shift ends at once, the report card is shown, and you are fired.
 
 **Truth ledger.** Every paper has a hidden truth: did it deserve to be referred? A paper deserves referral if it was written by AI or really broke a rule. It does not if the student is innocent, such as a portal outage or a registrar's mistake.
 
@@ -139,7 +141,7 @@ Every stamp changes the three meters.
 | Graded it | Deserved referral | -1 |
 | Graded it | Did not | +1 |
 
-**Unstamped papers.** When the shift ends, each unstamped paper is stamped GRADED automatically. It earns no policy points and starts no story flags. If that goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. Letting the clock run out is never free.
+**Unstamped papers.** When the shift ends, each unstamped paper is stamped GRADED automatically. It earns no policy points and starts no story flags. If that goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. Letting the clock run out is never free. Patience never goes below 0, and reaching 0 ends the shift in the same way. The report card marks these stamps as automatic.
 
 ### Stories
 
@@ -313,7 +315,7 @@ An office desk with a computer monitor on it. The monitor shows a plain blue des
 | Character creator | Your name, an avatar and a title chosen from fixed lists. Cosmetic only. |
 | Campus map | The desktop on the monitor, with an icon for each place. It is the menu, and each place opens its screen in a window. Dean's office: the memo. Your office: the shift. Registrar: the report card. Faculty lounge: the shop and Lounges. Library: your profile and stats. |
 | Memo | An email from the Dean in a window, with a typewriter effect |
-| Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
+| Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: a second clock, seen when the monitor is hidden, the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
 | Report card | The counts, the truth per paper, and the epilogues |
 | Shop | The items and their costs |
 | Ending | The ending's name and the four epilogue lines |
@@ -330,7 +332,7 @@ An office desk with a computer monitor on it. The monitor shows a plain blue des
 
 Every screen follows these, so the game looks the same whoever builds it. The stylesheet is `game-web/static/game.css`, and the frame is `game-web/templates/base.html`.
 
-**Colors.** Each color is a variable in `:root`, and the hex values live only there. Use the variable for its role. A new color gets a variable named for what it is, never a hex code or a named color such as `red` in a rule. A test fails on any hex, `rgb()` or `hsl()` color written out after `:root`, and on any `var(--…)` that is not defined. It cannot catch named colors, so a reviewer checks for those. `--inactive-dark`, `--inactive-light`, `--ink-faded`, `--paper`, `--paper-shade`, `--tooltip`, `--stamp-green` and `--font-paper` are for screens not built yet.
+**Colors.** Each color is a variable in `:root`, and the hex values live only there. Use the variable for its role. A new color gets a variable named for what it is, never a hex code or a named color such as `red` in a rule. A test fails on any hex, `rgb()` or `hsl()` color written out after `:root`, and on any `var(--…)` that is not defined. It cannot catch named colors, so a reviewer checks for those. `--inactive-dark` and `--ink-faded` are for screens not built yet.
 
 | Variable | Used for |
 | --- | --- |
@@ -345,6 +347,10 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `--ink-faded` | Secondary text on a printout, such as a date |
 | `--paper`, `--paper-shade` | The printout and its shading |
 | `--tooltip` | Tooltips and hint boxes |
+| `--desk`, `--desk-edge`, `--desk-light` | The wooden desk below the monitor |
+| `--mat`, `--mat-edge` | The green mat where papers are stamped |
+| `--bezel-shade` | The shaded side of the monitor and the printer |
+| `--display`, `--light-on` | The printer's display, and the lights of the monitor and the printer |
 | `--stamp-red` | REFERRED and DENY, and the error icon |
 | `--stamp-green` | GRADED and APPROVE |
 | `--monitor-light`, `--monitor-dark`, `--screen-edge`, `--power` | The wide monitor's bezel, the dark edge of the screen and the power light |
@@ -366,6 +372,7 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | Class or element | What it is |
 | --- | --- |
 | `.monitor` | The beige monitor, 4:3, around the blue desktop |
+| `{% block desk %}` | What is below the monitor. Only the shift uses it, for the desk. |
 | `.window` | A grey window, with `.title-bar` and then `.window-body` inside |
 | `.message-box` | A raised panel with a round red × icon, used for errors. The error box `#error-box` is one. `game.js` shows it when a response fails or the server cannot be reached, and clears it after the next successful request. |
 | `button` | Grey and raised, sunken while pressed, with a dotted outline on keyboard focus |
@@ -381,8 +388,8 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `.web-page` | The pack list, drawn as an old web page |
 
 **Rules.**
-- Bevels come from `box-shadow: var(--raised)` or `var(--sunken)`, never from borders or images. Windows, panels and buttons have square corners. Only the monitor and round icons, such as the error icon, are rounded.
-- Draw with CSS only: colors, gradients and box shadows. No images or `data:` URIs for window chrome, because the CSP allows only our own files. Sprites and icons are image files in `static/`.
+- Bevels come from `box-shadow: var(--raised)` or `var(--sunken)`, never from borders or images. Windows, panels and buttons have square corners. Only the monitor, the objects on the desk and round icons, such as the error icon, are rounded.
+- Draw with CSS only: colors, gradients and box shadows. The printer, the mat, the stamps and the pile are drawn the same way. No images or `data:` URIs for window chrome, because the CSP allows only our own files. Sprites and icons are image files in `static/`.
 - A variation is a data attribute, as in [code-style.md](code-style.md). For example, the first screen with a window that is not in front adds `.window[data-state="inactive"]`, whose title bar uses the inactive colors. It does not exist yet.
 - The look is in the style of the XP Classic theme, never a copy of it. No Microsoft wallpaper, logos, icons, sounds or font files.
 - One design for every device. Windows stack in one column below 700px wide, and buttons grow to touch size on a touch screen. On a phone the guess stamps and the clock stay on screen while the text scrolls.

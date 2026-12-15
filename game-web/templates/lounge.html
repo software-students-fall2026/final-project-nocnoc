@@ -7,7 +7,6 @@
 {% block desktop %}
 <main class="desktop" data-layout="{{ phase }}">
   <h1 class="screen-name">Lounge {{ code_shown }}</h1>
-  {{ parts.error_box() }}
   {% if phase == "lobby" %}
   {% call parts.window("Pack", "pack", url_for('lounges.show_lounges'), "Back to the faculty lounge") %}
   <div class="group">

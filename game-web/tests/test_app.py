@@ -25,6 +25,7 @@ def test_health_is_ok_when_mongo_answers(client):
 
 def test_health_fails_when_mongo_is_down(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "only-for-tests")
+    monkeypatch.setenv("SUBMISSION_URL", "http://submission-service:8000")
     monkeypatch.setenv("MONGO_URI", "mongodb://localhost:1")
 
     response = create_app().test_client().get("/health")
@@ -33,11 +34,14 @@ def test_health_fails_when_mongo_is_down(monkeypatch):
     assert response.json == {"status": "database unreachable"}
 
 
-def test_missing_secret_key_stops_the_app(monkeypatch):
-    monkeypatch.delenv("SECRET_KEY", raising=False)
+@pytest.mark.parametrize("missing", ["SECRET_KEY", "SUBMISSION_URL"])
+def test_missing_setting_stops_the_app(monkeypatch, missing):
+    monkeypatch.setenv("SECRET_KEY", "only-for-tests")
+    monkeypatch.setenv("SUBMISSION_URL", "http://submission-service:8000")
     monkeypatch.setenv("MONGO_URI", "mongodb://localhost:1")
+    monkeypatch.delenv(missing)
 
-    with pytest.raises(KeyError, match="SECRET_KEY"):
+    with pytest.raises(KeyError, match=missing):
         create_app()
 
 

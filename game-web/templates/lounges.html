@@ -7,7 +7,6 @@
 {% block desktop %}
 <main class="desktop" data-layout="faculty-lounge">
   <h1 class="screen-name">Faculty lounge</h1>
-  {{ parts.error_box() }}
   {% call parts.window("Join", "join", url_for('players.show_home'), "Back to the game") %}
   {{ parts.message(join_error) }}
   <form method="post" action="{{ url_for('lounges.join') }}" novalidate>

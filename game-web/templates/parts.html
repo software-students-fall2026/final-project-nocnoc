@@ -1,9 +1,5 @@
 {# Pieces of markup that more than one screen uses. #}
 
-{% macro error_box() %}
-<div id="error-box" class="message-box" role="alert" hidden></div>
-{% endmacro %}
-
 {% macro message(text) %}
 {% if text %}
 <div class="message-box" role="alert">{{ text }}</div>

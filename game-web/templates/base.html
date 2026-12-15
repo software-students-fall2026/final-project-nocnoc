@@ -11,16 +11,17 @@
   <script src="{{ url_for('static', filename='game.js') }}" defer></script>
 </head>
 <body>
+  <div id="error-box" class="message-box" role="alert" hidden></div>
   <div class="monitor" data-size="{% block monitor_size %}standard{% endblock %}">
     {% block desktop %}
     <main class="window">
       <header class="title-bar">{% block window_title %}Homework, Please{% endblock %}</header>
       <div class="window-body">
-        {{ parts.error_box() }}
         {% block content %}{% endblock %}
       </div>
     </main>
     {% endblock %}
   </div>
+  {% block desk %}{% endblock %}
 </body>
 </html>

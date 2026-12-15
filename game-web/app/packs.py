@@ -2,7 +2,7 @@ import codecs
 import io
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from typing import Annotated, Literal
 
 from bson import ObjectId
@@ -21,6 +21,7 @@ from flask import (
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from pymongo.errors import DuplicateKeyError
 
+from app.clock import now
 from app.login import DATABASE, login_required
 
 MAX_TEXTS = 60
@@ -97,10 +98,6 @@ class Pack(BaseModel):
 
 def packs_collection():
     return current_app.config["MONGO_CLIENT"][DATABASE]["packs"]
-
-
-def now():
-    return datetime.now(timezone.utc)
 
 
 def read_pack_form(form):
