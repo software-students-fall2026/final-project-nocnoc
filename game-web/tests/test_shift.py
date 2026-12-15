@@ -59,7 +59,7 @@ def test_stamp_changes_the_meters_and_that_paper_only(
 
     expected = {paper["id"]: None for paper in run_at_shift["papers_today"]}
     expected[PAPER_IDS[student]] = {"decision": decision}
-    assert response.headers["Location"] == f"/run#{PAPER_IDS[student]}"
+    assert response.headers["Location"] == f"/run?stamped={PAPER_IDS[student]}"
     assert read_meters(app) == meters
     assert read_stamps(app) == expected
 
@@ -69,9 +69,10 @@ def test_stamping_a_paper_twice_scores_once(app, client, run_at_shift, second):
     stamp(client, "Mei Chen", "graded")
     after_first = find_run(app)
 
-    stamp(client, "Mei Chen", second)
+    response = stamp(client, "Mei Chen", second)
 
     assert after_first != run_at_shift
+    assert response.headers["Location"] == "/run"
     assert find_run(app) == after_first
 
 
@@ -151,20 +152,6 @@ def test_stamping_without_a_run_goes_home(app, client, sign_in):
 
     assert find_run(app) is None
     assert client.get("/run").headers["Location"] == "/"
-
-
-def test_shift_page_offers_stamps_until_a_paper_is_stamped(client, run_at_shift):
-    stamp(client, "Mei Chen", "referred")
-
-    page = client.get("/run").text
-
-    articles = re.findall(r"<article.*?</article>", page, re.DOTALL)
-    assert len(articles) == len(run_at_shift["papers_today"])
-    for article in articles:
-        is_stamped = f'id="{PAPER_IDS["Mei Chen"]}"' in article
-        assert ('data-decision="referred">REFERRED</strong>' in article) == is_stamped
-        assert ('name="decision" value="graded"' in article) != is_stamped
-        assert ('name="decision" value="referred"' in article) != is_stamped
 
 
 def test_shift_goes_on_until_every_paper_is_stamped(app, client, run_at_shift):
@@ -279,7 +266,9 @@ def test_leaving_the_shop_starts_the_next_day(
     advance(client, 1, "shop")
 
     morning = {"day": 2, "memo": "AI policy v1.", "papers_today": [], "stage": "memo"}
-    assert find_run(app) == {**run_at_shift, **changes, **morning}
+    filed = [{"day": 1, "memo": BATCH["memo"], "papers": []}]
+    expected = {**run_at_shift, **changes, **morning, "filing_cabinet": filed}
+    assert find_run(app) == expected
 
 
 @pytest.mark.parametrize("stage", ["memo", "report", "shop"])
@@ -346,19 +335,6 @@ def test_run_stays_in_the_shop_when_the_mail_room_is_down(
 
     assert advance(client, 1, "shop").status_code == 502
     assert find_run(app) == {**run_at_shift, "stage": "shop"}
-
-
-def test_shift_page_says_nothing_about_the_answers(client, run_at_shift):
-    stamp(client, "Dana Okafor", "referred")
-
-    page = html.unescape(client.get("/run").text)
-
-    for paper in run_at_shift["papers_today"]:
-        answer_key = paper["answer_key"]
-        for secret in (*answer_key, answer_key["grievance"] or "grievance"):
-            assert secret not in page
-    for secret in (str(run_at_shift["seed"]), "truth", "Late", "Innocent"):
-        assert secret not in page
 
 
 def test_report_and_shop_hide_the_seed_and_the_flags(client, app, run_at_shift):

@@ -1,12 +1,4 @@
-REASON_LABELS = {
-    "not_my_course": "Not my course",
-    "late": "Late",
-    "not_on_roster": "Not on roster",
-    "over_limit": "Over limit",
-    "ai_phrase": "AI phrase",
-    "detector": "Detector at 80% or more",
-    "fake_citation": "Fake citation",
-}
+from app.labels import REASON_LABELS, pick_stamp_labels
 
 
 def build_report(papers):
@@ -34,6 +26,7 @@ def describe_paper(paper):
 
     return {
         "student": paper["shown_to_player"]["student"],
+        "stamp_labels": pick_stamp_labels(paper["shown_to_player"]["kind"]),
         "your_stamp": decision,
         "policy_decision": answer_key["policy_says"]["decision"],
         "policy_reason": REASON_LABELS.get(answer_key["policy_says"]["reason"]),

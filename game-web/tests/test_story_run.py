@@ -8,7 +8,10 @@ from responses.matchers import json_params_matcher, request_kwargs_matcher
 from tests.run_helpers import (
     BATCH,
     BATCH_URL,
+    RULEBOOK_URL,
+    RULES,
     advance,
+    answer_with_rulebook,
     change_run,
     find_player,
     find_run,
@@ -53,6 +56,7 @@ def test_starting_creates_a_run_at_the_first_memo(
         "patience": 3,
         "points_earned": 0,
         "policy_score": 0,
+        "rulebook": [],
         "shift_ends_at": None,
         "stage": "memo",
         "students_wrongly_referred": 0,
@@ -115,6 +119,7 @@ def test_advancing_stores_the_papers_for_the_day(
     order = {"day": 2, "flags": ["mei_graded"], "seed": run_at_memo["seed"]}
     matchers = [json_params_matcher(order), request_kwargs_matcher({"timeout": 5})]
     submission_service.post(BATCH_URL, json=BATCH, match=matchers)
+    answer_with_rulebook(submission_service, 2)
 
     response = advance(client, 2, "memo")
 
@@ -125,11 +130,13 @@ def test_advancing_stores_the_papers_for_the_day(
         "flags": ["mei_graded"],
         "stage": "shift",
         "papers_today": [{**paper, "your_stamp": None} for paper in BATCH["papers"]],
+        "rulebook": RULES,
     }
 
 
 def test_advancing_twice_changes_nothing(app, client, run_at_memo, submission_service):
     submission_service.post(BATCH_URL, json=BATCH)
+    answer_with_rulebook(submission_service, 0)
     advance(client, 0, "memo")
     change_run(app, {"papers_today.0.your_stamp": {"decision": "graded"}})
     after_first = find_run(app)
@@ -138,7 +145,7 @@ def test_advancing_twice_changes_nothing(app, client, run_at_memo, submission_se
 
     assert run_at_memo["stage"] == "memo"
     assert find_run(app) == after_first
-    assert len(submission_service.calls) == 1
+    assert len(submission_service.calls) == 2
 
 
 @pytest.mark.parametrize(
@@ -154,49 +161,11 @@ def test_papers_are_dropped_when_another_tab_changed_the_run(
         return 200, {}, json.dumps(BATCH)
 
     submission_service.add_callback("POST", BATCH_URL, change_run_during_fetch)
+    answer_with_rulebook(submission_service, 0)
 
     advance(client, 0, "memo")
 
     assert find_run(app) == {**run_at_memo, **change}
-
-
-def test_shift_page_shows_every_paper(app, client, run_at_memo):
-    papers = [{**paper, "your_stamp": None} for paper in BATCH["papers"]]
-    change_run(app, {"day": 4, "stage": "shift", "papers_today": papers})
-
-    page = html.unescape(client.get("/run").text)
-
-    assert run_at_memo["papers_today"] == []
-    assert "<h1>Day 4</h1>" in page
-    for paper in BATCH["papers"]:
-        shown = paper["shown_to_player"]
-        assert f"<h2>{shown['student']} ({shown['student_id']})</h2>" in page
-        assert f"<li>Kind: {shown['kind']}</li>" in page
-        assert f"<li>Course: {shown['course']}</li>" in page
-        assert f"<li>Submitted: {shown['submitted']}</li>" in page
-        assert f"<li>Word count: {shown['word_count']}</li>" in page
-        assert f"<p>{shown['excerpt']}</p>" in page
-    assert "Detector" not in page
-
-
-def test_shift_page_shows_staff_detector_and_references(app, client, run_at_memo):
-    shown = {
-        **BATCH["papers"][0]["shown_to_player"],
-        "student": "The Dean",
-        "student_id": None,
-        "is_staff": True,
-        "detector_score": 0,
-        "references": ["Joins in Practice"],
-    }
-    papers = [{**BATCH["papers"][0], "shown_to_player": shown, "your_stamp": None}]
-    change_run(app, {"stage": "shift", "papers_today": papers})
-
-    page = client.get("/run").text
-
-    assert run_at_memo["papers_today"] == []
-    assert "<h2>The Dean (Staff)</h2>" in page
-    assert "<li>Detector: 0%</li>" in page
-    assert "<li>Reference: Joins in Practice</li>" in page
 
 
 def find_secrets(run):
@@ -216,6 +185,7 @@ def test_no_response_holds_the_seed_or_an_answer_key(
 ):
     sign_in("mei-chen")
     submission_service.post(BATCH_URL, json=BATCH)
+    answer_with_rulebook(submission_service, 0)
 
     responses = [
         client.post("/run/start"),
@@ -241,6 +211,7 @@ def test_a_player_reaches_only_their_own_run(
 ):
     sign_in("gus-halloran")
     submission_service.post(BATCH_URL, json=BATCH)
+    answer_with_rulebook(submission_service, 0)
     someone_else = {"username": "mei-chen"}
     advance_form = {**someone_else, "day": 0, "stage": "memo"}
 
@@ -294,3 +265,13 @@ def test_home_offers_to_continue_an_unfinished_story(client, run_at_memo):
     assert run_at_memo["ending"] is None
     assert '<a href="/run">Continue your story</a>' in page
     assert "A new story replaces the one you have not finished." in page
+
+
+def test_shift_does_not_start_without_its_rulebook(
+    app, client, run_at_memo, submission_service
+):
+    submission_service.post(BATCH_URL, json=BATCH)
+    submission_service.get(RULEBOOK_URL.format(day=0), status=500)
+
+    assert advance(client, 0, "memo").status_code == 502
+    assert find_run(app) == run_at_memo

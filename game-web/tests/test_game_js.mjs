@@ -14,6 +14,11 @@ class FakeElement {
     this.listeners = {};
     this.attributes = {};
     this.skipButton = null;
+    this.isFocused = false;
+  }
+
+  focus() {
+    this.isFocused = true;
   }
 
   addEventListener(name, listener) {
@@ -37,6 +42,51 @@ class FakeElement {
   }
 }
 
+// A desk with one printout, its mat with two stamps, and the view buttons.
+class FakeDesk {
+  constructor({ hasPaper = true } = {}) {
+    this.views = ["both", "monitor", "paper"].map((view) => {
+      const button = new FakeElement();
+      button.dataset.viewButton = view;
+      return button;
+    });
+    this.stamps = [new FakeElement(), new FakeElement()];
+    this.moveButton = new FakeElement();
+    this.mat = this.buildMat();
+    this.paper = hasPaper ? this.buildPaper() : null;
+  }
+
+  buildMat() {
+    const mat = new FakeElement();
+    mat.dataset.state = "empty";
+    mat.papers = [];
+    mat.prepend = (paper) => mat.papers.unshift(paper);
+    mat.querySelectorAll = () => this.stamps;
+    mat.getBoundingClientRect = () => ({ left: 100, right: 200, top: 10, bottom: 90 });
+    return mat;
+  }
+
+  buildPaper() {
+    const paper = new FakeElement();
+    paper.dataset.printAnimation = "";
+    paper.skipButton = new FakeElement();
+    paper.skipButton.dataset.skipPrint = "";
+    paper.style = {};
+    paper.setPointerCapture = (pointerId) => (paper.pointerId = pointerId);
+    paper.querySelector = (selector) =>
+      selector === "[data-move-to-mat]" ? this.moveButton : paper.skipButton;
+    return paper;
+  }
+
+  querySelectorAll() {
+    return this.views;
+  }
+
+  querySelector(selector) {
+    return selector === "[data-paper]" ? this.paper : this.mat;
+  }
+}
+
 class FakeDocument {
   constructor() {
     this.listeners = {};
@@ -44,6 +94,8 @@ class FakeDocument {
     this.typewriterElements = [];
     this.printElements = [];
     this.clocks = [];
+    this.desks = [];
+    this.body = { dataset: {} };
   }
 
   addEventListener(name, listener) {
@@ -63,6 +115,10 @@ class FakeDocument {
 
     if (selector === "[data-seconds-left]") {
       return this.clocks;
+    }
+
+    if (selector === "[data-desk]") {
+      return this.desks;
     }
 
     return this.printElements.filter(
@@ -263,6 +319,7 @@ test("print skip completes the animation", async () => {
   print.skipButton.dispatch("click");
   advanceTimers(timers);
   assert.equal(print.dataset.state, "printed");
+  assert.equal(print.isFocused, true);
 });
 
 test("print animation completes when its timer ends", async () => {
@@ -345,4 +402,187 @@ test("loading the script starts no real timer", () => {
   loadGameScript();
 
   assert.equal(countRealTimers(), before);
+});
+
+function openDesk(options) {
+  const desk = new FakeDesk(options);
+  const { document, timers } = loadGameScript();
+  document.desks.push(desk);
+  if (desk.paper !== null) {
+    document.printElements.push(desk.paper);
+  }
+  document.dispatch("htmx:afterSwap");
+
+  return { document, desk, timers };
+}
+
+function pointAt(clientX, clientY, button = null) {
+  const target = { closest: () => button };
+  return { clientX, clientY, pointerId: 7, isPrimary: true, button: 0, target };
+}
+
+function areStampsDisabled(desk) {
+  return desk.stamps.map((stamp) => stamp.disabled);
+}
+
+test("a printed paper follows the pointer and lands on the mat", () => {
+  const { desk, timers } = openDesk();
+  advanceTimers(timers);
+  assert.deepEqual(areStampsDisabled(desk), [true, true]);
+
+  desk.paper.dispatch("pointerdown", pointAt(20, 30));
+  desk.paper.dispatch("pointermove", pointAt(120, 45));
+  assert.equal(desk.paper.style.transform, "translate(100px, 15px)");
+  assert.equal(desk.paper.dataset.dragging, "true");
+  assert.equal(desk.paper.pointerId, 7);
+  desk.paper.dispatch("pointerup", pointAt(120, 45));
+
+  assert.deepEqual(desk.mat.papers, [desk.paper]);
+  assert.equal(desk.mat.dataset.state, "loaded");
+  assert.deepEqual(areStampsDisabled(desk), [false, false]);
+  assert.equal(desk.paper.style.transform, "");
+  assert.equal(desk.paper.dataset.dragging, undefined);
+});
+
+test("a paper dropped beside the mat goes back", () => {
+  const { desk, timers } = openDesk();
+  advanceTimers(timers);
+
+  for (const [x, y] of [
+    [99, 50],
+    [201, 50],
+    [150, 9],
+    [150, 91],
+  ]) {
+    desk.paper.dispatch("pointerdown", pointAt(20, 30));
+    desk.paper.dispatch("pointermove", pointAt(x, y));
+    desk.paper.dispatch("pointerup", pointAt(x, y));
+
+    assert.equal(desk.paper.style.transform, "");
+    assert.deepEqual(desk.mat.papers, []);
+    assert.deepEqual(areStampsDisabled(desk), [true, true]);
+  }
+});
+
+test("a cancelled drag puts the paper back", () => {
+  const { desk, timers } = openDesk();
+  advanceTimers(timers);
+  desk.paper.dispatch("pointerdown", pointAt(20, 30));
+  desk.paper.dispatch("pointermove", pointAt(150, 50));
+
+  desk.paper.dispatch("pointercancel");
+  desk.paper.dispatch("pointerup", pointAt(150, 50));
+
+  assert.equal(desk.paper.style.transform, "");
+  assert.deepEqual(desk.mat.papers, []);
+});
+
+test("a paper cannot be dragged while printing, by a button, or off the mat", () => {
+  const { desk, timers } = openDesk();
+  const drag = (button) => {
+    desk.paper.dispatch("pointerdown", pointAt(20, 30, button));
+    desk.paper.dispatch("pointermove", pointAt(150, 50));
+    return desk.paper.style.transform;
+  };
+
+  assert.equal(drag(null), undefined);
+  advanceTimers(timers);
+  assert.equal(drag(desk.moveButton), undefined);
+  desk.mat.dataset.state = "loaded";
+  assert.equal(drag(null), undefined);
+});
+
+test("only the main button of the first pointer drags", () => {
+  const { desk, timers } = openDesk();
+  advanceTimers(timers);
+
+  for (const other of [{ button: 2 }, { isPrimary: false }]) {
+    desk.paper.dispatch("pointerdown", { ...pointAt(20, 30), ...other });
+    desk.paper.dispatch("pointermove", { ...pointAt(150, 50), ...other });
+    assert.equal(desk.paper.style.transform, undefined);
+  }
+
+  desk.paper.dispatch("pointerdown", pointAt(20, 30));
+  desk.paper.dispatch("pointermove", pointAt(30, 30));
+  const secondFinger = { ...pointAt(150, 50), pointerId: 8, isPrimary: false };
+  desk.paper.dispatch("pointermove", secondFinger);
+  desk.paper.dispatch("pointerup", secondFinger);
+  assert.equal(desk.paper.style.transform, "translate(10px, 0px)");
+  assert.deepEqual(desk.mat.papers, []);
+});
+
+function openLoadedDesk() {
+  const { desk, timers } = openDesk();
+  advanceTimers(timers);
+  desk.moveButton.dispatch("click");
+  return desk;
+}
+
+test("the pressed stamp leaves its ink and the other one lifts away", () => {
+  const desk = openLoadedDesk();
+
+  desk.stamps[1].dispatch("click");
+
+  assert.deepEqual(
+    desk.stamps.map((stamp) => stamp.dataset.state),
+    ["raised", "pressed"],
+  );
+});
+
+test("an accepted stamp cannot be pressed again, but a failed one can", () => {
+  const desk = openLoadedDesk();
+  const isDisabled = () => desk.stamps.map((stamp) => stamp.disabled);
+
+  desk.mat.dispatch("htmx:afterRequest", { detail: { successful: false } });
+  assert.deepEqual(isDisabled(), [false, false]);
+
+  desk.mat.dispatch("htmx:afterRequest", { detail: { successful: true } });
+  assert.deepEqual(isDisabled(), [true, true]);
+});
+
+test("the printing takes as long in the script as in the CSS", async () => {
+  const script = await readFile(GAME_SCRIPT, "utf8");
+  const css = await readFile(new URL("../static/game.css", import.meta.url), "utf8");
+
+  const scriptMs = Number(script.match(/PRINT_DURATION_MS = (\d+);/)[1]);
+  const cssSeconds = Number(css.match(/animation: print-feed (\d+)s/)[1]);
+
+  assert.equal(scriptMs, cssSeconds * 1000);
+});
+
+test("the move button works without dragging", () => {
+  const { desk, timers } = openDesk();
+  advanceTimers(timers);
+
+  desk.moveButton.dispatch("click");
+
+  assert.deepEqual(desk.mat.papers, [desk.paper]);
+  assert.deepEqual(areStampsDisabled(desk), [false, false]);
+  assert.equal(desk.paper.isFocused, true);
+});
+
+test("the view buttons switch between the monitor and the paper", () => {
+  const { document, desk } = openDesk({ hasPaper: false });
+  const pressed = () => desk.views.map((button) => button.attributes["aria-pressed"]);
+  assert.equal(document.body.dataset.view, "both");
+  assert.deepEqual(pressed(), ["true", "false", "false"]);
+
+  desk.views[2].dispatch("click");
+
+  assert.equal(document.body.dataset.view, "paper");
+  assert.deepEqual(pressed(), ["false", "false", "true"]);
+});
+
+test("a swap elsewhere keeps the desk as it is, and a new desk shows both", () => {
+  const { document, desk } = openDesk();
+  desk.moveButton.dispatch("click");
+  desk.views[1].dispatch("click");
+
+  document.dispatch("htmx:afterSwap");
+  assert.equal(document.body.dataset.view, "monitor");
+  assert.deepEqual(areStampsDisabled(desk), [false, false]);
+
+  document.desks.push(new FakeDesk({ hasPaper: false }));
+  document.dispatch("htmx:afterSwap");
+  assert.equal(document.body.dataset.view, "both");
 });

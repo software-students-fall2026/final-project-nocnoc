@@ -44,11 +44,14 @@ function tickCountdowns() {
 window.setInterval(tickCountdowns, 1000);
 
 const TYPEWRITER_INTERVAL_MS = 25;
-const PRINT_DURATION_MS = 1200;
+// The same time as the print-feed animation in game.css.
+const PRINT_DURATION_MS = 2000;
 const typewriterElements = new WeakSet();
 const printElements = new WeakSet();
 const completedTypewriters = new WeakSet();
 const completedPrints = new WeakSet();
+const deskElements = new WeakSet();
+const dragStarts = new WeakMap();
 
 function showTypewriterText(element, fullText) {
   if (completedTypewriters.has(element)) {
@@ -129,13 +132,143 @@ function initializePrint(element) {
   }
 
   element.dataset.state = "printing";
-  skipButton.addEventListener("click", () => finishPrint(element));
+  skipButton.addEventListener("click", () => {
+    finishPrint(element);
+    element.focus();
+  });
   window.setTimeout(() => finishPrint(element), PRINT_DURATION_MS);
+}
+
+function chooseView(desk, view) {
+  document.body.dataset.view = view;
+  for (const button of desk.querySelectorAll("[data-view-button]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.viewButton === view));
+  }
+}
+
+function setStampsDisabled(mat, isDisabled) {
+  for (const stamp of mat.querySelectorAll("[data-stamp]")) {
+    stamp.disabled = isDisabled;
+  }
+}
+
+function pressStamp(pressed, mat) {
+  for (const stamp of mat.querySelectorAll("[data-stamp]")) {
+    stamp.dataset.state = stamp === pressed ? "pressed" : "raised";
+  }
+}
+
+function placeOnMat(paper, mat) {
+  mat.prepend(paper);
+  mat.dataset.state = "loaded";
+  setStampsDisabled(mat, false);
+}
+
+function isOver(event, element) {
+  const box = element.getBoundingClientRect();
+  const isInsideAcross = event.clientX >= box.left && event.clientX <= box.right;
+  const isInsideDown = event.clientY >= box.top && event.clientY <= box.bottom;
+
+  return isInsideAcross && isInsideDown;
+}
+
+function canDrag(event, paper, mat) {
+  const isReady = paper.dataset.state === "printed" && mat.dataset.state === "empty";
+  const isMainPress = event.isPrimary && event.button === 0;
+
+  return isReady && isMainPress && event.target.closest("button") === null;
+}
+
+function startDrag(event, paper) {
+  const { clientX, clientY, pointerId } = event;
+  dragStarts.set(paper, { x: clientX, y: clientY, pointerId });
+  paper.dataset.dragging = "true";
+  paper.setPointerCapture(pointerId);
+}
+
+function isDragging(event, paper) {
+  return dragStarts.get(paper)?.pointerId === event.pointerId;
+}
+
+function followPointer(event, paper) {
+  const start = dragStarts.get(paper);
+  const right = event.clientX - start.x;
+  const down = event.clientY - start.y;
+  paper.style.transform = `translate(${right}px, ${down}px)`;
+}
+
+function letGo(paper) {
+  dragStarts.delete(paper);
+  paper.style.transform = "";
+  delete paper.dataset.dragging;
+}
+
+function dropPaper(event, paper, mat) {
+  letGo(paper);
+  if (isOver(event, mat)) {
+    placeOnMat(paper, mat);
+  }
+}
+
+function makeDraggable(paper, mat) {
+  paper.addEventListener("pointerdown", (event) => {
+    if (canDrag(event, paper, mat)) {
+      startDrag(event, paper);
+    }
+  });
+  paper.addEventListener("pointermove", (event) => {
+    if (isDragging(event, paper)) {
+      followPointer(event, paper);
+    }
+  });
+  paper.addEventListener("pointerup", (event) => {
+    if (isDragging(event, paper)) {
+      dropPaper(event, paper, mat);
+    }
+  });
+  paper.addEventListener("pointercancel", () => letGo(paper));
+}
+
+// Without this script the stamps stay enabled, so a paper can still be stamped.
+function initializeStamping(paper, mat) {
+  setStampsDisabled(mat, true);
+  makeDraggable(paper, mat);
+  for (const stamp of mat.querySelectorAll("[data-stamp]")) {
+    stamp.addEventListener("click", () => pressStamp(stamp, mat));
+  }
+  // The paper stays for a moment to show the ink. A second press in that time would
+  // be refused, and its answer would replace the notice.
+  mat.addEventListener("htmx:afterRequest", (event) => {
+    setStampsDisabled(mat, event.detail.successful);
+  });
+  paper.querySelector("[data-move-to-mat]").addEventListener("click", () => {
+    placeOnMat(paper, mat);
+    // The button just pressed is now hidden. Focus goes to the paper and not to a
+    // stamp, because holding Enter would press that stamp.
+    paper.focus();
+  });
+}
+
+function initializeDesk(desk) {
+  if (deskElements.has(desk)) {
+    return;
+  }
+
+  deskElements.add(desk);
+  for (const button of desk.querySelectorAll("[data-view-button]")) {
+    button.addEventListener("click", () => chooseView(desk, button.dataset.viewButton));
+  }
+  chooseView(desk, "both");
+  const paper = desk.querySelector("[data-paper]");
+  if (paper !== null) {
+    initializeStamping(paper, desk.querySelector("[data-stamp-mat]"));
+  }
 }
 
 function initializeEffects() {
   document.querySelectorAll("[data-typewriter]").forEach(initializeTypewriter);
   document.querySelectorAll("[data-print-animation]").forEach(initializePrint);
+  document.querySelectorAll("[data-desk]").forEach(initializeDesk);
 }
 
 document.addEventListener("htmx:afterSwap", initializeEffects);

@@ -6,6 +6,29 @@
 </form>
 {% endmacro %}
 
-{% macro stamp_mark(decision) %}
-<strong class="stamp-mark" data-decision="{{ decision }}">{{ decision | upper }}</strong>
+{% macro stamp_mark(decision, labels) %}
+<strong class="stamp-mark" data-decision="{{ decision }}">{{ labels[decision] }}</strong>
+{% endmacro %}
+
+{% macro paper_text(paper) %}
+<h2>{{ paper.student }} ({% if paper.is_staff %}Staff{% else %}{{ paper.student_id }}{% endif %})</h2>
+<ul>
+  <li>Kind: {{ paper.kind | replace("_", " ") }}</li>
+  <li>Course: {{ paper.course }}</li>
+  <li>Submitted: {{ paper.submitted }}</li>
+  <li>Word count: {{ paper.word_count }}</li>
+  {% if paper.detector_score is not none %}
+  <li>Detector: {{ paper.detector_score }}%</li>
+  {% endif %}
+  {% for reference in paper.references %}
+  <li>Reference: {{ reference }}</li>
+  {% endfor %}
+</ul>
+<p class="excerpt">{{ paper.excerpt }}</p>
+{% endmacro %}
+
+{% macro violation_notice(notice) %}
+{% if notice %}
+<div class="message-box" role="alert">Notice from the Dean: you broke the policy on {{ notice.student }}. It says {{ notice.policy_stamp }}{% if notice.policy_reason %}: {{ notice.policy_reason }}{% endif %}. Patience -{{ notice.patience_cost }}.</div>
+{% endif %}
 {% endmacro %}

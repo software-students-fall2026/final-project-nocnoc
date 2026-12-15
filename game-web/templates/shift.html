@@ -1,35 +1,95 @@
 {% extends "base.html" %}
-{% from "run_macros.html" import stamp_mark %}
+{% from "run_macros.html" import paper_text, stamp_mark, violation_notice %}
 
 {% block window_title %}Your office{% endblock %}
 
 {% block content %}
-<h1>Day {{ day }}</h1>
-{% for paper in papers %}
-<article class="paper" id="{{ paper.id }}">
-  <h2>{{ paper.student }} ({% if paper.is_staff %}Staff{% else %}{{ paper.student_id }}{% endif %})</h2>
-  <ul>
-    <li>Kind: {{ paper.kind }}</li>
-    <li>Course: {{ paper.course }}</li>
-    <li>Submitted: {{ paper.submitted }}</li>
-    <li>Word count: {{ paper.word_count }}</li>
-    {% if paper.detector_score is not none %}
-    <li>Detector: {{ paper.detector_score }}%</li>
+<div class="desktop">
+  <section class="window mail-window">
+    <h2 class="title-bar">Inbox ({{ inbox | length }})</h2>
+    <ul class="inbox" hx-boost="true" hx-push-url="false" hx-swap="innerHTML show:none" hx-sync="body:drop">
+      {% for paper in inbox %}
+      <li><a href="{{ url_for('story_run.show_run', paper=paper.id) }}" {% if printed and paper.id == printed.id %}aria-current="true"{% endif %} {% if loop.first and not printed %}autofocus{% endif %}><img src="{{ url_for('static', filename='icons/mail.svg') }}" alt="">{{ paper.student }}, {{ paper.course }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  <details class="program" name="reference" id="rulebook-{{ day }}" hx-preserve="true">
+    <summary><img src="{{ url_for('static', filename='icons/rulebook.svg') }}" alt="">Rulebook</summary>
+    <div class="window program-window">
+      <h2 class="title-bar">Rulebook</h2>
+      <ol>
+        {% for rule in rulebook %}
+        <li>{{ rule }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </details>
+  <details class="program" name="reference" id="cabinet-{{ day }}-{{ pile | length }}" hx-preserve="true">
+    <summary><img src="{{ url_for('static', filename='icons/cabinet.svg') }}" alt="">Filing cabinet</summary>
+    <div class="window program-window">
+      <h2 class="title-bar">Filing cabinet</h2>
+      {% for filed in filing_cabinet %}
+      <h3>Day {{ filed.day }}</h3>
+      <p class="memo">{{ filed.memo }}</p>
+      {% for paper in filed.papers %}
+      <article class="paper">
+        {{ paper_text(paper) }}
+        {{ stamp_mark(paper.your_stamp.decision, paper.stamp_labels) }}
+      </article>
+      {% endfor %}
+      {% endfor %}
+    </div>
+  </details>
+  <div class="taskbar"><h1>Day {{ day }}</h1></div>
+</div>
+{% endblock %}
+
+{% block desk %}
+<div class="office" data-desk hx-boost="true" hx-push-url="false" hx-swap="innerHTML show:none" hx-sync="body:drop">
+  <div class="monitor-stand"></div>
+  <section class="desk" aria-label="Your desk">
+    <div class="view-switch">
+      <button type="button" data-view-button="both">Monitor and desk</button>
+      <button type="button" data-view-button="monitor">Monitor only</button>
+      <button type="button" data-view-button="paper">Paper only</button>
+    </div>
+    <div class="paper-tray">
+      <div class="printer">
+        <div class="printer-panel">
+          <span class="printer-display">{% if printed %}1 page. Drag it to the mat.{% else %}Pick a paper from the inbox to print it.{% endif %}</span>
+          <span class="printer-light"></span>
+        </div>
+        <div class="printer-slot"></div>
+      </div>
+      {% if printed %}
+      <article class="paper printout" tabindex="-1" autofocus data-paper data-print-animation>
+        {{ paper_text(printed) }}
+        <button type="button" data-skip-print>Skip printing</button>
+        <button type="button" data-move-to-mat>Move to the stamps</button>
+        <p class="office-box">Office use only</p>
+      </article>
+      {% endif %}
+      {{ violation_notice(notice) }}
+    </div>
+    {% if printed %}
+    <form class="stamp-mat" data-stamp-mat data-state="empty" method="post" action="{{ url_for('story_run.stamp_one_paper') }}" hx-swap="innerHTML show:none swap:500ms">
+      <input type="hidden" name="paper" value="{{ printed.id }}">
+      <p class="mat-hint">Drag the paper here to stamp it.</p>
+      <div class="stamps">
+        {% for decision, label in printed.stamp_labels.items() %}
+        <button type="submit" class="stamp" data-stamp data-decision="{{ decision }}" name="decision" value="{{ decision }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </form>
+    {% else %}
+    <div class="stamp-mat" data-state="empty"></div>
     {% endif %}
-    {% for reference in paper.references %}
-    <li>Reference: {{ reference }}</li>
-    {% endfor %}
-  </ul>
-  <p>{{ paper.excerpt }}</p>
-  {% if paper.your_stamp %}
-  {{ stamp_mark(paper.your_stamp.decision) }}
-  {% else %}
-  <form method="post" action="{{ url_for('story_run.stamp_one_paper') }}">
-    <input type="hidden" name="paper" value="{{ paper.id }}">
-    <button type="submit" name="decision" value="graded">GRADED</button>
-    <button type="submit" name="decision" value="referred">REFERRED</button>
-  </form>
-  {% endif %}
-</article>
-{% endfor %}
+    <div class="pile">
+      <h2>Pile ({{ pile | length }})</h2>
+      {% for paper in pile %}
+      <div class="pile-paper" {% if paper.id == stamped_id %}data-state="landing"{% endif %}>{{ paper.student }} {{ stamp_mark(paper.your_stamp.decision, paper.stamp_labels) }}</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
 {% endblock %}

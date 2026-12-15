@@ -49,6 +49,7 @@ def test_page_sits_in_a_window_and_loads_our_files(page):
     assert '<main class="window">' in page
     assert '<header class="title-bar">Homework, Please</header>' in page
     assert '<div id="error-box" class="message-box" role="alert" hidden></div>' in page
+    assert page.index("error-box") < page.index('class="monitor"')
     assert 'href="/static/game.css"' in page
     assert 'src="/static/htmx.min.js"' in page
     assert 'src="/static/game.js"' in page

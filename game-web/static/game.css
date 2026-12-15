@@ -25,6 +25,14 @@
   --stamp-green: #3f8a3a;
   --monitor: #d8d0b8;
   --office-gray: #8c8f93;
+  --desk: #6f5138;
+  --desk-edge: #4d3726;
+  --desk-light: #94714f;
+  --mat: #2f5a46;
+  --mat-edge: #1f3d30;
+  --bezel-shade: #a89f86;
+  --display: #1d2b1f;
+  --light-on: #7dde6c;
 
   /* Tahoma is Microsoft's and may not be shipped, so the system's copy is used. */
   --font-computer: Tahoma, Verdana, "DejaVu Sans", sans-serif;
@@ -151,6 +159,15 @@ input[type="password"] {
   text-align: center;
 }
 
+/* Above every screen, so it shows however far the monitor is scrolled. */
+#error-box {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  background: var(--face);
+}
+
 .memo {
   white-space: pre-line;
 }
@@ -243,24 +260,523 @@ input[type="password"] {
   background: var(--tooltip);
 }
 
+/* The shift: an old monitor standing on a desk. Every object is drawn in CSS. */
+.monitor:has(+ .office) {
+  position: relative;
+  box-sizing: border-box;
+  aspect-ratio: auto;
+  width: min(760px, 94vw);
+  height: 40vh;
+  min-height: 270px;
+  margin: 12px auto 0;
+  padding: 0;
+  border-width: 20px 24px 34px;
+  border-color: var(--white) var(--monitor) var(--bezel-shade) var(--monitor);
+  border-radius: 16px 16px 22px 22px;
+  box-shadow: 0 10px 24px var(--bevel-dark);
+}
+
+/* The power light, on the bezel below the screen. */
+.monitor:has(+ .office)::after {
+  content: "";
+  position: absolute;
+  right: 20px;
+  bottom: -20px;
+  width: 8px;
+  height: 8px;
+  background: var(--light-on);
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--light-on);
+}
+
+.monitor:has(+ .office) > .window {
+  height: 100%;
+  padding: 0;
+  background: none;
+  box-shadow: inset 0 0 28px var(--ink);
+}
+
+.monitor:has(+ .office) > .window > .title-bar {
+  display: none;
+}
+
+.monitor:has(+ .office) > .window > .window-body {
+  height: 100%;
+  margin: 0;
+}
+
+.desktop {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.desktop .title-bar {
+  margin: 0;
+}
+
+.mail-window {
+  position: absolute;
+  top: 10px;
+  bottom: 36px;
+  left: 92px;
+  width: 36%;
+  overflow-y: auto;
+}
+
+.inbox {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.inbox img {
+  width: 20px;
+}
+
+.inbox a:hover,
+.inbox a[aria-current] {
+  background: var(--title-dark);
+  color: var(--white);
+}
+
+.program summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 80px;
+  padding: 10px 4px 6px;
+  color: var(--white);
+  text-align: center;
+  cursor: pointer;
+}
+
+.program summary img {
+  width: 34px;
+}
+
+.program[open] summary {
+  text-decoration: underline;
+}
+
+.program-window {
+  position: absolute;
+  top: 18px;
+  right: 10px;
+  bottom: 36px;
+  left: calc(36% + 108px);
+  overflow-y: auto;
+}
+
+.program-window h3,
+.program-window .memo {
+  margin: 8px;
+}
+
+.taskbar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  background: var(--face);
+  box-shadow: var(--raised);
+}
+
+.taskbar h1 {
+  margin: 0;
+}
+
+.office {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.monitor-stand {
+  width: 150px;
+  height: 22px;
+  margin: 0 auto;
+  background: linear-gradient(var(--bezel-shade), var(--monitor));
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+}
+
+.desk {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 160px;
+  gap: 28px;
+  min-height: 52vh;
+  padding: 44px 24px 28px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 38px,
+      var(--desk-edge) 38px 39px,
+      transparent 39px 71px
+    ),
+    linear-gradient(var(--desk), var(--desk-edge));
+  border-top: 3px solid var(--desk-light);
+  border-bottom: 16px solid var(--desk-edge);
+  border-radius: 10px 10px 4px 4px;
+}
+
+/* Three sticky notes along the back of the desk. */
+.view-switch {
+  position: absolute;
+  top: 6px;
+  right: 24px;
+  display: flex;
+  gap: 8px;
+}
+
+.view-switch button {
+  min-height: 24px;
+  background: var(--tooltip);
+  box-shadow: 2px 2px 4px var(--bevel-dark);
+  font-family: var(--font-paper);
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--paper-shade);
+  transform: translateY(3px);
+}
+
+.printer {
+  position: relative;
+  z-index: 1;
+  height: 92px;
+  margin-top: 26px;
+  background: linear-gradient(var(--white), var(--monitor) 30%, var(--bezel-shade));
+  border-radius: 12px 12px 6px 6px;
+  box-shadow: 0 8px 14px var(--bevel-dark);
+}
+
+/* The blank paper waiting in the back of the printer. */
+.printer::before {
+  content: "";
+  position: absolute;
+  right: 18%;
+  bottom: 100%;
+  left: 18%;
+  height: 24px;
+  background: linear-gradient(var(--white), var(--paper-shade));
+  border-radius: 2px 2px 0 0;
+}
+
+.printer-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 0;
+}
+
+.printer-display {
+  flex: 1;
+  padding: 5px 8px;
+  background: var(--display);
+  border-radius: 3px;
+  box-shadow: var(--sunken);
+  color: var(--light-on);
+  font-family: var(--font-paper);
+}
+
+.printer-light {
+  width: 10px;
+  height: 10px;
+  background: var(--light-on);
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--light-on);
+}
+
+.printer:has(+ [data-state="printing"]) .printer-light {
+  animation: blink 0.3s steps(2) infinite;
+}
+
+.printer-slot {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  left: 12px;
+  height: 10px;
+  background: var(--ink);
+  border-radius: 5px;
+}
+
+/* Printer paper, with the strips of holes that feed it through. */
+.printout {
+  margin: -12px 20px 0;
+  padding: 34px 30px 18px;
+  background:
+    radial-gradient(circle, var(--desk-edge) 3px, transparent 3.5px) 4px 0 / 14px 18px
+      repeat-y,
+    radial-gradient(circle, var(--desk-edge) 3px, transparent 3.5px)
+      calc(100% - 4px) 0 / 14px 18px repeat-y,
+    var(--paper);
+  border: none;
+  box-shadow: 3px 5px 10px var(--bevel-dark);
+}
+
+.printout ul {
+  padding: 0;
+  list-style: none;
+}
+
+.office-box {
+  display: none;
+  height: 92px;
+  margin: 14px 0 0;
+  padding: 4px 6px;
+  border: 1px dashed var(--ink-faded);
+  color: var(--ink-faded);
+  font-size: 10px;
+}
+
+.stamp-mat .office-box {
+  display: block;
+}
+
+.paper-tray [data-paper][data-state="printed"] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-paper][data-state="printed"] [data-skip-print],
+[data-paper][data-state="printing"] [data-move-to-mat] {
+  display: none;
+}
+
+.paper-tray [data-paper][data-dragging] {
+  position: relative;
+  z-index: 2;
+  box-shadow: 12px 18px 22px var(--bevel-dark);
+  cursor: grabbing;
+}
+
+/* A notice comes out of the printer as a yellow slip. */
+.paper-tray .message-box {
+  margin: -12px 34px 0;
+  padding: 22px 14px 14px;
+  background: var(--tooltip);
+  box-shadow: 3px 5px 10px var(--bevel-dark);
+  font-family: var(--font-paper);
+  font-size: 13px;
+  animation: print-feed 0.6s steps(6);
+}
+
+.stamp-mat {
+  position: relative;
+  align-self: start;
+  min-height: 300px;
+  padding: 18px;
+  background: var(--mat);
+  border: 3px solid var(--mat-edge);
+  border-radius: 10px;
+  box-shadow: 0 4px 10px var(--bevel-dark);
+}
+
+.desk:has([data-dragging]) .stamp-mat {
+  border-color: var(--tooltip);
+}
+
+.stamp-mat .paper {
+  margin: 0;
+}
+
+.mat-hint {
+  color: var(--paper);
+  font-size: 13px;
+  text-align: center;
+}
+
+.stamp-mat[data-state="loaded"] .mat-hint,
+.stamp-mat[data-state="loaded"] [data-move-to-mat] {
+  display: none;
+}
+
+.stamps {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 92px;
+}
+
+/* On the mat, the stamps hover over the box the paper leaves free for them. */
+.stamp-mat[data-state="loaded"] .stamps {
+  position: absolute;
+  right: 48px;
+  bottom: 37px;
+  left: 48px;
+}
+
+.stamp {
+  min-height: 50px;
+  padding: 0 14px;
+  background: none;
+  border: 4px double;
+  border-radius: 6px;
+  box-shadow: none;
+  font-family: var(--font-paper);
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  opacity: 0.45;
+  transform: rotate(-7deg);
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+
+.stamp[data-decision="graded"] {
+  color: var(--stamp-green);
+}
+
+.stamp[data-decision="referred"] {
+  color: var(--stamp-red);
+}
+
+.stamp-mat[data-state="empty"] .stamp {
+  background: var(--paper);
+}
+
+.stamp:hover:enabled,
+.stamp:focus-visible {
+  opacity: 0.75;
+  transform: rotate(-7deg) scale(1.15);
+}
+
+.stamp:active:enabled {
+  box-shadow: none;
+  opacity: 1;
+  transform: rotate(-7deg) scale(0.94);
+}
+
+/* The ink stays while the stamp is sent and the paper is about to go. */
+.htmx-request .stamp[data-state="pressed"],
+.htmx-swapping .stamp[data-state="pressed"] {
+  opacity: 1;
+  transform: rotate(-7deg);
+}
+
+.htmx-request .stamp[data-state="raised"],
+.htmx-swapping .stamp[data-state="raised"] {
+  opacity: 0;
+}
+
+.htmx-swapping .inbox {
+  pointer-events: none;
+}
+
+.pile {
+  padding-top: 26px;
+}
+
+.pile h2 {
+  color: var(--paper);
+  text-align: center;
+}
+
+.pile-paper {
+  min-height: 52px;
+  margin-bottom: -22px;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1px solid var(--paper-shade);
+  box-shadow: 1px 3px 5px var(--bevel-dark);
+  font-family: var(--font-paper);
+  transform: rotate(-2deg);
+}
+
+.pile-paper:nth-child(odd) {
+  transform: rotate(3deg) translateX(4px);
+}
+
+.pile-paper[data-state="landing"] {
+  animation: pile-land 0.5s ease-out;
+}
+
+[data-view="paper"] .monitor:has(+ .office),
+[data-view="paper"] .monitor-stand,
+[data-view="monitor"] .desk > :not(.view-switch) {
+  display: none;
+}
+
+[data-view="monitor"] .monitor:has(+ .office) {
+  width: min(1060px, 96vw);
+  height: 76vh;
+}
+
+[data-view="monitor"] .desk {
+  min-height: 40px;
+}
+
+[data-view="paper"] .desk {
+  min-height: 86vh;
+}
+
+[data-view="paper"] .printout {
+  font-size: 16px;
+}
+
+@media (max-width: 700px) {
+  .desk {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes blink {
+  to {
+    background: var(--display);
+    box-shadow: none;
+  }
+}
+
+@keyframes pile-land {
+  from {
+    transform: translate(-320px, -30px) rotate(-12deg) scale(1.4);
+  }
+}
+
+/* The paper slides down out of the printer, and only the part below it shows. */
 @keyframes print-feed {
   from {
-    transform: translateY(-8px);
-    opacity: 0.5;
+    clip-path: inset(100% 0 0);
+    transform: translateY(-100%);
   }
 
   to {
+    clip-path: inset(0);
     transform: translateY(0);
-    opacity: 1;
   }
 }
 
 [data-print-animation][data-state="printing"] {
-  animation: print-feed 1.2s ease-out forwards;
+  animation: print-feed 2s steps(14) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-print-animation][data-state="printing"] {
+    animation: none;
+  }
+
+  .pile-paper[data-state="landing"],
+  .paper-tray .message-box,
+  .printer-light {
     animation: none;
   }
 }

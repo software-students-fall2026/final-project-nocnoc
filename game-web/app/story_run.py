@@ -10,8 +10,9 @@ from flask import (
     url_for,
 )
 
+from app.desk import build_desk, describe_violation, file_day, find_paper
 from app.login import login_required, players_collection
-from app.mailroom_client import fetch_batch
+from app.mailroom_client import fetch_batch, fetch_rulebook
 from app.report import build_report
 from app.scoring import patience_change, policy_points, truth_change
 
@@ -32,6 +33,7 @@ NEW_RUN = {
     "baskets_bought": 0,
     "flags": [],
     "upgrades": [],
+    "rulebook": [],
     "shift_ends_at": None,
     "papers_today": [],
     "filing_cabinet": [],
@@ -79,8 +81,13 @@ def start_run():
 def begin_shift(run):
     batch = fetch_batch(run["day"], run["flags"], run["seed"])
     papers = [{**paper, "your_stamp": None} for paper in batch["papers"]]
+    rules = fetch_rulebook(run["day"])["rules"]
 
-    shift = {"story_run.stage": "shift", "story_run.papers_today": papers}
+    shift = {
+        "story_run.stage": "shift",
+        "story_run.papers_today": papers,
+        "story_run.rulebook": [rule["text"] for rule in rules],
+    }
     players_collection().update_one(match_stage(run, "memo"), {"$set": shift})
 
 
@@ -95,7 +102,9 @@ def stamp_paper(run, paper, stamp):
         "$inc": score_stamp(stamp, paper["answer_key"]),
         "$addToSet": {"story_run.flags": {"$each": new_flags}},
     }
-    players_collection().update_one(match, change)
+    result = players_collection().update_one(match, change)
+
+    return result.matched_count == 1
 
 
 def score_stamp(stamp, answer_key):
@@ -140,7 +149,11 @@ def begin_next_day(run):
         "story_run.memo": batch["memo"],
         "story_run.papers_today": [],
     }
-    players_collection().update_one(match_stage(run, "shop"), {"$set": morning})
+    change = {
+        "$set": morning,
+        "$push": {"story_run.filing_cabinet": file_day(run)},
+    }
+    players_collection().update_one(match_stage(run, "shop"), change)
 
 
 def show_memo(run):
@@ -148,17 +161,8 @@ def show_memo(run):
 
 
 def show_shift(run):
-    papers = [show_paper(paper) for paper in run["papers_today"]]
-    return render_template("shift.html", day=run["day"], papers=papers)
-
-
-def show_paper(paper):
-    """Pick what the browser may see. The answer key stays on the server."""
-    return {
-        **paper["shown_to_player"],
-        "id": paper["id"],
-        "your_stamp": paper["your_stamp"],
-    }
+    desk = build_desk(run, request.args.get("paper"), request.args.get("stamped"))
+    return render_template("shift.html", **desk)
 
 
 def show_report(run):
@@ -170,6 +174,7 @@ def show_report(run):
         truth_ledger=run["truth_ledger"],
         is_last_day=run["day"] == LAST_DAY,
         report=build_report(run["papers_today"]),
+        notice=describe_violation(run["papers_today"], request.args.get("stamped")),
     )
 
 
@@ -197,7 +202,9 @@ def show_run():
 
     if run["stage"] == "shift" and is_shift_over(run):
         end_shift(run)
-        return redirect(url_for("story_run.show_run"))
+        return redirect(
+            url_for("story_run.show_run", stamped=request.args.get("stamped"))
+        )
 
     return PAGES[run["stage"]](run)
 
@@ -217,24 +224,12 @@ def stamp_one_paper():
         abort(400)
 
     run = find_run()
-    paper = find_paper(run, request.form.get("paper"))
-    if paper is None:
+    papers = [] if run is None else run["papers_today"]
+    paper = find_paper(papers, request.form.get("paper"))
+    if paper is None or not stamp_paper(run, paper, {"decision": decision}):
         return redirect(url_for("story_run.show_run"))
 
-    stamp_paper(run, paper, {"decision": decision})
-
-    return redirect(url_for("story_run.show_run", _anchor=paper["id"]))
-
-
-def find_paper(run, paper_id):
-    if run is None:
-        return None
-
-    for paper in run["papers_today"]:
-        if paper["id"] == paper_id:
-            return paper
-
-    return None
+    return redirect(url_for("story_run.show_run", stamped=paper["id"]))
 
 
 @blueprint.post("/run/advance")

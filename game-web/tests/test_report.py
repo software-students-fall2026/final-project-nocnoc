@@ -11,7 +11,7 @@ def build_paper(decision="graded", **answer_key):
         "grievance": "They wrote 800 words because you asked for 800 words.",
     }
     return {
-        "shown_to_player": {"student": "Tom Reyes"},
+        "shown_to_player": {"student": "Tom Reyes", "kind": "essay"},
         "answer_key": {**innocent, **answer_key},
         "your_stamp": {"decision": decision},
     }
