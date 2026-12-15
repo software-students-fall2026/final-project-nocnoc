@@ -102,7 +102,7 @@ mongomock does not delete expired documents. Test that the Lounge TTL index exis
 - Stamping, buying or finishing twice changes things once.
 - No response contains an answer key or the seed.
 - A player can read and change only their own data.
-- Only the host can start and advance a Lounge. A Lounge holds 30 guests. Uploads over the limits are rejected. No answer appears in the Lounge HTML before the reveal.
+- Only the host can start, advance and close a Lounge. A Lounge holds 10 guests. It closes by itself at the times in game-design.md, and a Lounge closed before it finishes adds nothing to the stats. Uploads over the limits are rejected. No answer appears in the Lounge HTML before the reveal.
 - Unstamped papers are graded automatically when the shift ends, with no points and no flags. Patience at 0 ends the shift.
 - A wrong password and an unknown username get the same answer. Only a hash of the password is stored, and no page shows it or the session token.
 - Sign-out ends the session on every device. A `POST` from another website is refused on every route.
