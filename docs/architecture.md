@@ -127,6 +127,7 @@ story_run:
   seed: 8841203957                # random per run, server only
   stage: shift                    # memo, shift, report, shop or ended
   day: 3
+  memo: "..."                     # today's memo, saved when the day starts
   policy_score: 70                # what you can spend
   points_earned: 110              # what you have earned; never goes down
   patience: 2
@@ -175,6 +176,8 @@ stateDiagram-v2
 ```
 
 When a request arrives after `shift_ends_at`, game-web first stamps each unstamped paper GRADED as an automatic stamp, then moves to `report`. An automatic stamp earns no points and sets no flags. If it goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. There is no background timer. The browser clock is only decoration. Day 0 has no `shift_ends_at`.
+
+The memo and the papers come in one response, but the memo is shown first. Starting a day fetches the batch and saves only its memo. Advancing from the memo fetches the same batch again and saves its papers. The same request always gives the same response, so the two match.
 
 Every change to a run is one conditional `update_one`. The filter holds the expected stage and, for a stamp, `your_stamp: null` on that paper. A double click or a second tab matches nothing the second time, so it cannot score a stamp twice, buy twice on one balance, or finish a story twice.
 
