@@ -151,6 +151,76 @@ input[type="password"] {
   text-align: center;
 }
 
+/* Lounge: the text, the countdown and a planning-poker table of guest cards. */
+.lounge-text {
+  max-height: 240px;
+  margin: 0 0 8px;
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+  font-family: var(--font-paper);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.countdown {
+  font-weight: bold;
+}
+
+.lounge-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lounge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 8px;
+  background: var(--white);
+  box-shadow: var(--raised);
+  text-align: center;
+}
+
+.card-name {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.card-score {
+  font-size: 16px;
+}
+
+.lounge-card[data-state="waiting"] {
+  background: var(--inactive-light);
+  color: var(--bevel-dark);
+}
+
+.lounge-card[data-state="guessed"] {
+  background: var(--title-light);
+}
+
+/* White on this green is under 4.5:1, so the text stays black. */
+.lounge-card[data-state="right"] {
+  background: var(--stamp-green);
+}
+
+.lounge-card[data-state="wrong"] {
+  background: var(--stamp-red);
+  color: var(--white);
+}
+
+.lounge-card[data-state="placed"] {
+  background: var(--tooltip);
+}
+
 @keyframes print-feed {
   from {
     transform: translateY(-8px);

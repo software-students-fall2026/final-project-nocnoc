@@ -1,6 +1,6 @@
 # Library rules
 
-Mistakes agents make with the packages we use, and what to do instead. Checked against official docs and release notes on 2026-12-11. Versions: Flask 3.1, Werkzeug 3.1, Jinja2 3.1, gunicorn 27, htmx 2.0, Caddy 2.11, pymongo 4.20, pydantic 2.14, PyYAML 6.0, mongomock 4.3.
+Mistakes agents make with the packages we use, and what to do instead. Checked against official docs and release notes on 2026-12-11. Versions: Flask 3.1, Werkzeug 3.1, Jinja2 3.1, gunicorn 27, htmx 2.0, pymongo 4.20, pydantic 2.14, PyYAML 6.0, mongomock 4.3.
 
 Never guess a function name or an import path. Check the installed version and the docs. Doc indexes written for agents: [PyMongo](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/llms.txt), [pydantic](https://docs.pydantic.dev/latest/llms.txt), [Docker](https://docs.docker.com/llms.txt), [GitHub](https://docs.github.com/llms.txt). For htmx use [htmx.org/docs](https://htmx.org/docs/) only, because `four.htmx.org/llms.txt` describes htmx 4.
 
@@ -10,10 +10,10 @@ Never guess a function name or an import path. Check the installed version and t
 - Never use `before_first_request`, `FLASK_ENV`, `app.env` or `json_encoder`. They were removed.
 - Never call `app.run()` or set `DEBUG` in code. Use `flask --debug run` only on your own machine.
 - Never write a secret key in code or fall back to a default. Do `app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]`, so a missing key stops the app.
-- Never leave the cookie settings at their defaults. Do set `SESSION_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True` and `SESSION_COOKIE_SAMESITE="Lax"`.
+- Never leave the cookie settings at their defaults. Do set `SESSION_COOKIE_NAME="__Host-session"`, `SESSION_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True` and `SESSION_COOKIE_SAMESITE="Lax"`, and never set `SESSION_COOKIE_DOMAIN` or `SESSION_COOKIE_PATH`, which the `__Host-` prefix forbids.
 - Never expect `PERMANENT_SESSION_LIFETIME` to apply by itself. Do set `session.permanent = True` at sign-in.
 - Never use a global app or test client. Do make a fixture with `create_app({"TESTING": True})` and `app.test_client()`. Fake a signed-in player with the `sign_in` fixture, which also creates the player, or with `client.session_transaction()`.
-- Never write `app = ProxyFix(app)` or import from `werkzeug.contrib`. Do `from werkzeug.middleware.proxy_fix import ProxyFix` and `app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)`. Keep every count at 1, because Caddy is the only proxy, and use it only in game-web.
+- Never write `app = ProxyFix(app)` or import from `werkzeug.contrib`. Do `from werkzeug.middleware.proxy_fix import ProxyFix` and `app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)`. Keep `x_proto` at 1, because the AWS load balancer is the only proxy, never trust `x_host` or `x_for`, because it passes on a visitor's own, and use it only in game-web.
 
 ## gunicorn
 
@@ -35,13 +35,12 @@ Never guess a function name or an import path. Check the installed version and t
 - Never ship the default config. Do add `<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>`.
 - Never use `hx-on`, `js:` in `hx-vals`, `[condition]` trigger filters, or htmx 1.x syntax such as `hx-sse` and `hx-ws`. They need eval or no longer exist. Put the logic on the server.
 - Never return an error page and expect it to show. htmx does not swap 4xx and 5xx. Do handle `htmx:responseError` in `static/game.js`.
-- Never poll without a way to stop. Do return status 286 when a Lounge is finished.
+- Never poll without a way to stop. Do return status 286 when a Lounge is finished, closed or gone.
+- Never let a poll replace a button the player may be clicking. Do give it `hx-preserve` and an `id` that changes when the button should.
 
-## Caddy 2
+## Security headers
 
-- Never write Caddy v1 directives such as `proxy`, `gzip` or `tls email`. Do `reverse_proxy` and `encode`.
-- Never add `header_up X-Forwarded-*`. Caddy sets them safely.
-- Never put `http://` or `:80` before the site address, or `tls internal` in production. Do use the bare `{$DOMAIN}`.
+- Never rely on the load balancer for headers. It adds none. Do set HSTS, `X-Content-Type-Options`, `Referrer-Policy` and the CSP from [deployment.md](deployment.md#security) on every response in game-web.
 - Never add `'unsafe-inline'` or `'unsafe-eval'` to the CSP.
 
 ## Passwords (werkzeug.security)
@@ -63,12 +62,12 @@ Never guess a function name or an import path. Check the installed version and t
 - Never put an unchecked request value in a query. `{"$ne": null}` matches everything. Check it with pydantic as a plain `str` or `int` first.
 - Never filter a player's data without `{"username": session["username"]}`. Never turn input into an `ObjectId` without `try/except InvalidId`.
 - Never send a whole run, paper or Lounge document to a template or the browser. It holds the answer key, the seed and `is_ai`. Build a view from `shown_to_player` only.
-- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; unique Lounge `code` and a TTL on `delete_after` at startup. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
+- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; the unique Lounge `code` and the TTL on `delete_after` just before a Lounge is saved, for the same reason. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
 - Never make a `MongoClient` inside a request. Make one in `create_app()`.
 
 ## mongomock
 
-- Never test that a Lounge expires. It does not delete expired documents. Test that the index exists.
+- Never test that a Lounge expires. mongomock 4.3 hides a document past its TTL time when reading but never deletes it. Test that the index exists, and drop it to test our own expiry check.
 - Never use `array_filters`, sessions, transactions, `$where` or `$text`. Stamp a paper with the positional `$`: filter on `{"story_run.papers_today": {"$elemMatch": {"id": paper_id, "your_stamp": None}}}`, so both conditions hit the same paper, and `$set` `story_run.papers_today.$.your_stamp`.
 - Never claim a race is fixed because a mongomock test passed. Assert that the second identical conditional update matches zero documents.
 - Never patch pymongo globally. Pass a `mongomock.MongoClient()` into `create_app`.
@@ -95,8 +94,8 @@ Never guess a function name or an import path. Check the installed version and t
 - Never `COPY . .` before installing. Copy `requirements.txt`, run `pip install --no-cache-dir -r`, then copy the app.
 - Never put a secret in a Dockerfile, an `ENV` or an image. Add a `.dockerignore` for `.env`, `.git`, `tests` and `__pycache__`.
 - Never rely on plain `depends_on`. Give the dependency a `healthcheck` and use `condition: service_healthy`.
-- Never store Mongo data in a bind mount. Use a named volume. Never write secrets in `environment:`. Use `env_file: .env`.
-- Keep a base compose file, and a production file that holds only what differs.
+- Never store Mongo data in a bind mount. Use a named volume. Never write a value in the compose file. Do write `${NAME}`, which compose fills from `.env` or from `--env-file .env.example`.
+- Never add a production compose file. Compose is for local work. Production is `infra/aws.yml`.
 
 ## GitHub Actions
 
@@ -106,4 +105,6 @@ Never guess a function name or an import path. Check the installed version and t
 - Never print a secret or store one as JSON. One value per secret.
 - Never leave the default token permissions. Set `permissions: contents: read` at the top.
 - Never let build, push or deploy run on a pull request. Gate them with `if: github.ref == 'refs/heads/main' && github.event_name == 'push'` and `needs: test`.
-- Never use `StrictHostKeyChecking=no`. Write `DROPLET_HOST_KEY` to `known_hosts`.
+- Never store AWS access keys. Do sign in with `aws-actions/configure-aws-credentials` and OIDC, with `permissions: id-token: write` on the deploy job only.
+- Never deploy `latest` from a workflow. Do deploy the image tagged with `${{ github.sha }}`, and wait for the service to be stable.
+- Never add `environment:` to a deploy job. It changes the OIDC token's subject, and AWS stops trusting it.

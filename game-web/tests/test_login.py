@@ -275,6 +275,14 @@ def test_every_route_but_the_public_ones_needs_sign_in(app, client):
     assert {"/", "/logout"} <= set(checked)
 
 
+def test_signed_out_htmx_request_reloads_the_whole_page_to_sign_in(client):
+    response = client.get("/lounges/ABCD/view", headers={"HX-Request": "true"})
+
+    assert response.status_code == 200
+    assert response.headers["HX-Redirect"] == "/login"
+    assert response.text == ""
+
+
 def test_signed_in_player_sees_their_name_in_a_window(client):
     register(client)
 
