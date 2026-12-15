@@ -177,7 +177,7 @@ stateDiagram-v2
   report --> ended: Day 5, Patience is 0, or the Dean is referred
 ```
 
-When a request arrives after `shift_ends_at`, game-web first stamps each unstamped paper GRADED as an automatic stamp, then moves to `report`. An automatic stamp earns no points and sets no flags. If it goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. There is no background timer. The browser clock is only decoration. Day 0 has no `shift_ends_at`.
+When a request arrives after `shift_ends_at`, game-web first stamps each unstamped paper GRADED as an automatic stamp, then moves to `report`. An automatic stamp earns no points and sets no flags. If it goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. Patience at 0 ends the shift the same way, and the report never shows less than 0. A player's stamp that arrives once the shift is over does not count. There is no background timer. The browser clock is only decoration: a second after 0 it asks for the page again, once no stamp is waiting for its answer, and the server decides. Day 0 has no `shift_ends_at`.
 
 The memo and the papers come in one response, but the memo is shown first. Starting a day fetches the batch and saves only its memo. Advancing from the memo fetches the same batch again and saves its papers. The same request always gives the same response, so the two match. Advancing from the memo also fetches the day's rulebook and saves its text, so the desk needs only the database.
 
@@ -416,7 +416,7 @@ To add a story, add one YAML file. No Python changes.
 - One small `game.js` for the error handler, the shift clock, the typewriter effect, the printing, and the desk's dragging and view switch.
 - Put `data-typewriter` on the complete memo text. game.js adds keyboard focus and button semantics; click, Enter or Space reveals the full text. Reduced motion leaves it complete immediately.
 - Put `data-print-animation` on the printout wrapper, and include a child button with `data-skip-print` so the player can finish the animation early. The wrapper moves from `data-state="printing"` to `data-state="printed"` after 2 seconds or when skipped. Reduced motion moves it straight to `printed`; without the skip button, the animation is disabled. Swapped htmx content receives the same effects. The memo and print markup in #22 and #31 must follow these hooks.
-- The desk is `data-desk` on the part of the page below the monitor. `GET /run?paper=<id>` prints a paper that is still in the inbox, so no state is stored and only one is ever out. `data-paper` is the printout and `data-stamp-mat` the mat. game.js turns the stamps off until the paper is on the mat, by dragging it or with the `data-move-to-mat` button, so without the script a paper can still be stamped. `data-view-button` sets `data-view` on the body to `both`, `monitor` or `paper`.
+- The desk is `data-desk` on the part of the page below the monitor. `GET /run?paper=<id>` prints a paper that is still in the inbox, so no state is stored and only one is ever out. `data-paper` is the printout and `data-stamp-mat` the mat. game.js turns the stamps off until the paper is on the mat, by dragging it or with the `data-move-to-mat` button, so without the script a paper can still be stamped. `data-seconds-left` is a clock that counts down, and `data-when-time-is-up` on it is the page to ask for at 0. It shows minutes and seconds. `data-view-button` sets `data-view` on the body to `both`, `monitor` or `paper`.
 - After a stamp, the player goes to `GET /run?stamped=<id>`, which drops that paper on the pile and shows a notice if the stamp broke the policy. The notice names what the policy says about a paper already stamped, never the truth about it, and an id not yet stamped shows nothing.
 - The desk's links and forms use `hx-boost` without a new address, so printing and stamping swap the page in place and a reload never prints or announces anything again. `hx-preserve` keeps the rulebook and the filing cabinet open through a swap, until a stamp changes what the cabinet holds. `hx-sync` ignores a click while another is being answered, so a notice is never lost. The stamp's form waits 500 ms before the swap, so the player sees the ink, and game.js turns the stamps off as soon as one is accepted.
 - Vendored under `game-web/static/`, pinned, no CDN: htmx and the typewriter font for the papers. The computer uses the system's Tahoma-style font, which we may not ship.
@@ -449,6 +449,7 @@ game-web/
     players.py             home page until the campus map (#37), profile, character, stats, reset story
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
+    clock.py               the time now, and the seconds left until a stored time
     report.py              what the report card says about the day
     desk.py                what the desk shows: inbox, printout, pile, cabinet, notice
     labels.py              the stamps' and reasons' names, as the player reads them

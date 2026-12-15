@@ -141,7 +141,7 @@ Every stamp changes the three meters.
 | Graded it | Deserved referral | -1 |
 | Graded it | Did not | +1 |
 
-**Unstamped papers.** When the shift ends, each unstamped paper is stamped GRADED automatically. It earns no policy points and starts no story flags. If that goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. Letting the clock run out is never free.
+**Unstamped papers.** When the shift ends, each unstamped paper is stamped GRADED automatically. It earns no policy points and starts no story flags. If that goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. Letting the clock run out is never free. Patience never goes below 0, and reaching 0 ends the shift in the same way. The report card marks these stamps as automatic.
 
 ### Stories
 
@@ -293,7 +293,7 @@ An office desk with a computer monitor on it. The monitor shows a plain blue des
 | Character creator | Your name, an avatar and a title chosen from fixed lists. Cosmetic only. |
 | Campus map | The desktop on the monitor, with an icon for each place. It is the menu, and each place opens its screen in a window. Dean's office: the memo. Your office: the shift. Registrar: the report card. Faculty lounge: the shop and Lounges. Library: your profile and stats. |
 | Memo | An email from the Dean in a window, with a typewriter effect |
-| Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
+| Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: a second clock, seen when the monitor is hidden, the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
 | Report card | The counts, the truth per paper, and the epilogues |
 | Shop | The items and their costs |
 | Ending | The ending's name and the four epilogue lines |
