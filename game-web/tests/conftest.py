@@ -25,6 +25,7 @@ def make_app():
         {
             "TESTING": True,
             "SECRET_KEY": "only-for-tests",
+            "SUBMISSION_URL": "http://submission-service:8000",
             "MONGO_CLIENT": mongomock.MongoClient(),
         }
     )

@@ -151,6 +151,10 @@ input[type="password"] {
   text-align: center;
 }
 
+.memo {
+  white-space: pre-line;
+}
+
 @keyframes print-feed {
   from {
     transform: translateY(-8px);

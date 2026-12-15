@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block window_title %}Your office{% endblock %}
+
+{% block content %}
+<h1>Day {{ day }}</h1>
+{% for paper in papers %}
+<article>
+  <h2>{{ paper.student }} ({% if paper.is_staff %}Staff{% else %}{{ paper.student_id }}{% endif %})</h2>
+  <ul>
+    <li>Kind: {{ paper.kind }}</li>
+    <li>Course: {{ paper.course }}</li>
+    <li>Submitted: {{ paper.submitted }}</li>
+    <li>Word count: {{ paper.word_count }}</li>
+    {% if paper.detector_score is not none %}
+    <li>Detector: {{ paper.detector_score }}%</li>
+    {% endif %}
+    {% for reference in paper.references %}
+    <li>Reference: {{ reference }}</li>
+    {% endfor %}
+  </ul>
+  <p>{{ paper.excerpt }}</p>
+</article>
+{% endfor %}
+{% endblock %}
