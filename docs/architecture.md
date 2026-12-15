@@ -4,28 +4,27 @@ How the game in [game-design.md](game-design.md) is built. How it is deployed is
 
 ## 1. The system
 
-Four containers on one Digital Ocean Droplet.
+Three containers on AWS: two services on ECS and MongoDB on one machine. Where each runs, its size and how it scales are in [deployment.md](deployment.md#what-runs-where).
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|HTTPS| C[Caddy]
-  C --> G[game-web]
+  B[Browser] -->|HTTPS| L[AWS load balancer]
+  L --> G[game-web]
   G -->|HTTP, internal| S[submission-service]
   G --> M[(MongoDB)]
 ```
 
 | Container | What it is | Public | Job |
 | --- | --- | --- | --- |
-| Caddy | Official `caddy` image | Ports 80 and 443 | HTTPS, and forwards to game-web |
-| game-web | Flask, gunicorn | Only through Caddy | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, Lounges |
+| game-web | Flask, gunicorn | Only through the load balancer | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, Lounges |
 | submission-service | Flask, gunicorn | No | Builds the rulebook and the papers for a day |
 | MongoDB | Official `mongo` image | No | Stores players, story runs and Lounges |
 
-- Only Caddy is reachable from the internet.
+- Only the load balancer is reachable from the internet. It ends HTTPS and forwards to game-web, which adds the security headers itself.
 - submission-service has no database. It reads its content from files at startup and keeps it in memory (a few KB).
-- Only game-web talks to MongoDB, as an app user with rights on the game database only.
+- Only game-web talks to MongoDB, as an app user that is not root. The app user may read and write any database, so a schema change can start a new database by changing one name in the code (see [deployment.md](deployment.md#a-new-database)).
 - The browser never receives an answer key. Answer keys stay on the server.
-- game-web applies werkzeug's `ProxyFix(x_proto=1, x_host=1)`, so Flask knows the request came over HTTPS and builds `https://` URLs, and the cross-site check compares `Origin` with the real address. This trusts `X-Forwarded-Proto` and `X-Forwarded-Host`, which is safe only because Caddy is the one way in: game-web publishes no port, and Caddy replaces those headers rather than passing on a visitor's.
+- game-web applies werkzeug's `ProxyFix(x_proto=1)`, so Flask knows the request came over HTTPS and builds `https://` URLs. This trusts `X-Forwarded-Proto`, which is safe because the load balancer is the one way in and replaces that header. It does not trust `X-Forwarded-Host`, which the load balancer passes on as a visitor sent it. The `Host` header arrives as sent to our address, so the cross-site check compares `Origin` with it.
 
 ## 2. Sign-in
 
@@ -66,7 +65,7 @@ Every later game-web issue relies on what sign-in guarantees. Each guarantee has
 | --- | --- | --- |
 | Every route needs sign-in, except the public ones listed above | Put `@login_required`, from `app.login`, under the route decorator | `test_every_route_but_the_public_ones_needs_sign_in`, which visits every route the app registers. A new public route goes in its `PUBLIC_ENDPOINTS` and in the list above, with the reason. |
 | The session holds only `username` and `session_token` | Read `session["username"]`. Keep everything else in MongoDB. | `test_session_holds_only_the_username_and_token` |
-| One players collection, in the `homework` database | `players_collection()`, from `app.login`, filtered on `{"username": session["username"]}` | The tests in `test_login.py` read `homework` directly, so a rename fails them |
+| One players collection, in the database named by `DATABASE` in `app.login`, now `homework`. A schema change that breaks old documents renames it instead of migrating. | `players_collection()`, from `app.login`, filtered on `{"username": session["username"]}` | The tests in `test_login.py` read the name directly, so a rename must change them too |
 | Behind `login_required`, the player always exists and the cookie is current | Read the player without checking for `None`. Sign-out ends every device. | `test_session_that_matches_no_player_is_signed_out`, `test_sign_out_ends_the_session_on_every_device`, `test_old_cookie_cannot_open_a_new_account_with_the_same_name` |
 | Another website cannot send any of our `POST`s | Nothing to do: the check runs before every route. Never add a route that skips it. | `test_every_post_refuses_other_websites`, which sends every `POST` route the app registers from another site |
 | Registering creates every field in [A player](#a-player), with `character` and `story_run` null, every stat 0, `endings_reached` empty and `lounge_guesses` at 0 of 0 | Update fields with `$set` and `$inc`. Never add a field that is not in `new_player()`. | `test_register_creates_a_player_with_every_stat_at_zero` |
@@ -258,7 +257,7 @@ Many hosts run Lounges at once, through every gunicorn worker and, later, throug
 | Start a background thread or scheduler, for example to close Lounges | It runs once per copy and dies with the container | Work out the answer from a stored time when reading |
 | Count requests in memory to limit them | Each copy counts on its own | Store the counts in MongoDB |
 | Use sockets for live updates | Needs sticky sessions and a shared message bus | Polling, which any copy can answer |
-| Give copies different `SECRET_KEY`s | A cookie signed by one copy fails on another | One key in `.env` |
+| Give copies different `SECRET_KEY`s | A cookie signed by one copy fails on another | One key in Parameter Store, `/nocnoc/prod/SECRET_KEY` |
 
 ## 4. submission-service
 
@@ -462,10 +461,9 @@ submission-service/
   requirements.txt         what the service needs to run
   requirements-dev.txt     adds the test and lint tools
   pytest.ini
-Caddyfile
-docker-compose.yml
-docker-compose.prod.yml
-deploy.sh
+docker-compose.yml          local only
+mongo-init/                 creates the local app user
+infra/aws.yml               the AWS template: every part of production
 .env.example
 .github/workflows/game-web.yml
 .github/workflows/submission-service.yml
@@ -484,7 +482,7 @@ The instructor's files are never edited or removed: `.automations/`, `.claude/se
 | A | submission-service: rules, generator, detector, content loader, routes |
 | B | game-web story: sign-in, players and stats, story run, scoring, endings, shop, leaderboard |
 | C | Templates, stylesheet, sprites, and writing the story files, memos, near-misses and epilogues |
-| D | Dockerfiles, compose files, Caddy, both workflows, the Droplet, README |
+| D (Matthew) | Dockerfiles, the compose file, the AWS template and account, both workflows, README |
 | E | Lounges and uploads |
 
 1. Agree the response shape of `POST /api/batches`. Everyone codes against it.
