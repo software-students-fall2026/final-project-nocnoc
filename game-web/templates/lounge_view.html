@@ -1,0 +1,63 @@
+{% if phase == "finished" %}
+<section id="lounge-view">
+{% else %}
+<section id="lounge-view" hx-get="{{ url_for('lounges.show_lounge_view', code=code) }}" hx-trigger="every 2s" hx-vals='{"version": "{{ version }}"}' hx-swap="outerHTML">
+{% endif %}
+  <p>Lounge code: <strong>{{ code }}</strong></p>
+  {% if phase == "lobby" %}
+  {% if is_host %}
+  <p>Press Start when your guests are here. Guests here: {{ cards | length }} of {{ max_guests }}.</p>
+  {% else %}
+  <p>Waiting for the host to start. Guests here: {{ cards | length }} of {{ max_guests }}.</p>
+  {% endif %}
+  {% elif phase == "finished" %}
+  <p>All done! Here are the final places.</p>
+  {% else %}
+  <h2>Text {{ text_number }} of {{ text_count }}</h2>
+  {% if seconds_left is not none %}
+  <p class="countdown">Time left: <span data-seconds-left="{{ seconds_left }}">{{ seconds_left }}</span> s</p>
+  {% endif %}
+  <blockquote class="lounge-text">{{ text }}</blockquote>
+  {% if answer %}
+  <p>Written by: <strong>{{ answer }}</strong></p>
+  {% endif %}
+  {% endif %}
+
+  {% if is_host %}
+  {% if phase != "finished" %}
+  <form id="step-{{ phase }}-{{ text_number }}" hx-preserve="true" method="post" action="{{ url_for('lounges.advance', code=code) }}">
+    <input type="hidden" name="phase" value="{{ phase }}">
+    <input type="hidden" name="text_number" value="{{ text_number }}">
+    {% if phase == "lobby" %}
+    <button type="submit">Start</button>
+    {% elif phase == "guessing" %}
+    <button type="submit">Show the answer</button>
+    {% else %}
+    <button type="submit">Next</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  <form id="close-lounge" hx-preserve="true" method="post" action="{{ url_for('lounges.close', code=code) }}">
+    <button type="submit">Close the Lounge</button>
+  </form>
+  {% elif phase == "guessing" %}
+  <form id="guess-{{ text_number }}" hx-preserve="true" method="post" action="{{ url_for('lounges.make_guess', code=code) }}">
+    <input type="hidden" name="text_number" value="{{ text_number }}">
+    <p>Who wrote this?
+      <button type="submit" name="guess" value="human">Human</button>
+      <button type="submit" name="guess" value="ai">AI</button>
+    </p>
+  </form>
+  {% if my_guess %}
+  <p>You picked: {{ my_guess }}</p>
+  {% endif %}
+  {% endif %}
+
+  {% if cards %}
+  <ul class="lounge-cards">
+    {% for card in cards %}
+    <li class="lounge-card" data-state="{{ card.state }}"><span class="card-name">{{ card.username }}</span> <span class="card-score">{{ card.score }}</span> <span class="card-status">{{ card.status }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

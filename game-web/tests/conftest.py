@@ -6,6 +6,7 @@ import responses
 
 from app import create_app
 from app.login import DATABASE, new_player
+from tests.lounge_helpers import join, open_lounge
 
 INLINE_ATTRIBUTE = re.compile(
     r"""
@@ -66,3 +67,15 @@ def reject_inline_attributes(response):
         assert not found, f"Inline attribute in a page: {found.group()}"
 
     return response
+
+
+@pytest.fixture(name="lounge_with_two_guests")
+def make_lounge_with_two_guests(client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    for guest_name in ("kai-lee", "lena-park"):
+        sign_in(guest_name)
+        join(client, code)
+    sign_in("mei-chen")
+
+    return code

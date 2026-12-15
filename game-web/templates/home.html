@@ -11,6 +11,7 @@
 <form method="post" action="{{ url_for('story_run.start') }}">
   <p><button type="submit">Start a new story</button></p>
 </form>
+<p><a href="{{ url_for('lounges.show_lounges') }}">Peer Review</a></p>
 <form method="post" action="{{ url_for('login.sign_out') }}">
   <button type="submit">Sign out</button>
 </form>

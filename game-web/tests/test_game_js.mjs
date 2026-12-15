@@ -43,6 +43,7 @@ class FakeDocument {
     this.errorBox = { hidden: true, textContent: "" };
     this.typewriterElements = [];
     this.printElements = [];
+    this.clocks = [];
   }
 
   addEventListener(name, listener) {
@@ -58,6 +59,10 @@ class FakeDocument {
       return this.typewriterElements.filter(
         (element) => element.dataset.typewriter !== undefined,
       );
+    }
+
+    if (selector === "[data-seconds-left]") {
+      return this.clocks;
     }
 
     return this.printElements.filter(
@@ -79,16 +84,24 @@ function loadGameScript({
   document.typewriterElements.push(...typewriterElements);
   document.printElements.push(...printElements);
   const timers = [];
+  const intervals = [];
   const window = {
     matchMedia: () => ({ matches: reduceMotion }),
     setTimeout: (callback) => timers.push(callback),
+    setInterval: (callback, delay) => intervals.push({ callback, delay }),
   };
   globalThis.document = document;
   globalThis.window = window;
   delete require.cache[require.resolve(GAME_SCRIPT)];
   require(GAME_SCRIPT);
 
-  return { document, timers };
+  return { document, timers, intervals };
+}
+
+function countRealTimers() {
+  return process
+    .getActiveResourcesInfo()
+    .filter((resource) => resource === "Timeout").length;
 }
 
 function advanceTimers(timers) {
@@ -306,4 +319,30 @@ test("reduced motion disables print keyframes in CSS", async () => {
     stylesheet,
     /\[data-print-animation\]\[data-state="printing"\]\s*{\s*animation: none;/,
   );
+});
+
+test("the countdown drops by one each second and stops at zero", () => {
+  const clock = new FakeElement("2");
+  clock.dataset.secondsLeft = "2";
+  const { document, intervals } = loadGameScript();
+  document.clocks.push(clock);
+
+  assert.equal(intervals.length, 1);
+  assert.equal(intervals[0].delay, 1000);
+  const tick = intervals[0].callback;
+  tick();
+  assert.equal(clock.textContent, 1);
+  tick();
+  tick();
+  assert.equal(clock.textContent, 0);
+  assert.equal(clock.dataset.secondsLeft, 0);
+});
+
+// A real timer that never stops keeps Node running, so the test step never ends.
+test("loading the script starts no real timer", () => {
+  const before = countRealTimers();
+
+  loadGameScript();
+
+  assert.equal(countRealTimers(), before);
 });
