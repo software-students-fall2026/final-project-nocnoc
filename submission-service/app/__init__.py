@@ -10,6 +10,8 @@ def create_app(config=None):
     app.config["CONTENT"] = content.load_content()
 
     app.add_url_rule("/health", view_func=check_health)
+    routes = import_module(".routes", package=__package__)
+    app.register_blueprint(routes.api)
 
     return app
 
