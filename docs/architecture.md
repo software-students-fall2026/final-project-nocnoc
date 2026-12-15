@@ -49,7 +49,7 @@ There is no password reset or change, because the game has no email: a forgotten
 
 The session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days after the player's last visit (`session.permanent` is set at sign-in, and Flask renews the cookie on every request). Flask signs it but keeps nothing on the server, so on its own it could not be taken back. That is why `login_required` looks up the player on every request and checks that the cookie's `session_token` matches: sign-out, a deleted player and a name registered again by someone else all end an old cookie at once.
 
-Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one exception is the Lounge upload, `POST /lounges`, which allows a 1 MB file. The one change a `GET` can cause is the shift timer running out (see Stages), which is the same result whoever asks.
+Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one exception is the Lounge upload, `POST /lounges`, which allows a 1 MB file. The one change a `GET` can cause is the end of a shift that is already over (see Stages), which is the same result whoever asks.
 
 An error page, such as 403, 404, 405, 413 or a crash (500), is `templates/error.html`: the game window with plain words in a `.message-box` and a link back to the game, never Flask's own page.
 
@@ -178,7 +178,9 @@ When a request arrives after `shift_ends_at`, game-web first stamps each unstamp
 
 The memo and the papers come in one response, but the memo is shown first. Starting a day fetches the batch and saves only its memo. Advancing from the memo fetches the same batch again and saves its papers. The same request always gives the same response, so the two match.
 
-Every change to a run is one conditional `update_one`. The filter holds the expected stage and, for a stamp, `your_stamp: null` on that paper. A double click or a second tab matches nothing the second time, so it cannot score a stamp twice, buy twice on one balance, or finish a story twice.
+Every change to a run is one conditional `update_one`. The filter holds the expected stage and, for a stamp, `your_stamp: null` on that paper. A double click or a second tab matches nothing the second time, so it cannot score a stamp twice, buy twice on one balance, or finish a story twice. The button that leaves a stage sends the day and stage it was shown on, and `POST /run/advance` ignores it once the run has moved on. So a double click on the report card does not skip the shop, and an old tab cannot skip a memo.
+
+`GET /run` shows the page for the run's stage. When the shift is over, it moves the run to `report` first, so a shift ends in one place however it ended.
 
 ### The mailbox
 
@@ -441,6 +443,7 @@ game-web/
     players.py             home page until the campus map (#37), profile, character, stats, reset story
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
+    report.py              what the report card says about the day
     endings.py             pick the ending
     shop.py                items and buying
     leaderboard.py

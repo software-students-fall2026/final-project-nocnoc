@@ -179,3 +179,12 @@ Decided by the supervisor for #38. Memo text uses `data-typewriter`; the printou
 
 ## 2026-12-15: The run keeps the day's memo
 Decided by Jason, for #21. Starting a day fetches the batch and saves only its memo in the run as `memo`. Advancing from the memo fetches the same batch again and saves the papers. The problem: the memo and the papers come in one response, but the docs fetched it only when the player leaves the memo, so there was no memo to show. Other option: fetch the memo on every page view, which adds no field but breaks the memo page whenever submission-service is down. Why: the memo page needs only the database, and the same request always gives the same response, so the memo and the papers match.
+
+## 2026-12-15: The report card counts innocent students, not students who didn't use AI
+Decided by Jason, with the group's permission to change gameplay, for #22. The report card says "It flagged 2 innocent students", and a student is innocent when the paper's `deserves_referral` is false. The problem: the docs said "2 students who didn't use AI", but on Day 1 the policy refers three papers with no AI: Dana's, Priya's and Tom's, who really went over the word limit. Other option: keep the wording and count three. Why: the daily table in `game-design.md` promises 2, and Tom was not wronged.
+
+## 2026-12-15: A button that leaves a stage says which day and stage it was on
+Decided by Jason, for #22. The memo, report card and shop send their day and stage with `POST /run/advance`, and the run moves only if it is still there. The problem: the report card and the shop share one route, so a double click on the report card would skip the shop, and a tab left open on an older day would skip today's memo. Other option: a route for each step, which stops the double click but not the old tab. Why: two hidden fields keep the one route the docs already name, and Lounges do the same with their phase and text number.
+
+## 2026-12-15: Day 0 does not explain each stamp yet
+Decided by Jason, with the group's permission to change gameplay, for #22. Day 0 plays like any other day. The problem: `game-design.md` says every stamp on Day 0 is explained, but no issue covers it. Other option: build it in #22. Why: it is new work outside the four issues in this pull request, so it gets its own issue.

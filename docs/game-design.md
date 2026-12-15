@@ -59,7 +59,7 @@ What the report card shows, with the story papers included.
 
 Day 5 depends on Gus: if you suspected him, his last paper is human. On Day 3 the detector starts hitting students who simply write formally. On Day 4 a new AI model arrives and the policy barely notices.
 
-Every report card shows the real numbers: "The policy caught 1 of 4 AI papers today. It flagged 2 students who didn't use AI."
+Every report card shows the real numbers: "The policy caught 1 of 4 AI papers today. It flagged 2 innocent students." Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
 
 ### Reading papers
 
