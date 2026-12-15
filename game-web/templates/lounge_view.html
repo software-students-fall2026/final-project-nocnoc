@@ -14,6 +14,9 @@
   <p>All done! Here are the final places.</p>
   {% else %}
   <h2>Text {{ text_number }} of {{ text_count }}</h2>
+  {% if seconds_left is not none %}
+  <p class="countdown">Time left: <span data-seconds-left="{{ seconds_left }}">{{ seconds_left }}</span> s</p>
+  {% endif %}
   <blockquote class="lounge-text">{{ text }}</blockquote>
   {% if answer %}
   <p>Written by: <strong>{{ answer }}</strong></p>

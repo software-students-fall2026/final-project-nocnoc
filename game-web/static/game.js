@@ -30,3 +30,15 @@ function hideErrorAfterSuccess(event) {
 document.addEventListener("htmx:responseError", showResponseError);
 document.addEventListener("htmx:sendError", showSendError);
 document.addEventListener("htmx:afterRequest", hideErrorAfterSuccess);
+
+// The server sends the seconds left with each redraw and reveals the answer itself,
+// so this count is only for show.
+function tickCountdowns() {
+  for (const clock of document.querySelectorAll("[data-seconds-left]")) {
+    const left = Math.max(0, Number(clock.dataset.secondsLeft) - 1);
+    clock.dataset.secondsLeft = left;
+    clock.textContent = left;
+  }
+}
+
+setInterval(tickCountdowns, 1000);

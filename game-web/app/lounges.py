@@ -1,3 +1,4 @@
+import math
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,7 @@ CODE_TRIES = 3
 UNSTARTED_TIME = timedelta(minutes=15)
 HOST_AWAY_TIME = timedelta(minutes=10)
 AFTER_FINISH_TIME = timedelta(minutes=5)
+GUESSING_TIME = timedelta(seconds=30)
 # The host's polling moves delete_after at most this often, not on every poll.
 PRESENCE_WRITE_GAP = timedelta(minutes=1)
 GUESS_LABELS = {"human": "Human", "ai": "AI"}
@@ -48,6 +50,7 @@ SUMMARY = {
     "text_number": 1,
     "players": 1,
     "version": 1,
+    "guessing_ends_at": 1,
     "texts.is_ai": 1,
 }
 # htmx stops polling when a response has this status, and swaps nothing on 204.
@@ -315,6 +318,9 @@ def build_view(lounge, username, text):
         "max_guests": MAX_GUESTS,
         "my_guess": GUESS_LABELS.get(my_guess),
         "cards": rank_cards(cards) if lounge["phase"] == "finished" else cards,
+        "seconds_left": (
+            count_seconds_left(lounge) if lounge["phase"] == "guessing" else None
+        ),
         **show_current_text(lounge, text),
     }
 
@@ -365,6 +371,8 @@ def advance_lounge(lounge, phase, text_number):
     }
     time_left = AFTER_FINISH_TIME if new_phase == "finished" else HOST_AWAY_TIME
     moved = {"phase": new_phase, "text_number": new_number}
+    if new_phase == "guessing":
+        moved["guessing_ends_at"] = now() + GUESSING_TIME
     change = {"$set": {**moved, "delete_after": now() + time_left}}
     result = lounges_collection().update_one(
         expected, change | {"$inc": {"version": 1}}
@@ -394,7 +402,41 @@ def record_guess(lounge, username, guess, number):
         "players.username": username,
     }
     change = {"$set": {f"players.$.guesses.{number}": guess}, "$inc": {"version": 1}}
-    lounges_collection().update_one(guessing_now, change)
+    if lounges_collection().update_one(guessing_now, change).matched_count == 1:
+        reveal_once_all_guessed(lounge["code"], number)
+
+
+def reveal_once_all_guessed(code, number):
+    """Read again after this guess, so the last of two guesses at once sees both."""
+    lounge = find_lounge(code)
+    if lounge is not None and all(
+        str(number) in guest["guesses"] for guest in lounge["players"]
+    ):
+        reveal(code, number)
+
+
+def reveal(code, number):
+    """Filtered on the text being guessed, so a second reveal changes nothing."""
+    guessing = {**still_open(code), "phase": "guessing", "text_number": number}
+    change = {"$set": {"phase": "revealed"}, "$inc": {"version": 1}}
+    lounges_collection().update_one(guessing, change)
+
+
+def count_seconds_left(lounge):
+    """MongoDB gives back a UTC time with no time zone attached."""
+    ends_at = lounge["guessing_ends_at"].replace(tzinfo=timezone.utc)
+
+    return max(0, math.ceil((ends_at - now()).total_seconds()))
+
+
+def reveal_when_time_is_up(lounge):
+    """Another request may have revealed it first, so read it again either way."""
+    if lounge["phase"] != "guessing" or count_seconds_left(lounge) > 0:
+        return lounge
+
+    reveal(lounge["code"], lounge["text_number"])
+
+    return find_lounge(lounge["code"]) or lounge
 
 
 def find_hosted_lounge(code):
@@ -438,7 +480,7 @@ def join():
 @blueprint.get("/lounges/<code>")
 @login_required
 def show_lounge(code):
-    lounge = find_lounge_for(code, session["username"])
+    lounge = reveal_when_time_is_up(find_lounge_for(code, session["username"]))
     keep_host_present(lounge, session["username"])
 
     return render_view(lounge, session["username"], "lounge.html")
@@ -450,6 +492,8 @@ def show_lounge_view(code):
     lounge = find_lounge(code)
     if lounge is None or not is_member(lounge, session["username"]):
         return render_template("lounge_closed.html"), STOP_POLLING
+
+    lounge = reveal_when_time_is_up(lounge)
 
     return answer_poll(lounge, session["username"], request.args.get("version"))
 
