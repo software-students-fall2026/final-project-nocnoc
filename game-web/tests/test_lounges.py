@@ -5,6 +5,7 @@ import pytest
 from werkzeug.exceptions import ServiceUnavailable
 
 from app.lounges import (
+    LOUNGE_ALREADY_OPEN,
     LOUNGE_CLOSED,
     LOUNGE_FULL,
     build_view,
@@ -13,6 +14,7 @@ from app.lounges import (
     create_lounge,
     explain_failed_join,
     find_lounge,
+    make_codes,
     read_text,
 )
 from tests.lounge_helpers import (
@@ -74,6 +76,7 @@ def test_a_lounge_keeps_its_texts_when_its_pack_is_deleted(app, client, sign_in)
     code = open_lounge_with(client, pack_id)
 
     client.post(f"/packs/{pack_id}/delete")
+    add_guests(app, code, 1)
     advance(client, code, "lobby", 1)
 
     assert packs_in_database(app).count_documents({}) == 0
@@ -98,11 +101,9 @@ def test_lounge_indexes_keep_codes_unique_and_delete_old_lounges(app, client, si
     assert indexes["delete_after_1"]["expireAfterSeconds"] == 0
 
 
-def test_two_lounges_get_different_codes(client, sign_in):
-    sign_in("mei-chen")
-    pack_id = save_pack(client)
-
-    codes = {open_lounge_with(client, pack_id) for _ in range(20)}
+def test_two_lounges_get_different_codes(app):
+    with app.app_context():
+        codes = {create_lounge(f"host-{i}", PACK, make_codes()) for i in range(20)}
 
     assert len(codes) == 20
 
@@ -126,23 +127,51 @@ def test_when_every_code_is_in_use_the_host_is_asked_to_try_again(app):
             create_lounge("kai-lee", PACK, ["11111111", "11111111", "11111111"])
 
 
-def test_opening_a_lounge_closes_the_hosts_other_lounge(app, client, sign_in):
-    sign_in("kai-lee")
-    other_host = open_lounge(client)
+def test_a_host_closes_their_lounge_before_hosting_another(app, client, sign_in):
     sign_in("mei-chen")
-    first = open_lounge(client)
+    pack_id = save_pack(client)
+    first = open_lounge_with(client, pack_id)
 
-    second = open_lounge(client)
+    response = client.post("/lounges", data={"pack": pack_id})
+
+    assert response.status_code == 400
+    assert LOUNGE_ALREADY_OPEN in response.text
+    assert "disabled>Host</button>" in response.text
+    assert lounges_in_database(app).count_documents({}) == 1
+    with app.app_context():
+        assert find_lounge(first) is not None
+
+
+def test_a_host_can_host_again_while_guests_read_the_last_scores(app, client, sign_in):
+    sign_in("mei-chen")
+    pack_id = save_pack(client)
+    first = open_lounge_with(client, pack_id)
+    set_lounge(app, first, phase="finished")
+
+    second = open_lounge_with(client, pack_id)
 
     with app.app_context():
-        assert find_lounge(first) is None
+        assert find_lounge(first)["phase"] == "finished"
         assert find_lounge(second) is not None
-        assert find_lounge(other_host) is not None
 
 
-def test_a_text_with_markup_is_shown_as_plain_text(client, sign_in):
+def test_a_second_lounge_from_a_double_click_closes_the_first(app):
+    """Two Host clicks at once both pass the check, and the newer Lounge wins."""
+    with app.app_context():
+        create_lounge("kai-lee", PACK, ["33333333"])
+        create_lounge("mei-chen", PACK, ["11111111"])
+
+        create_lounge("mei-chen", PACK, ["22222222"])
+
+        assert find_lounge("11111111") is None
+        assert find_lounge("22222222") is not None
+        assert find_lounge("33333333") is not None
+
+
+def test_a_text_with_markup_is_shown_as_plain_text(app, client, sign_in):
     sign_in("mei-chen")
     code = open_lounge(client, [{"text": "<script>alert(1)</script>", "answer": "ai"}])
+    add_guests(app, code, 1)
 
     advance(client, code, "lobby", 1)
 
@@ -151,10 +180,79 @@ def test_a_text_with_markup_is_shown_as_plain_text(client, sign_in):
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
 
 
+def test_peer_review_shows_the_lounge_the_host_is_in(client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+
+    page = client.get("/lounges").text
+
+    assert '<span class="title-text">Your Lounge</span>' in page
+    assert f"<p><b>{code[:4]} {code[4:]}</b> &middot; Database essays</p>" in page
+    assert (
+        f'<a class="button" href="/lounges/{code}" data-default="true">Go back</a>'
+        in page
+    )
+    assert "Close it to host another." in page
+    assert "disabled>Host</button>" in page
+
+
+def test_a_player_who_hosts_one_and_sits_in_another_goes_back_to_theirs(
+    client, sign_in
+):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    sign_in("kai-lee")
+    join(client, code)
+    open_lounge(client)
+
+    page = client.get("/lounges").text
+
+    assert (
+        f'<a class="button" href="/lounges/{code}" data-default="true">Go back</a>'
+        not in page
+    )
+    assert "Close it to host another." in page
+
+
+def test_a_guest_sees_the_lounge_they_sit_in(client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    sign_in("kai-lee")
+    join(client, code)
+    save_pack(client)
+
+    page = client.get("/lounges").text
+
+    assert (
+        f'<a class="button" href="/lounges/{code}" data-default="true">Go back</a>'
+        in page
+    )
+    assert "Close it to host another." not in page
+    assert '<button type="submit" data-default="true">Host</button>' in page
+
+
+def test_a_finished_lounge_is_not_shown_to_go_back_to(app, client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+    set_lounge(app, code, phase="finished")
+
+    assert "Your Lounge" not in client.get("/lounges").text
+
+
+def test_a_lounge_reads_its_members_through_an_index(app, client, sign_in):
+    sign_in("mei-chen")
+    open_lounge(client)
+
+    indexes = lounges_in_database(app).index_information()
+
+    assert "host_username_1" in indexes
+    assert "players.username_1" in indexes
+
+
 def test_home_page_links_to_peer_review(client, sign_in):
     sign_in("mei-chen")
 
-    assert '<a href="/lounges">Peer Review</a>' in client.get("/").text
+    assert '<a class="button menu-item" href="/lounges">' in client.get("/").text
 
 
 def test_the_faculty_lounge_has_the_join_and_pack_forms(client, sign_in):
@@ -180,12 +278,13 @@ def test_expired_lounge_is_gone_before_mongodb_deletes_it(app, client, sign_in):
 # Joining and polling (#40)
 
 
-def test_guest_joins_with_the_code_even_with_a_space_in_it(app, client, sign_in):
+@pytest.mark.parametrize("between", [" ", "-", ""])
+def test_guest_joins_with_the_code_however_it_is_split(app, client, sign_in, between):
     sign_in("mei-chen")
     code = open_lounge(client)
     sign_in("kai-lee")
 
-    response = join(client, f" {code[:4]} {code[4:]} ")
+    response = join(client, f" {code[:4]}{between}{code[4:]} ")
 
     assert response.headers["Location"] == f"/lounges/{code}"
     assert stored_lounge(app, code)["players"] == [
@@ -299,7 +398,9 @@ def test_joining_does_not_keep_a_lounge_open(app, client, sign_in):
     assert stored_lounge(app, code)["delete_after"] == before
 
 
-def test_only_the_host_and_guests_can_see_a_lounge(client, sign_in):
+def test_a_stranger_with_the_link_is_asked_to_join_and_sees_only_the_pack(
+    client, sign_in
+):
     sign_in("mei-chen")
     code = open_lounge(client)
     sign_in("stranger")
@@ -307,9 +408,17 @@ def test_only_the_host_and_guests_can_see_a_lounge(client, sign_in):
     page = client.get(f"/lounges/{code}")
     view = client.get(f"/lounges/{code}/view")
 
-    assert page.status_code == 404
+    assert page.status_code == 200
+    assert f"<p>Join Lounge {code[:4]} {code[4:]}?</p>" in page.text
+    assert "Database essays. 2 texts. Normal." in page.text
+    assert (
+        '<form class="row" data-align="end" method="post" action="/lounges/join">'
+        in page.text
+    )
+    assert f'<input type="hidden" name="code" value="{code}">' in page.text
+    assert TEXTS[0]["text"] not in page.text
     assert view.status_code == 286
-    assert "This Lounge has closed." in view.text
+    assert "Lounge closed." in view.text
     assert code not in view.text
 
 
@@ -322,7 +431,7 @@ def test_polling_stops_when_the_lounge_is_gone(app, client, sign_in):
 
     assert response.status_code == 286
     assert "hx-trigger" not in response.text
-    assert "This Lounge has closed." in response.text
+    assert "Lounge closed." in response.text
 
 
 def test_the_screen_asks_every_two_seconds_and_says_what_it_shows(client, sign_in):
@@ -461,16 +570,16 @@ def test_no_answer_or_guess_is_in_the_page_before_the_reveal(client, sign_in):
         pages.append(client.get(f"/lounges/{code}/view", query_string=seen).text)
 
     for page in pages:
-        assert "Written by" not in page
+        assert 'class="verdict"' not in page
         assert "<strong>AI</strong>" not in page
         assert "verdict" not in page
         assert ", right" not in page
         assert ", wrong" not in page
     for page in pages[1:]:
         assert card("kai-lee", 0, "Guessed") in page
-    assert "You picked: AI" in pages[1]
+    assert "Your pick: AI" in pages[1]
     assert 'data-answer="ai" aria-pressed="true"' in pages[1]
-    assert "You picked" not in pages[3]
+    assert "Your pick" not in pages[3]
     for page in [lobby, *pages[3:]]:
         assert 'aria-pressed="true"' not in page
     assert "Certainly, here it is." not in lobby
@@ -488,8 +597,7 @@ def test_the_buttons_stay_still_while_the_screen_refreshes(
 
     assert '<form id="step-lobby-1" hx-preserve="true"' in lobby
     assert '<form id="step-guessing-1" hx-preserve="true"' in host_guessing
-    assert '<form id="close-lounge" hx-preserve="true"' in host_guessing
-    assert '<form id="guess-1" hx-preserve="true"' in guest_guessing
+    assert '<form id="guess-1-none" hx-preserve="true"' in guest_guessing
 
 
 @pytest.mark.parametrize("phase", ["lobby", "guessing", "finished"])
@@ -498,6 +606,7 @@ def test_the_answer_is_not_handed_to_the_page_before_the_reveal(
 ):
     sign_in("mei-chen")
     code = open_lounge(client)
+    add_guests(app, code, 1)
     advance(client, code, "lobby", 1)
     set_lounge(app, code, phase=phase)
 
@@ -564,6 +673,7 @@ def test_a_lounge_deleted_between_two_reads_says_it_has_closed(
     """The page reads the Lounge, then its text. The Lounge goes in between."""
     sign_in("mei-chen")
     code = open_lounge(client)
+    add_guests(app, code, 1)
     advance(client, code, "lobby", 1)
     real_read_text = read_text
 

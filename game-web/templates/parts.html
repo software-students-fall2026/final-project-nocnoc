@@ -27,18 +27,15 @@
 </li>
 {% endmacro %}
 
-{# The host's buttons send the step they were shown, so a second click does nothing. #}
-{% macro step_button(code, phase, text_number, label) %}
-<form id="step-{{ phase }}-{{ text_number }}" hx-preserve="true" method="post" action="{{ url_for('lounges.advance', code=code) }}">
+{#
+  The host's buttons send the step they were shown, so a second click does nothing.
+  A button waiting for something has its own id, so a poll swaps it once it can go.
+#}
+{% macro step_button(code, phase, text_number, label, waiting=false) %}
+<form id="step-{{ phase }}-{{ text_number }}{{ '-waiting' if waiting }}" hx-preserve="true" method="post" action="{{ url_for('lounges.advance', code=code) }}">
   <input type="hidden" name="phase" value="{{ phase }}">
   <input type="hidden" name="text_number" value="{{ text_number }}">
-  <button type="submit" data-default="true">{{ label }}</button>
-</form>
-{% endmacro %}
-
-{% macro close_button(code) %}
-<form id="close-lounge" hx-preserve="true" method="post" action="{{ url_for('lounges.close', code=code) }}">
-  <button type="submit">Close Lounge</button>
+  <button type="submit" data-default="true"{% if waiting %} disabled{% endif %}>{{ label }}</button>
 </form>
 {% endmacro %}
 

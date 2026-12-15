@@ -26,6 +26,7 @@ from tests.lounge_helpers import (
     guess,
     card,
     play_both_texts,
+    add_guests,
 )
 
 # The host's controls, closing and the cards (#41, #61)
@@ -103,9 +104,9 @@ def test_the_reveal_turns_every_card_over(client, sign_in, lounge_with_two_guest
 
     page = client.get(f"/lounges/{code}").text
 
-    assert "Written by: <strong>AI</strong>" in page
+    assert '<p class="verdict" data-answer="ai">AI</p>' in page
     assert card("kai-lee", 2, "AI, right") in page
-    assert card("lena-park", 0, "No guess, wrong") in page
+    assert card("lena-park", 0, "No pick") in page
 
 
 def test_finishing_ranks_the_guests(client, sign_in, lounge_with_two_guests):
@@ -164,7 +165,10 @@ def test_the_host_does_not_guess(client, lounge_with_two_guests):
     response = guess(client, code, "ai")
 
     assert response.status_code == 403
-    assert "Who wrote this?" not in client.get(f"/lounges/{code}").text
+    assert (
+        '<span class="title-text">Guess</span>'
+        not in client.get(f"/lounges/{code}").text
+    )
 
 
 def test_a_guess_must_be_one_of_the_answers(
@@ -232,13 +236,13 @@ def test_a_guest_can_change_their_mind_before_the_reveal(
     guess(client, code, "human")
 
     assert stored_lounge(app, code)["players"][0]["guesses"] == {"1": "human"}
-    assert "You picked: Human" in client.get(f"/lounges/{code}").text
+    assert "Your pick: Human" in client.get(f"/lounges/{code}").text
 
 
 def test_the_host_is_told_to_press_start(client, lounge_with_two_guests):
     page = client.get(f"/lounges/{lounge_with_two_guests}").text
 
-    assert "Press Start when everyone is here. Guests: 2 of 10." in page
+    assert "Start when everyone is in." in page
     assert "Waiting for the host" not in page
 
 
@@ -252,7 +256,210 @@ def test_the_host_closes_the_lounge(client, sign_in, lounge_with_two_guests):
     assert client.get(f"/lounges/{code}").status_code == 404
     poll = client.get(f"/lounges/{code}/view")
     assert poll.status_code == 286
-    assert "This Lounge has closed." in poll.text
+    assert "Lounge closed." in poll.text
+
+
+def test_the_x_asks_the_host_before_closing_for_everyone(
+    client, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    shown = f"{code[:4]} {code[4:]}"
+
+    lobby = client.get(f"/lounges/{code}").text
+    question = client.get(f"/lounges/{code}/leave").text
+
+    assert f'href="/lounges/{code}/leave" aria-label="Close"' in lobby
+    assert "close-lounge" not in lobby
+    assert f"<p>Close Lounge {shown} for everyone?</p>" in question
+    assert f'method="post" action="/lounges/{code}/close">' in question
+    assert '<button type="submit" data-default="true">Close</button>' in question
+    assert f'<a class="button" href="/lounges/{code}">Back</a>' in question
+
+
+def test_the_x_asks_a_guest_before_leaving(client, sign_in, lounge_with_two_guests):
+    code = lounge_with_two_guests
+    sign_in("kai-lee")
+
+    lobby = client.get(f"/lounges/{code}").text
+    question = client.get(f"/lounges/{code}/leave").text
+
+    assert f'href="/lounges/{code}/leave" aria-label="Leave"' in lobby
+    assert f"<p>Leave Lounge {code[:4]} {code[4:]}?</p>" in question
+    assert "You lose your seat and score." in question
+    assert f'method="post" action="/lounges/{code}/leave">' in question
+
+
+def test_a_guest_leaves_and_gives_up_their_seat(
+    app, client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    version = stored_lounge(app, code)["version"]
+    sign_in("kai-lee")
+
+    response = client.post(f"/lounges/{code}/leave")
+
+    assert response.headers["Location"] == "/lounges"
+    assert [guest["username"] for guest in stored_lounge(app, code)["players"]] == [
+        "lena-park"
+    ]
+    assert stored_lounge(app, code)["version"] == version + 1
+    assert "Join Lounge" in client.get(f"/lounges/{code}").text
+
+
+def test_the_answer_shows_once_the_last_guest_who_has_not_picked_leaves(
+    app, client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    advance(client, code, "lobby", 1)
+    sign_in("kai-lee")
+    guess(client, code, "human")
+    sign_in("lena-park")
+
+    client.post(f"/lounges/{code}/leave")
+
+    assert stored_lounge(app, code)["phase"] == "revealed"
+
+
+def test_the_host_cannot_leave_without_closing(app, client, lounge_with_two_guests):
+    code = lounge_with_two_guests
+
+    assert client.post(f"/lounges/{code}/leave").status_code == 403
+    assert len(stored_lounge(app, code)["players"]) == 2
+
+
+def test_no_one_leaves_a_finished_lounge(app, client, sign_in, lounge_with_two_guests):
+    code = lounge_with_two_guests
+    set_lounge(app, code, phase="finished")
+    sign_in("kai-lee")
+
+    client.post(f"/lounges/{code}/leave")
+
+    assert len(stored_lounge(app, code)["players"]) == 2
+
+
+def test_start_waits_until_a_guest_is_in(app, client, sign_in):
+    sign_in("mei-chen")
+    code = open_lounge(client)
+
+    empty = client.get(f"/lounges/{code}").text
+    advance(client, code, "lobby", 1)
+
+    assert stored_lounge(app, code)["phase"] == "lobby"
+    assert '<form id="step-lobby-1-waiting" hx-preserve="true"' in empty
+    assert '<button type="submit" data-default="true" disabled>Start</button>' in empty
+    sign_in("kai-lee")
+    join(client, code)
+    sign_in("mei-chen")
+    assert "disabled>Start" not in client.get(f"/lounges/{code}").text
+
+
+def test_the_rules_say_what_mixed_means_and_that_a_pick_can_change(
+    client, lounge_with_two_guests
+):
+    lobby = client.get(f"/lounges/{lounge_with_two_guests}").text
+
+    assert "<li>Pick Human, Mixed or AI. Mixed is a person and AI.</li>" in lobby
+    assert "<li>Change your pick until the answer shows.</li>" in lobby
+    assert "<li>The answer shows when time is up or everyone has picked.</li>" in lobby
+
+
+def test_a_pick_redraws_only_the_part_that_changes(
+    client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    advance(client, code, "lobby", 1)
+    sign_in("kai-lee")
+
+    before = client.get(f"/lounges/{code}").text
+    guess(client, code, "mixed")
+    after = client.get(f"/lounges/{code}").text
+
+    action = f"/lounges/{code}/guess"
+    assert (
+        f'hx-post="{action}" hx-target="#lounge-view" hx-select="#lounge-view"'
+        in before
+    )
+    assert 'hx-sync="#lounge-view:replace"' in before
+    assert '<form id="guess-1-none" hx-preserve="true"' in before
+    assert '<form id="guess-1-mixed" hx-preserve="true"' in after
+
+
+HTMX = {"HX-Request": "true"}
+
+
+def htmx_guess(client, code, choice, text_number):
+    data = {"guess": choice, "text_number": text_number}
+    return client.post(
+        f"/lounges/{code}/guess", data=data, headers=HTMX, follow_redirects=True
+    )
+
+
+def test_a_pick_while_the_text_is_up_answers_with_the_view(
+    client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    advance(client, code, "lobby", 1)
+    sign_in("kai-lee")
+
+    response = htmx_guess(client, code, "mixed", 1)
+
+    assert response.status_code == 200
+    assert response.text.lstrip().startswith('<div id="lounge-view"')
+    assert "<p>Your pick: Mixed</p>" in response.text
+    assert guess(client, code, "ai").headers["Location"] == f"/lounges/{code}"
+
+
+def test_a_pick_after_the_host_moved_on_loads_the_new_text(
+    app, client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    advance(client, code, "lobby", 1)
+    advance(client, code, "guessing", 1)
+    advance(client, code, "revealed", 1)
+    sign_in("kai-lee")
+
+    response = htmx_guess(client, code, "human", 1)
+
+    assert response.status_code == 204
+    assert response.headers["HX-Refresh"] == "true"
+    assert stored_lounge(app, code)["players"][0]["guesses"] == {}
+
+
+def test_a_pick_after_the_last_text_loads_the_scores(
+    client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    play_both_texts(client, sign_in, code)
+    advance(client, code, "revealed", 2)
+    sign_in("lena-park")
+
+    response = htmx_guess(client, code, "human", 2)
+
+    assert response.status_code == 286
+    assert response.headers["HX-Refresh"] == "true"
+
+
+def test_start_does_nothing_if_the_last_guest_left_after_it_was_read(
+    app, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    with app.app_context():
+        read_before_they_left = find_lounge(code)
+        set_lounge(app, code, players=[])
+        advance_lounge(read_before_they_left)
+
+    assert stored_lounge(app, code)["phase"] == "lobby"
+
+
+def test_a_stranger_can_neither_ask_to_leave_nor_leave(
+    app, client, sign_in, lounge_with_two_guests
+):
+    code = lounge_with_two_guests
+    sign_in("gus-moreno")
+
+    assert client.get(f"/lounges/{code}/leave").status_code == 404
+    assert client.post(f"/lounges/{code}/leave").status_code == 404
+    assert len(stored_lounge(app, code)["players"]) == 2
 
 
 def test_a_guest_cannot_close_the_lounge(app, client, sign_in, lounge_with_two_guests):
@@ -451,7 +658,7 @@ def test_the_answer_is_revealed_when_the_time_is_up(
 
     assert stored_lounge(app, code)["phase"] == "revealed"
     assert response.status_code == 200
-    assert "Written by: <strong>Human</strong>" in response.text
+    assert '<p class="verdict" data-answer="human">Human</p>' in response.text
     assert "data-seconds-left" not in response.text
 
 
@@ -477,7 +684,7 @@ def test_opening_the_page_after_the_time_is_up_shows_the_answer(
 
     page = client.get(f"/lounges/{code}").text
 
-    assert "Written by: <strong>Human</strong>" in page
+    assert '<p class="verdict" data-answer="human">Human</p>' in page
 
 
 def test_a_late_reveal_does_not_undo_a_later_step(
@@ -754,10 +961,11 @@ def test_the_final_screen_lists_each_text_and_how_many_got_it(
     assert page.count("1 of 2 right") == 2
 
 
-def test_the_recap_shortens_a_long_text_to_one_line(client, sign_in):
+def test_the_recap_shortens_a_long_text_to_one_line(app, client, sign_in):
     sign_in("mei-chen")
     long_text = "word " * 30 + "\n\nend"
     code = open_lounge(client, [{"text": long_text, "answer": "human"}])
+    add_guests(app, code, 1)
     advance(client, code, "lobby", 1)
     advance(client, code, "guessing", 1)
 

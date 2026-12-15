@@ -3,39 +3,37 @@
 <div id="lounge-view" class="live" hx-get="{{ url_for('lounges.show_lounge_view', code=code) }}" hx-trigger="every 2s" hx-vals='{"version": "{{ version }}", "page": "{{ page }}"}' hx-swap="outerHTML">
   {% if phase == "lobby" %}
   {% call parts.window("Lounge", "code") %}
-  <p>Code:</p>
+  <p>Code</p>
   <p class="led" data-color="green">{{ code_shown }}</p>
   {% if is_host %}
   <div class="row">
-    {{ parts.step_button(code, phase, text_number, "Start") }}
-    {{ parts.close_button(code) }}
+    {{ parts.step_button(code, phase, text_number, "Start", waiting=waiting_for_guests) }}
   </div>
-  <p class="field">Press Start when everyone is here. Guests: {{ guest_count }} of {{ max_guests }}.</p>
+  <p class="note">Start when everyone is in.</p>
   {% else %}
-  <p class="hint">Waiting for the host. Guests: {{ guest_count }} of {{ max_guests }}.</p>
+  <p class="hint">Waiting for the host.</p>
   {% endif %}
   {% endcall %}
 
   {% else %}
   {% call parts.window("Clock", "clock") %}
   {% if phase == "guessing" %}
-  <div class="clock" data-seconds-left="{{ seconds_left }}">
+  <div class="countdown" data-seconds-left="{{ seconds_left }}">
     <span class="led" role="timer" data-clock-face="true">{{ clock }}</span>
     <progress max="{{ seconds_in_all }}" value="{{ seconds_left }}">{{ seconds_left }} seconds left</progress>
   </div>
   {% else %}
-  <div class="clock">
+  <div class="countdown">
     <span class="led">-:--</span>
     <progress max="1" value="0">Time is up</progress>
   </div>
   {% endif %}
-  <p>Text {{ text_number }} of {{ text_count }}</p>
   {% endcall %}
 
   {% if phase == "revealed" %}
-  {% call parts.window("The answer", "actions") %}
+  {% call parts.window("Answer", "actions") %}
   <p class="verdict" data-answer="{{ answer }}">{{ answers[answer] }}</p>
-  <p>Written by: <strong>{{ answers[answer] }}</strong>{% if answer == "mixed" %}. A person and AI both wrote it.{% endif %}</p>
+  {% if answer == "mixed" %}<p>Person and AI.</p>{% endif %}
   {% if is_host %}
   <div class="row">
     {% if not is_last_text %}
@@ -43,7 +41,6 @@
     {% else %}
     {{ parts.step_button(code, phase, text_number, "Scores") }}
     {% endif %}
-    {{ parts.close_button(code) }}
   </div>
   {% else %}
   <p class="hint">Waiting for the host.</p>
@@ -56,14 +53,13 @@
     {{ parts.step_button(code, phase, text_number, "Show answer") }}
     {{ parts.time_button(code, "more", text_number, "More time") }}
     {{ parts.time_button(code, "less", text_number, "Less time") }}
-    {{ parts.close_button(code) }}
   </div>
-  <p>More time adds 10 seconds. Less time leaves 10 seconds.</p>
+  <p class="note">More: +10 s. Less: 10 s left.</p>
   {% endcall %}
 
   {% else %}
-  {% call parts.window("Who wrote this?", "actions") %}
-  <form id="guess-{{ text_number }}" hx-preserve="true" method="post" action="{{ url_for('lounges.make_guess', code=code) }}">
+  {% call parts.window("Guess", "actions") %}
+  <form id="guess-{{ text_number }}-{{ my_guess or 'none' }}" hx-preserve="true" method="post" action="{{ url_for('lounges.make_guess', code=code) }}" hx-post="{{ url_for('lounges.make_guess', code=code) }}" hx-target="#lounge-view" hx-select="#lounge-view" hx-swap="outerHTML" hx-sync="#lounge-view:replace">
     <input type="hidden" name="text_number" value="{{ text_number }}">
     <div class="stamps">
       {% for value, label in answers.items() %}
@@ -72,15 +68,15 @@
     </div>
   </form>
   {% if my_guess %}
-  <p>You picked: {{ answers[my_guess] }}. You can change it.</p>
+  <p>Your pick: {{ answers[my_guess] }}</p>
   {% else %}
-  <p>Pick one before time runs out.</p>
+  <p>Pick one.</p>
   {% endif %}
   {% endcall %}
   {% endif %}
   {% endif %}
 
-  {% call parts.window("Guests: " ~ guest_count ~ " of " ~ max_guests, "table") %}
+  {% call parts.window("Guests " ~ guest_count ~ "/" ~ max_guests, "table") %}
   <div class="felt">
     <ul class="lounge-cards">
       {% for card in cards %}

@@ -20,10 +20,13 @@ from app.clock import count_seconds_left, now
 from app.login import DATABASE, login_required, players_collection
 from app.packs import (
     ANSWER_LABELS,
+    MAX_PACK_REQUEST_BYTES,
+    MAX_PACKS_EACH,
     PACES,
     count_texts,
     find_pack,
-    render_faculty_lounge,
+    keep_pack_file,
+    list_packs,
 )
 
 MAX_GUESTS = 10
@@ -68,10 +71,11 @@ NO_FREE_CODE = 503
 # htmx loads the whole page again when a response carries this header.
 RELOAD = {"HX-Refresh": "true"}
 
-NO_SUCH_PACK = "That pack is gone."
-NO_SUCH_LOUNGE = "No Lounge has that code."
-LOUNGE_FULL = f"That Lounge is full. It has {MAX_GUESTS} guests."
-LOUNGE_CLOSED = "This Lounge has closed."
+NO_SUCH_PACK = "Pack not found."
+NO_SUCH_LOUNGE = "No Lounge with that code."
+LOUNGE_FULL = "Lounge full."
+LOUNGE_CLOSED = "Lounge closed."
+LOUNGE_ALREADY_OPEN = "Close your Lounge first."
 
 blueprint = Blueprint("lounges", __name__)
 
@@ -118,7 +122,9 @@ def create_lounge(host_username, pack, codes):
     lounges = lounges_collection()
     lounges.create_index("code", unique=True)
     lounges.create_index("delete_after", expireAfterSeconds=0)
-    close_lounges({"host_username": host_username})
+    lounges.create_index("host_username")
+    lounges.create_index("players.username")
+    close_lounges({"host_username": host_username, "phase": {"$ne": "finished"}})
     for code in codes:
         try:
             lounges.insert_one(new_lounge(code, host_username, pack))
@@ -137,6 +143,46 @@ def close_lounges(which):
 def find_lounge(code):
     """MongoDB deletes closed Lounges up to a minute late, so skip them here too."""
     return lounges_collection().find_one(still_open(code), SUMMARY)
+
+
+def find_my_lounge(username):
+    """The Lounge this player hosts, or else one they sit in, while it is on."""
+    on = {"phase": {"$ne": "finished"}, "delete_after": {"$gt": now()}}
+    lounges = lounges_collection()
+    hosted = lounges.find_one({**on, "host_username": username}, SUMMARY)
+
+    return hosted or lounges.find_one({**on, "players.username": username}, SUMMARY)
+
+
+def is_hosting(username):
+    lounge = find_my_lounge(username)
+
+    return lounge is not None and lounge["host_username"] == username
+
+
+def describe_my_lounge(username):
+    lounge = find_my_lounge(username)
+    if lounge is None:
+        return None
+
+    return {**describe_lounge(lounge), "is_host": username == lounge["host_username"]}
+
+
+def render_faculty_lounge(status=200, **messages):
+    """The Peer Review page: the player's packs, and the Lounge they are in."""
+    packs = list_packs(session["username"])
+    my_lounge = describe_my_lounge(session["username"])
+    page = render_template(
+        "lounges.html",
+        packs=packs,
+        pack_count=len(packs),
+        max_packs=MAX_PACKS_EACH,
+        my_lounge=my_lounge,
+        hosting=bool(my_lounge and my_lounge["is_host"]),
+        **messages,
+    )
+
+    return page, status
 
 
 def read_texts(code, which):
@@ -164,7 +210,10 @@ def is_member(lounge, username):
 
 
 def find_lounge_for(code, username):
-    lounge = find_lounge(code)
+    return check_member(find_lounge(code), username)
+
+
+def check_member(lounge, username):
     if lounge is None or not is_member(lounge, username):
         say_lounge_closed()
 
@@ -174,6 +223,87 @@ def find_lounge_for(code, username):
 def say_lounge_closed():
     page = render_template("error.html", message=LOUNGE_CLOSED)
     abort(make_response(page, 404))
+
+
+def offer_to_join(lounge, username):
+    """A link to a Lounge that is on asks a player who is not in it yet."""
+    if lounge is None or lounge["phase"] == "finished" or is_member(lounge, username):
+        return None
+
+    shown = describe_lounge(lounge)
+
+    return render_template(
+        "ask.html",
+        title="Join",
+        question=f"Join Lounge {shown['code_shown']}?",
+        detail=f"{shown['pack_name']}. {shown['size']}. {shown['pace']}.",
+        action=url_for("lounges.join"),
+        fields={"code": lounge["code"]},
+        back=url_for("lounges.show_lounges"),
+    )
+
+
+def explain_cannot_host(pack, username):
+    if pack is None:
+        return NO_SUCH_PACK
+    if is_hosting(username):
+        return LOUNGE_ALREADY_OPEN
+
+    return None
+
+
+def draw_lounge(lounge, username):
+    lounge = reveal_when_time_is_up(check_member(lounge, username))
+    keep_host_present(lounge, username)
+
+    return render_template("lounge.html", **build_page(lounge, username))
+
+
+def ask_before_going(lounge, username):
+    if username == lounge["host_username"]:
+        return ask_to_close(lounge)
+
+    return ask_to_leave(lounge)
+
+
+def ask_to_close(lounge):
+    """The host's × ends the Lounge for everyone, so it asks first."""
+    code = lounge["code"]
+
+    return {
+        "title": "Close",
+        "question": f"Close Lounge {show_code(code)} for everyone?",
+        "action": url_for("lounges.close", code=code),
+        "back": url_for("lounges.show_lounge", code=code),
+    }
+
+
+def ask_to_leave(lounge):
+    """A guest's × gives up their seat, so it asks first."""
+    code = lounge["code"]
+
+    return {
+        "title": "Leave",
+        "question": f"Leave Lounge {show_code(code)}?",
+        "detail": "You lose your seat and score.",
+        "action": url_for("lounges.leave", code=code),
+        "back": url_for("lounges.show_lounge", code=code),
+    }
+
+
+def leave_lounge(lounge, username):
+    """A guest who leaves no longer holds up the answer."""
+    if username == lounge["host_username"]:
+        abort(403)
+
+    remove_guest(lounge["code"], username)
+    reveal_once_all_guessed(lounge["code"], lounge["text_number"])
+
+
+def remove_guest(code, username):
+    seated = {**still_open(code), "phase": {"$ne": "finished"}}
+    change = {"$pull": {"players": {"username": username}}, "$inc": {"version": 1}}
+    lounges_collection().update_one(seated, change)
 
 
 def join_lounge(code, username):
@@ -251,7 +381,7 @@ def describe_card(phase, guess, answer):
         return ("guessed", "Guessed") if guess else ("waiting", "Waiting")
     if phase == "revealed":
         verdict = "right" if guess == answer else "wrong"
-        return verdict, f"{ANSWER_LABELS.get(guess, 'No guess')}, {verdict}"
+        return verdict, f"{ANSWER_LABELS[guess]}, {verdict}" if guess else "No pick"
 
     return "seated", ""
 
@@ -316,13 +446,15 @@ def name_page(lounge):
     return lounge["phase"]
 
 
-def describe_lounge(lounge):
+def show_code(code):
     """The code is shown in two halves, which are easier to read out."""
-    code = lounge["code"]
+    return f"{code[:CODE_LENGTH // 2]} {code[CODE_LENGTH // 2:]}"
 
+
+def describe_lounge(lounge):
     return {
-        "code": code,
-        "code_shown": f"{code[:CODE_LENGTH // 2]} {code[CODE_LENGTH // 2:]}",
+        "code": lounge["code"],
+        "code_shown": show_code(lounge["code"]),
         "pack_name": lounge["pack_name"],
         "pace": PACES[lounge["pace"]]["label"],
         "phase": lounge["phase"],
@@ -378,6 +510,7 @@ def build_view(lounge, username):
         "is_host": username == lounge["host_username"],
         "cards": cards,
         "guest_count": len(cards),
+        "waiting_for_guests": not cards,
         "table_note": note_table(lounge["phase"], cards),
         **show_clock(lounge),
         **show_my_guess(lounge, username),
@@ -409,6 +542,7 @@ def build_recap(lounge, texts):
 def build_page(lounge, username):
     """Add what a poll never redraws: the text on screen, or the recap at the end."""
     view = build_view(lounge, username)
+    view = {**view, "way_out": "Close" if view["is_host"] else "Leave"}
     if lounge["phase"] in PLAYING:
         return {**view, "text": read_text(lounge["code"], lounge["text_number"])}
     if lounge["phase"] == "finished":
@@ -456,11 +590,21 @@ def advance_from(lounge, seen_step):
         advance_lounge(lounge)
 
 
+def expect_step(lounge):
+    """The step that was read, and for Start a guest, so one leaving cannot slip by."""
+    phase, number = lounge["phase"], lounge["text_number"]
+    expected = {**still_open(lounge["code"]), "phase": phase, "text_number": number}
+    if phase == "lobby":
+        return {**expected, "players.0": {"$exists": True}}
+
+    return expected
+
+
 def advance_lounge(lounge):
     """Filtered on the step that was read, so two clicks at once move one step."""
     phase, number = lounge["phase"], lounge["text_number"]
     new_phase, new_number = next_step(phase, number, len(lounge["texts"]))
-    expected = {**still_open(lounge["code"]), "phase": phase, "text_number": number}
+    expected = expect_step(lounge)
     time_left = AFTER_FINISH_TIME if new_phase == "finished" else HOST_AWAY_TIME
     moved = {"phase": new_phase, "text_number": new_number}
     if new_phase == "guessing":
@@ -543,6 +687,25 @@ def move_deadline(lounge, when, ends_at):
     lounges_collection().update_one({**text_up, **when}, change)
 
 
+def read_guess(lounge, username):
+    choice = request.form.get("guess")
+    text_number = request.form.get("text_number", "")
+    if username == lounge["host_username"]:
+        abort(403)
+    if choice not in ANSWER_LABELS or not TEXT_NUMBER.fullmatch(text_number):
+        abort(400)
+
+    return choice, int(text_number)
+
+
+def page_after_guess(code, text_number):
+    """htmx keeps only the view, so ask as a poll does: a moved page loads again."""
+    if request.headers.get("HX-Request"):
+        return url_for("lounges.show_lounge_view", code=code, page=text_number)
+
+    return url_for("lounges.show_lounge", code=code)
+
+
 def record_guess(lounge, username, guess, number):
     """The guess is for the text the guest saw, and only while its time is running."""
     guessing_now = {
@@ -601,8 +764,9 @@ def show_lounges():
 @login_required
 def open_lounge():
     pack = find_pack(request.form.get("pack", ""), session["username"])
-    if pack is None:
-        return render_faculty_lounge(400, error=NO_SUCH_PACK)
+    problem = explain_cannot_host(pack, session["username"])
+    if problem:
+        return render_faculty_lounge(400, error=problem)
 
     code = create_lounge(session["username"], pack, make_codes())
 
@@ -612,7 +776,7 @@ def open_lounge():
 @blueprint.post("/lounges/join")
 @login_required
 def join():
-    code = "".join(request.form.get("code", "").split())
+    code = re.sub("[^0-9]", "", request.form.get("code", ""))
     problem = join_lounge(code, session["username"])
     if problem:
         return render_faculty_lounge(400, join_error=problem, code=code)
@@ -620,13 +784,26 @@ def join():
     return redirect(url_for("lounges.show_lounge", code=code))
 
 
+@blueprint.post("/packs/upload")
+@login_required
+def upload_pack():
+    """Here, not in packs.py, because a refused file redraws the Peer Review page."""
+    request.max_content_length = MAX_PACK_REQUEST_BYTES
+    problem = keep_pack_file(request.files.get("pack"), session["username"])
+    if problem:
+        return render_faculty_lounge(400, upload_error=problem)
+
+    return redirect(url_for("lounges.show_lounges"))
+
+
 @blueprint.get("/lounges/<code>")
 @login_required
 def show_lounge(code):
-    lounge = reveal_when_time_is_up(find_lounge_for(code, session["username"]))
-    keep_host_present(lounge, session["username"])
+    lounge = find_lounge(code)
 
-    return render_template("lounge.html", **build_page(lounge, session["username"]))
+    return offer_to_join(lounge, session["username"]) or draw_lounge(
+        lounge, session["username"]
+    )
 
 
 @blueprint.get("/lounges/<code>/view")
@@ -662,6 +839,22 @@ def give_or_take_time(code):
     return redirect(url_for("lounges.show_lounge", code=code))
 
 
+@blueprint.get("/lounges/<code>/leave")
+@login_required
+def ask_before_leaving(code):
+    lounge = find_lounge_for(code, session["username"])
+
+    return render_template("ask.html", **ask_before_going(lounge, session["username"]))
+
+
+@blueprint.post("/lounges/<code>/leave")
+@login_required
+def leave(code):
+    leave_lounge(find_lounge_for(code, session["username"]), session["username"])
+
+    return redirect(url_for("lounges.show_lounges"))
+
+
 @blueprint.post("/lounges/<code>/close")
 @login_required
 def close(code):
@@ -675,13 +868,7 @@ def close(code):
 @login_required
 def make_guess(code):
     lounge = find_lounge_for(code, session["username"])
-    choice = request.form.get("guess")
-    text_number = request.form.get("text_number", "")
-    if lounge["host_username"] == session["username"]:
-        abort(403)
-    if choice not in ANSWER_LABELS or not TEXT_NUMBER.fullmatch(text_number):
-        abort(400)
+    choice, text_number = read_guess(lounge, session["username"])
+    record_guess(lounge, session["username"], choice, text_number)
 
-    record_guess(lounge, session["username"], choice, int(text_number))
-
-    return redirect(url_for("lounges.show_lounge", code=code))
+    return redirect(page_after_guess(code, text_number))
