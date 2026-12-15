@@ -59,11 +59,11 @@ What the report card shows, with the story papers included.
 
 Day 5 depends on Gus: if you suspected him, his last paper is human. On Day 3 the detector starts hitting students who simply write formally. On Day 4 a new AI model arrives and the policy barely notices.
 
-Every report card shows the real numbers: "The policy caught 1 of 4 AI papers today. It flagged 2 innocent students." Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
+Every report card shows the real numbers: "AI caught: 1 of 4" and "Innocent flagged: 2". Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
 
 ### Reading papers
 
-The player picks a paper from the inbox, and the printer on the desk prints it bit by bit. Only one paper is out at a time: printing another puts the first back in the inbox. The player drags the paper to the stamps, or presses Move to the stamps, stamps it, and it lands on the pile.
+The player picks a paper from the inbox, and the printer on the desk prints it bit by bit. Only one paper is out at a time: printing another puts the first back in the inbox. The player drags the paper to the stamps, or presses To the stamps, stamps it, and it lands on the pile.
 
 The printout shows each paper's fields and an excerpt of its text, about 60 to 100 words. The word count field is the length of the whole essay, not of the excerpt. The filing cabinet on the monitor holds every memo and every paper you have already stamped, so you can compare a student's earlier work.
 
@@ -246,9 +246,9 @@ The leaderboard ranks players by best score.
 
 A Lounge is a private room with an 8-digit code. The host picks a pack: a set of texts, each written by a person, by AI, or by both. Guests join with the code and guess who wrote each text.
 
-1. The host opens a Lounge from a pack and gets the code.
-2. Up to 10 guests join with the code. Everyone must be signed in. The host does not guess.
-3. The host presses Start. Everyone sees one text and a countdown. A longer text gets more time (see Packs).
+1. The host presses Host on a pack and gets the code.
+2. Up to 10 guests join with the code, or open the Lounge's address, which asks them to join. Everyone must be signed in. The host does not guess.
+3. Once a guest is in, the host presses Start. Everyone sees one text and a countdown. A longer text gets more time (see Packs).
 4. Each guest picks Human, Mixed or AI, and may change their mind until the reveal. The last guest to pick reveals the answer, so their pick is final.
 5. The answer is revealed as soon as every guest has guessed, when the countdown reaches 0, or when the host presses Show answer, whichever comes first. Each right pick scores 1 point. A guest who did not pick in time scores nothing for that text.
 6. While a text is up, the host can press More time, which adds 10 seconds, or Less time, which leaves 10 seconds. Neither goes past 5 minutes left, and Less time never makes the time longer.
@@ -263,13 +263,13 @@ The table works like planning poker. Every guest is a card that everyone can see
 | Revealed | Their name, their score, their guess turned over, and whether it was right |
 | Finished | Their place, name and score. Guests with the same score share a place: 1, 1, 3. |
 
-Every screen refreshes by itself every 2 seconds. The text is drawn once, and only the clock, the table and the buttons refresh, so a long text never jumps while it is read. When the next text comes up, the whole page loads again. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start a Lounge, change the time and move to the next text. Players cannot see the answer before it is revealed.
+Every screen refreshes by itself every 2 seconds. The text is drawn once, and only the clock, the table and the buttons refresh, so a long text never jumps while it is read. A guest's pick redraws only that part too, so the text stays where it was scrolled. When the next text comes up, the whole page loads again. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start a Lounge, change the time and move to the next text. Players cannot see the answer before it is revealed.
 
 A Lounge is meant for one sitting, so it does not stay open:
 
-- The host can close it at any time.
+- The host can close it at any time with the × on its window, which asks first. A guest's × asks, then gives up their seat and score, and a guest who leaves no longer holds up the reveal.
 - It closes by itself 15 minutes after it opens if the host never starts it, after 10 minutes without the host, and 5 minutes after it finishes, so everyone can read the final scores.
-- A host has one Lounge open at a time. Opening a new one closes the old one.
+- A host has one Lounge open at a time. While it is on, Peer Review shows it with a button back to it, and the Host buttons wait until it is closed or finished. A guest sees the Lounge they sit in there too.
 - Once a Lounge has closed, every screen in it says so, and its code no longer works.
 - Only a finished Lounge adds to the guests' Lounge guesses. One closed partway through adds nothing.
 
@@ -279,7 +279,7 @@ A pack belongs to the player who saved it. Each player sees only their own packs
 
 - A player writes a pack in a form, one text box and one Human, Mixed or AI choice per text, or uploads a pack file.
 - A pack is kept for 24 hours. A player has at most 5 packs at a time.
-- Only the author can see, play, download or delete a pack. To change a pack, the author downloads it, edits the file and uploads it again.
+- Only the author can see, host, download or delete a pack. To change a pack, the author downloads it, edits the file and uploads it again.
 
 A pack file is a `.json` file:
 
@@ -295,7 +295,7 @@ A pack file is a `.json` file:
 }
 ```
 
-Limits: a name of 1 to 40 characters, 1 to 60 texts, 1 to 5,000 characters per text with at least one that is not a space, and 2 MB per file. A file with any other field, or in the old format with `is_ai`, is refused. A downloaded pack always uploads again unchanged.
+Limits: a name of 1 to 40 characters, 1 to 60 texts, 1 to 5,000 characters per text with at least one that is not a space, and 2 MB per file. The pace and the answers may be in any case, such as `AI`. A file with any other field, or in the old format with `is_ai`, is refused. A refused pack names its first problem and where it is, such as "Text 3: answer must be Human, Mixed or AI." A downloaded pack always uploads again unchanged, and Peer Review links to an example file, `static/example-pack.json`.
 
 The pace sets how long each text stays up: a base time plus one second for every few characters, never more than 5 minutes.
 
@@ -307,23 +307,24 @@ The pace sets how long each text stays up: a base time plus one second for every
 
 ## Look and feel
 
-An office desk with a computer monitor on it. The monitor shows a plain blue desktop in the style of the Windows XP Classic theme: grey windows with navy title bars, message boxes, bevelled buttons, a taskbar and icon-style portraits. The policy lives on the computer, and the judgment happens on paper: the player picks a paper from the inbox on the monitor, the printer prints it, and the player stamps the printout by hand.
+An office desk with a computer monitor on it. The monitor shows a plain steel-blue desktop in the style of the Windows XP Classic theme: grey windows with navy title bars, message boxes, bevelled buttons, a taskbar and icon-style portraits. The policy lives on the computer, and the judgment happens on paper: the player picks a paper from the inbox on the monitor, the printer prints it, and the player stamps the printout by hand.
 
 | Screen | What is on it |
 | --- | --- |
-| Title | Logo, the sign-in form and a link to make an account |
+| Title | The sign-in window, with the game's name and a button to make an account |
+| Home | One big button for each place: continue your story, a new story, and Peer Review |
 | Character creator | Your name, an avatar and a title chosen from fixed lists. Cosmetic only. |
 | Campus map | The desktop on the monitor, with an icon for each place. It is the menu, and each place opens its screen in a window. Dean's office: the memo. Your office: the shift. Registrar: the report card. Faculty lounge: the shop and Lounges. Library: your profile and stats. |
 | Memo | An email from the Dean in a window, with a typewriter effect |
-| Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: a second clock, seen when the monitor is hidden, the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
-| Report card | The counts, the truth per paper, and the epilogues |
+| Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: a second clock, shown only when the monitor is hidden, the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
+| Report card | The counts in a status bar, and a table of each paper: your stamp, the policy, the truth and any grievance |
 | Shop | The items and their costs |
 | Ending | The ending's name and the four epilogue lines |
-| Faculty lounge | The join form, the pack list, and the forms to write or upload a pack |
+| Faculty lounge | The Lounge you are in, if any, the join form, the pack list, and the forms to write or upload a pack |
 | Lounge | The lobby, the text, the clock, the guess stamps, the reveal, the table, the scores and the answers |
 | Profile | Your stats and the Reset story button |
 
-- Named colors only, listed in How the look is built: the XP Classic greys and navy, a blue desktop, a beige monitor, an office-gray background, cream paper, red, green and blue stamps, and the Lounge's felt table, LED clock and gold places.
+- Named colors only, listed in How the look is built: the XP Classic greys and navy, a steel-blue desktop, a beige monitor, an office-gray background, cream paper, red, green and blue stamps, and the Lounge's felt table, LED clock and gold places. Every screen uses the same monitor, windows, buttons and taskbar.
 - The system's Tahoma-style font for the computer, and a typewriter font for the papers.
 - Effects never touch the paper text the player has to judge. The typewriter effect and the printing can be skipped, and are off when the browser asks for reduced motion.
 - Sprites are plain images.
@@ -338,8 +339,8 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | --- | --- |
 | `--office-gray` | The page behind the monitor |
 | `--monitor` | The monitor's beige bezel |
-| `--desktop` | The blue screen inside the monitor |
-| `--title-dark`, `--title-light` | The active title bar, a gradient from left to right. `--title-dark` is also the color of links. |
+| `--desktop` | The screen inside the monitor, the XP Classic steel blue. It stays muted so the windows stand out. |
+| `--title-dark`, `--title-light` | The active title bar, a gradient from left to right. `--title-dark` is also the color of links and the game's name. |
 | `--inactive-dark`, `--inactive-light` | The title bar of a window that is not in front |
 | `--face` | Window and button surfaces |
 | `--white`, `--bevel-shadow`, `--bevel-dark` | The edges of the 3D bevel. `--white` is also the title bar text. |
@@ -353,45 +354,59 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `--display`, `--light-on` | The printer's display, and the lights of the monitor and the printer |
 | `--stamp-red` | REFERRED and DENY, and the error icon |
 | `--stamp-green` | GRADED and APPROVE |
-| `--monitor-light`, `--monitor-dark`, `--screen-edge`, `--power` | The wide monitor's bezel, the dark edge of the screen and the power light |
-| `--desktop-light`, `--desktop-dark` | The blue desktop's two tones, under its texture |
+| `--monitor-light`, `--monitor-dark`, `--screen-edge`, `--power` | The monitor's bezel, the dark edge of the screen and the power light |
+| `--desktop-light`, `--desktop-dark` | The two faint tones of the weave over the desktop |
 | `--stamp-blue` | The Mixed stamp |
 | `--felt`, `--felt-light`, `--felt-dark`, `--felt-ink` | The card table and the words on it |
 | `--led-red`, `--led-red-off`, `--led-green`, `--led-green-off`, `--led-glow-red`, `--led-glow-green` | The clock and the Lounge code. The `-off` colors are the unlit segments. |
 | `--gold`, `--gold-light`, `--gold-dark`, `--bronze`, `--bronze-dark` | Scores, and the first, second and third places |
-| `--night`, `--star`, `--nebula` | The pack list's night sky |
-| `--link`, `--web-paper`, `--web-faded`, `--row-stripe` | The pack list's links, its page, its small print and every other row of a list |
+| `--row-stripe` | Every other row of a list or table |
 | `--shadow`, `--shade`, `--glint`, `--card-weave`, `--grain-dark`, `--grain-light`, `--ink-grain` | See-through colors for shadows, shine and texture |
 
-**Fonts.** `--font-computer` (Tahoma or the nearest system font) for everything on the monitor, at 11px, with 13px bold headings. `--font-paper` (Courier Prime) only for printouts and paper text. `--font-led` (VT323, served from `static/fonts/vt323/` under its OFL license) only for the clock and the Lounge code. `--font-web` (a serif) only inside the pack list. Form controls inherit the font.
+**Fonts.** `--font-computer` (Tahoma or the nearest system font) for everything on the monitor, at 11px, with 13px bold headings. `--font-paper` (Courier Prime) only for printouts and paper text. `--font-led` (VT323, served from `static/fonts/vt323/` under its OFL license) only for the clock and the Lounge code. Form controls inherit the font.
 
-**Textures.** `--dither`, `--checker`, `--bezel-grain`, `--paper-grain`, `--felt-grain`, `--weave`, `--scanlines` and `--starfield` are gradients kept as variables, so a surface gets its texture by name. Each is drawn with CSS, never an image.
+**Textures.** `--dither`, `--checker`, `--bezel-grain`, `--paper-grain`, `--felt-grain`, `--weave` and `--scanlines` are gradients kept as variables, so a surface gets its texture by name. Each is drawn with CSS, never an image.
 
-**Building blocks.** A page's `{% block content %}` already sits inside one window on the monitor, and `{% block window_title %}` names it. A page with several windows sets `{% block monitor_size %}wide{% endblock %}` and fills `{% block desktop %}` with a `<main class="desktop" data-layout="...">`. The macros in `templates/parts.html` draw the repeated parts: `window()`, `error_box()`, `message()`, `guest_card()` and the host's buttons.
+**Building blocks.** Every page is the same monitor: a `.screen` with a `.desktop` of windows above a `.taskbar`. A page's `{% block content %}` already sits inside one window in the middle of the desktop, and `{% block window_title %}` names it. `{% block place %}` names where the player is, on the left of the taskbar after the Home button, and `{% block tray %}` fills its right side, which by default shows who is signed in and a Sign out button. A page with several windows fills `{% block desktop %}` with a `<main class="desktop" data-layout="...">`. The macros in `templates/parts.html` draw the repeated parts: `window()`, `message()`, `guest_card()` and the host's buttons.
 
 | Class or element | What it is |
 | --- | --- |
-| `.monitor` | The beige monitor, 4:3, around the blue desktop |
+| `.monitor[data-size]` | The beige monitor around the screen. `full` is one 4:3 monitor, as big as the browser allows, for every page but the shift. On a phone it drops its bezel and fills the screen. `desk` stands on the desk, for the shift. |
+| `.taskbar` with `.start-button` and `.tray` | The bar at the bottom of the screen: a Home button and the place on the left, and a sunken tray on the right. Every signed-in page has the Home button but home itself and the shift, which empty `{% block start %}`. The shift has none, because leaving it does not stop its clock. |
 | `{% block desk %}` | What is below the monitor. Only the shift uses it, for the desk. |
 | `.window` | A grey window, with `.title-bar` and then `.window-body` inside |
 | `.message-box` | A raised panel with a round red × icon, used for errors. The error box `#error-box` is one. `game.js` shows it when a response fails or the server cannot be reached, and clears it after the next successful request. |
 | `button` | Grey and raised, sunken while pressed, with a dotted outline on keyboard focus |
 | `input[type="text"]`, `input[type="password"]` | A white, sunken text field with square corners and a dotted outline on keyboard focus. Forms have `novalidate`, so every error is ours, in a `.message-box`, never the browser's own bubble. |
-| `.monitor[data-size="wide"]` | A wide monitor that fills the browser, for pages with several windows. Every other page keeps `data-size="standard"`. |
-| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. Windows fill the screen during a round and grow with their content otherwise. |
-| `.title-close` | The × at the right of a title bar, a link back |
+| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. `single` is one window in the middle, and `shift` places the inbox and the icons by hand. Windows fill the screen during a round and grow with their content otherwise. |
+| `.form` with `.note` | Labels above fields, and a short grey note under a field |
+| `.menu` with `.menu-item` | The home page's big buttons, each with an icon and two lines |
+| `.list-box` with `.status-bar` | A white, sunken list, such as the packs, the final scores or the recap, with an optional sunken line of facts under it |
+| `.stats` | A sunken row of numbers, such as the report card's counts |
+| `.report-table` | A table in a `.list-box`, with raised column headings |
+| `.row[data-align]` | Buttons in a row. `end` puts them on the right, as a dialog's OK. |
+| `.title-close` | The × at the right of a title bar. It goes back, or in a Lounge it asks to leave or close. |
+| `ask.html` | A window with one question, one action and Back, such as Join, Leave or Close |
+| `button:disabled` | A button that waits for something, such as Start before a guest is in: grey, embossed words |
 | `.led[data-color]` | A green or red LED readout |
-| `.clock` | The LED clock and a `<progress>` bar. `game.js` counts it down. |
-| `.printout` | Tractor-feed paper with holes down both sides, for a Lounge text |
-| `.stamp[data-answer]`, `.verdict[data-answer]` | The three guess stamps, and the big stamp at the reveal. `data-answer` is `human`, `mixed` or `ai`, and picks green, blue or red. |
+| `.countdown` | The Lounge's LED clock and a `<progress>` bar. `game.js` counts it down, as it does the shift's `.clock`. |
+| `.printout` | Tractor-feed paper with holes down both sides, for the paper on the desk and a Lounge text |
+| `.stamp`, `.verdict` | Rubber stamps, faint until pointed at and inked when pressed: GRADED and REFERRED on the desk, the three guess stamps in a Lounge, and the big stamp at the reveal. `data-decision` (`graded`, `referred`) or `data-answer` (`human`, `mixed`, `ai`) picks the ink: green, red or blue. |
 | `.felt` with `.lounge-card[data-state]` | The card table. A card is face up, face down, waiting, right, wrong or placed. |
-| `.web-page` | The pack list, drawn as an old web page |
 
 **Rules.**
 - Bevels come from `box-shadow: var(--raised)` or `var(--sunken)`, never from borders or images. Windows, panels and buttons have square corners. Only the monitor, the objects on the desk and round icons, such as the error icon, are rounded.
 - Draw with CSS only: colors, gradients and box shadows. The printer, the mat, the stamps and the pile are drawn the same way. No images or `data:` URIs for window chrome, because the CSP allows only our own files. Sprites and icons are image files in `static/`.
 - A variation is a data attribute, as in [code-style.md](code-style.md). For example, the first screen with a window that is not in front adds `.window[data-state="inactive"]`, whose title bar uses the inactive colors. It does not exist yet.
 - The look is in the style of the XP Classic theme, never a copy of it. No Microsoft wallpaper, logos, icons, sounds or font files.
-- One design for every device. Windows stack in one column below 700px wide, and buttons grow to touch size on a touch screen. On a phone the guess stamps and the clock stay on screen while the text scrolls.
-- The words stay plain even where the look is playful: short, everyday words a child would understand, in labels, instructions and errors alike.
-- Screenshots of the Lounge screens, on a laptop and a phone, are in [look/](look/): [faculty-lounge](look/faculty-lounge.png), [new-pack](look/new-pack.png), [lobby](look/lobby.png), [guessing](look/guessing.png), [reveal](look/reveal.png), [final](look/final.png) and [phone-guessing](look/phone-guessing.png).
+- One size of monitor on every laptop and desktop, so every screen is framed the same. A phone is its own screen. Windows stack in one column below 700px wide, and buttons grow to touch size on a touch screen. On a phone the guess stamps and the clock stay on screen while the text scrolls, and the shift's monitor fills the width above a one-column desk.
+- The words stay plain and flat: short, everyday words, as few as needed. An error names the problem and stops, such as "Mail room unavailable." or "Page not found.", with no "try again". A button says what it does in one or two words. Window titles and headings are clipped the same way: "Answer", "Guess", "Memo", "Guests 3/10".
+- Screenshots of every screen are in [look/](look/): [title](look/title.png), [home](look/home.png), [memo](look/memo.png), [shift](look/shift.png), [report](look/report.png), [error](look/error.png), [faculty-lounge](look/faculty-lounge.png), [new-pack](look/new-pack.png), [lobby](look/lobby.png), [guessing](look/guessing.png), [reveal](look/reveal.png), [final](look/final.png) and [phone-guessing](look/phone-guessing.png) and [phone-shift](look/phone-shift.png).
+
+**Adding a screen.** Most screens still to build are one window with a form, a list or a few numbers, so they need no new CSS.
+
+1. Write a template that extends `base.html`. Set `window_title` to one clipped word and `place` to where the player is. Put the page in `content`.
+2. Build it from the blocks above: `.form` for fields, `.menu` for big choices, `.list-box` and `.status-bar` for a list, `.stats` for numbers, `.report-table` for a table, `.row[data-align="end"]` for the buttons. A page with several windows fills `desktop` and adds a `data-layout` to `game.css`.
+3. Reach for a new class only when no block fits. Then add it to the table above, with a variable for any new color.
+4. Let errors go through `abort()` with one flat sentence. The error page and `#error-box` show it.
+5. Add a test that renders the page and checks its words, and add its screenshot to [look/](look/).

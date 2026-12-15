@@ -43,7 +43,7 @@ Players make an account with a username and a password. There is no third-party 
 
 The players collection has a unique index on `username`, created just before a player is saved, so the app still starts and `/health` still answers while MongoDB is down. Two people who register the same name at once both pass the check, and the index refuses the second.
 
-Every message a player sees is plain enough for a five-year-old, with no technical words, and may have a little office flavour, such as "Another teacher already has that name." Messages have no apostrophes or quotes, because Jinja escapes them and the tests look for the message as written.
+Every message a player sees is short, flat and plain, with no technical words: it names the problem and stops, such as "Username taken." or "Mail room unavailable." Messages have no apostrophes or quotes, because Jinja escapes them and the tests look for the message as written.
 
 There is no password reset or change, because the game has no email: a forgotten password means a new account. There is no limit on wrong passwords. Both are accepted risks for a class project, recorded in `ai/decisions.md`.
 
@@ -248,9 +248,9 @@ A Lounge is open while `delete_after` is in the future. Every read treats a Loun
 | The Lounge opens | 15 minutes later. Joining does not change it. |
 | The host starts it, presses Next, or has the Lounge screen open | 10 minutes later. The host's polling writes only when the stored time is more than a minute old, so it is not a write every 2 seconds. Guests do not keep a Lounge open. |
 | It finishes | 5 minutes later |
-| The host closes it, or opens another Lounge | Now |
+| The host closes it, or a double click opens a second one | Now |
 
-Guests may join while the Lounge is open and not finished. The code is 8 random digits from `secrets`. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is. A clash tries another code, three codes in all, and then shows the error page, which with 100 million codes does not happen in practice. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal. A guess sends the text number it was made on too, and counts only while that text is being guessed and before `guessing_ends_at`, so a screen left behind cannot guess on a text the guest never saw, and a guess cannot land after the time is up. A join looks up only a code of 8 digits. When a join fails, the Lounge is read again to say why: it has closed or finished, it is full, or the guest is already in it from a double click. Every read of a text body filters on the Lounge being open, so a Lounge closed between two reads shows "This Lounge has closed." with status 404, as a page in any closed Lounge does, not an error.
+Guests may join while the Lounge is open and not finished. Anyone signed in who opens the address of such a Lounge, and is not in it, is asked whether to join, and sees only the pack's name, size and pace. A guest who leaves is pulled from `players`, which raises `version` and reveals the text if everyone left has guessed. Start does nothing until a guest is in: its update is filtered on a first guest, so a guest leaving at the same moment cannot slip by. A host who has a Lounge that is not finished cannot open another one. Peer Review finds the Lounge a player hosts or sits in through the indexes on `host_username` and `players.username`. Two Host clicks at once can still both pass that check, so opening a Lounge closes any other the host has that is not finished, and the newer one wins. A finished one keeps its 5 minutes, so guests can still read the scores. The code is 8 random digits from `secrets`. The indexes are created just before a Lounge is saved, as the players index is. A clash tries another code, three codes in all, and then shows the error page, which with 100 million codes does not happen in practice. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal. A guess sends the text number it was made on too, and counts only while that text is being guessed and before `guessing_ends_at`, so a screen left behind cannot guess on a text the guest never saw, and a guess cannot land after the time is up. A join looks up only a code of 8 digits. When a join fails, the Lounge is read again to say why: it has closed or finished, it is full, or the guest is already in it from a double click. Every read of a text body filters on the Lounge being open, so a Lounge closed between two reads shows "Lounge closed." with status 404, as a page in any closed Lounge does, not an error.
 
 ### Live updates
 
@@ -262,7 +262,7 @@ There are no sockets. The page draws the text once. Inside it, the part that cha
 4. If the `version` is the one the screen sent, the answer is 204 and htmx swaps nothing.
 5. Otherwise the server draws the view: the clock, the table and the buttons, never the text.
 
-Joining, a guess, Start, Show answer, More time, Less time, Next and a reveal by itself each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
+Joining, leaving, a guess, Start, Show answer, More time, Less time, Next and a reveal by itself each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
 
 A text is revealed by itself in two ways. Like the host's Show the answer, each is a conditional update filtered on the phase `guessing` and the text number. Two requests at once reveal it once.
 
@@ -275,7 +275,9 @@ The screen counts down from the seconds left that the server sends. `game.js` tu
 
 The view is rendered per player. A guess, and a text's answer, are in the HTML only when the phase is `revealed`. Before that, a card shows only whether its guest has guessed.
 
-A guess redraws every screen, because every card shows Waiting or Guessed. So the Human, Mixed and AI stamps and the host's buttons carry `hx-preserve` and an `id` made from the phase and text number. htmx keeps those elements as they are through a redraw, so a click or the keyboard focus is never lost. When the step changes, the `id` changes and the new buttons take their place.
+A guess redraws every screen, because every card shows Waiting or Guessed. So the Human, Mixed and AI stamps and the host's buttons carry `hx-preserve` and an `id` made from the phase and text number. htmx keeps those elements as they are through a redraw, so a click or the keyboard focus is never lost. When the step changes, the `id` changes and the new buttons take their place. The stamps' `id` also names the guest's pick, and Start's names whether it is waiting for a guest, so a new pick or the first guest swaps them once.
+
+A guest's pick is sent by htmx, and answered as a poll is: the server sends the browser on to the view's address with the text number as `page`. If the Lounge is still on that text, the view comes back and `hx-select` swaps only `#lounge-view`, so the text and the scroll stay put. If it has moved on or finished, `HX-Refresh` loads the whole page, so the text on screen is never an old one. `hx-sync` drops a poll that is under way, so an older answer never draws over the pick. Without the script, the form posts and the page loads again.
 
 ### Running many Lounges
 
@@ -481,9 +483,17 @@ game-web/
     leaderboard.py
     mailroom_client.py     calls submission-service
     packs.py               writing, uploading, listing, downloading and deleting packs
-    lounges.py             Lounge routes
+    lounges.py             the Peer Review page, its pack upload, and the Lounge routes
   templates/
+    base.html              the monitor, its one window and the taskbar every page shares
+    parts.html             macros for windows, messages and the Lounge's cards and buttons
+    run_macros.html        macros for the story's pages
   static/
+    game.css               the whole look, see How the look is built in game-design.md
+    game.js                the error box, the clocks, the typewriter, the printing and the desk
+    htmx.min.js
+    icons/                 16x16 pixel icons, one SVG each
+    fonts/                 the paper and LED fonts, each with its license
   tests/
   Dockerfile
   .dockerignore            what stays out of the image
