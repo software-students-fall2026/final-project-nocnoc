@@ -242,14 +242,15 @@ The leaderboard ranks players by best score.
 
 ## Peer Review
 
-A Lounge is a private room with an 8-digit code. The host uploads a set of texts, each labeled human or AI. Guests join with the code and guess which texts are AI.
+A Lounge is a private room with an 8-digit code. The host picks a pack: a set of texts, each written by a person, by AI, or by both. Guests join with the code and guess who wrote each text.
 
-1. The host creates the Lounge by uploading a file and gets the code.
+1. The host opens a Lounge from a pack and gets the code.
 2. Up to 10 guests join with the code. Everyone must be signed in. The host does not guess.
-3. The host presses Start. Everyone sees one text and a 30-second countdown.
-4. Each guest picks Human or AI, and may change their mind until the reveal. The last guest to pick reveals the answer, so their pick is final.
-5. The answer is revealed as soon as every guest has guessed, when the countdown reaches 0, or when the host presses Show the answer, whichever comes first. Each correct guess scores 1 point. A guest who did not guess in time scores nothing for that text.
-6. The host presses Next for the next text. After the last text, the Lounge is finished.
+3. The host presses Start. Everyone sees one text and a countdown. A longer text gets more time (see Packs).
+4. Each guest picks Human, Mixed or AI, and may change their mind until the reveal. The last guest to pick reveals the answer, so their pick is final.
+5. The answer is revealed as soon as every guest has guessed, when the countdown reaches 0, or when the host presses Show answer, whichever comes first. Each right pick scores 1 point. A guest who did not pick in time scores nothing for that text.
+6. While a text is up, the host can press More time, which adds 10 seconds, or Less time, which leaves 10 seconds. Neither goes past 5 minutes left, and Less time never makes the time longer.
+7. The host presses Next for the next text. After the last text, the Lounge is finished, and everyone sees the final places and, for each text, its answer and how many guests got it right.
 
 The table works like planning poker. Every guest is a card that everyone can see:
 
@@ -260,7 +261,7 @@ The table works like planning poker. Every guest is a card that everyone can see
 | Revealed | Their name, their score, their guess turned over, and whether it was right |
 | Finished | Their place, name and score. Guests with the same score share a place: 1, 1, 3. |
 
-Every screen refreshes by itself every 2 seconds. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start a Lounge and move to the next text. Players cannot see the answer before it is revealed.
+Every screen refreshes by itself every 2 seconds. The text is drawn once, and only the clock, the table and the buttons refresh, so a long text never jumps while it is read. When the next text comes up, the whole page loads again. The buttons stay still while the rest of the screen refreshes, so a click is never lost. Only the host can start a Lounge, change the time and move to the next text. Players cannot see the answer before it is revealed.
 
 A Lounge is meant for one sitting, so it does not stay open:
 
@@ -270,16 +271,37 @@ A Lounge is meant for one sitting, so it does not stay open:
 - Once a Lounge has closed, every screen in it says so, and its code no longer works.
 - Only a finished Lounge adds to the guests' Lounge guesses. One closed partway through adds nothing.
 
-The upload is a `.json` file:
+### Packs
+
+A pack belongs to the player who saved it. Each player sees only their own packs, newest first, with the name, how many texts, the pace and how long it has left. The list never shows a text or an answer. Only the author can open a Lounge from a pack, so the only person who knows the answers is the host, who does not guess. Other players join with a code, or write their own pack to host. The Lounge keeps its own copy of the texts, so deleting the pack later changes nothing in it.
+
+- A player writes a pack in a form, one text box and one Human, Mixed or AI choice per text, or uploads a pack file.
+- A pack is kept for 24 hours. A player has at most 5 packs at a time.
+- Only the author can see, play, download or delete a pack. To change a pack, the author downloads it, edits the file and uploads it again.
+
+A pack file is a `.json` file:
 
 ```json
-[
-  {"text": "Normalization reduces redundancy...", "is_ai": false},
-  {"text": "Certainly, here's my reflection...", "is_ai": true}
-]
+{
+  "name": "Sprint retros, fall 2026",
+  "pace": "normal",
+  "texts": [
+    {"text": "Our burndown chart lies on Mondays...", "answer": "human"},
+    {"text": "In conclusion, effective teamwork is...", "answer": "ai"},
+    {"text": "We tried pair review this sprint...", "answer": "mixed"}
+  ]
+}
 ```
 
-Limits: 1 MB per file, 200 texts, 5,000 characters per text.
+Limits: a name of 1 to 40 characters, 1 to 60 texts, 1 to 5,000 characters per text with at least one that is not a space, and 2 MB per file. A file with any other field, or in the old format with `is_ai`, is refused. A downloaded pack always uploads again unchanged.
+
+The pace sets how long each text stays up: a base time plus one second for every few characters, never more than 5 minutes.
+
+| Pace | Base | Plus 1 second for every |
+| --- | --- | --- |
+| Quick | 5 seconds | 30 characters |
+| Normal | 10 seconds | 20 characters |
+| Slow | 15 seconds | 12 characters |
 
 ## Look and feel
 
@@ -295,10 +317,11 @@ An office desk with a computer monitor on it. The monitor shows a plain blue des
 | Report card | The counts, the truth per paper, and the epilogues |
 | Shop | The items and their costs |
 | Ending | The ending's name and the four epilogue lines |
-| Lounge | The lobby, the text, the guess buttons, the reveal, the scores |
+| Faculty lounge | The join form, the pack list, and the forms to write or upload a pack |
+| Lounge | The lobby, the text, the clock, the guess stamps, the reveal, the table, the scores and the answers |
 | Profile | Your stats and the Reset story button |
 
-- About 18 named colors: the XP Classic greys and navy, a plain blue desktop, a beige monitor, an office-gray background, cream paper, and red and green stamps.
+- Named colors only, listed in How the look is built: the XP Classic greys and navy, a blue desktop, a beige monitor, an office-gray background, cream paper, red, green and blue stamps, and the Lounge's felt table, LED clock and gold places.
 - The system's Tahoma-style font for the computer, and a typewriter font for the papers.
 - Effects never touch the paper text the player has to judge. The typewriter effect and the printing can be skipped, and are off when the browser asks for reduced motion.
 - Sprites are plain images.
@@ -324,10 +347,21 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `--tooltip` | Tooltips and hint boxes |
 | `--stamp-red` | REFERRED and DENY, and the error icon |
 | `--stamp-green` | GRADED and APPROVE |
+| `--monitor-light`, `--monitor-dark`, `--screen-edge`, `--power` | The wide monitor's bezel, the dark edge of the screen and the power light |
+| `--desktop-light`, `--desktop-dark` | The blue desktop's two tones, under its texture |
+| `--stamp-blue` | The Mixed stamp |
+| `--felt`, `--felt-light`, `--felt-dark`, `--felt-ink` | The card table and the words on it |
+| `--led-red`, `--led-red-off`, `--led-green`, `--led-green-off`, `--led-glow-red`, `--led-glow-green` | The clock and the Lounge code. The `-off` colors are the unlit segments. |
+| `--gold`, `--gold-light`, `--gold-dark`, `--bronze`, `--bronze-dark` | Scores, and the first, second and third places |
+| `--night`, `--star`, `--nebula` | The pack list's night sky |
+| `--link`, `--web-paper`, `--web-faded`, `--row-stripe` | The pack list's links, its page, its small print and every other row of a list |
+| `--shadow`, `--shade`, `--glint`, `--card-weave`, `--grain-dark`, `--grain-light`, `--ink-grain` | See-through colors for shadows, shine and texture |
 
-**Fonts.** `--font-computer` (Tahoma or the nearest system font) for everything on the monitor, at 11px, with 13px bold headings. `--font-paper` (Courier Prime) only for printouts and paper text. Form controls inherit the font.
+**Fonts.** `--font-computer` (Tahoma or the nearest system font) for everything on the monitor, at 11px, with 13px bold headings. `--font-paper` (Courier Prime) only for printouts and paper text. `--font-led` (VT323, served from `static/fonts/vt323/` under its OFL license) only for the clock and the Lounge code. `--font-web` (a serif) only inside the pack list. Form controls inherit the font.
 
-**Building blocks.** A page's `{% block content %}` already sits inside one window on the monitor, and `{% block window_title %}` names it.
+**Textures.** `--dither`, `--checker`, `--bezel-grain`, `--paper-grain`, `--felt-grain`, `--weave`, `--scanlines` and `--starfield` are gradients kept as variables, so a surface gets its texture by name. Each is drawn with CSS, never an image.
+
+**Building blocks.** A page's `{% block content %}` already sits inside one window on the monitor, and `{% block window_title %}` names it. A page with several windows sets `{% block monitor_size %}wide{% endblock %}` and fills `{% block desktop %}` with a `<main class="desktop" data-layout="...">`. The macros in `templates/parts.html` draw the repeated parts: `window()`, `error_box()`, `message()`, `guest_card()` and the host's buttons.
 
 | Class or element | What it is |
 | --- | --- |
@@ -336,9 +370,21 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `.message-box` | A raised panel with a round red × icon, used for errors. The error box `#error-box` is one. `game.js` shows it when a response fails or the server cannot be reached, and clears it after the next successful request. |
 | `button` | Grey and raised, sunken while pressed, with a dotted outline on keyboard focus |
 | `input[type="text"]`, `input[type="password"]` | A white, sunken text field with square corners and a dotted outline on keyboard focus. Forms have `novalidate`, so every error is ours, in a `.message-box`, never the browser's own bubble. |
+| `.monitor[data-size="wide"]` | A wide monitor that fills the browser, for pages with several windows. Every other page keeps `data-size="standard"`. |
+| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. Windows fill the screen during a round and grow with their content otherwise. |
+| `.title-close` | The × at the right of a title bar, a link back |
+| `.led[data-color]` | A green or red LED readout |
+| `.clock` | The LED clock and a `<progress>` bar. `game.js` counts it down. |
+| `.printout` | Tractor-feed paper with holes down both sides, for a Lounge text |
+| `.stamp[data-answer]`, `.verdict[data-answer]` | The three guess stamps, and the big stamp at the reveal. `data-answer` is `human`, `mixed` or `ai`, and picks green, blue or red. |
+| `.felt` with `.lounge-card[data-state]` | The card table. A card is face up, face down, waiting, right, wrong or placed. |
+| `.web-page` | The pack list, drawn as an old web page |
 
 **Rules.**
 - Bevels come from `box-shadow: var(--raised)` or `var(--sunken)`, never from borders or images. Windows, panels and buttons have square corners. Only the monitor and round icons, such as the error icon, are rounded.
 - Draw with CSS only: colors, gradients and box shadows. No images or `data:` URIs for window chrome, because the CSP allows only our own files. Sprites and icons are image files in `static/`.
 - A variation is a data attribute, as in [code-style.md](code-style.md). For example, the first screen with a window that is not in front adds `.window[data-state="inactive"]`, whose title bar uses the inactive colors. It does not exist yet.
 - The look is in the style of the XP Classic theme, never a copy of it. No Microsoft wallpaper, logos, icons, sounds or font files.
+- One design for every device. Windows stack in one column below 700px wide, and buttons grow to touch size on a touch screen. On a phone the guess stamps and the clock stay on screen while the text scrolls.
+- The words stay plain even where the look is playful: short, everyday words a child would understand, in labels, instructions and errors alike.
+- Screenshots of the Lounge screens, on a laptop and a phone, are in [look/](look/): [faculty-lounge](look/faculty-lounge.png), [new-pack](look/new-pack.png), [lobby](look/lobby.png), [guessing](look/guessing.png), [reveal](look/reveal.png), [final](look/final.png) and [phone-guessing](look/phone-guessing.png).

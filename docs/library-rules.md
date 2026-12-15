@@ -61,8 +61,8 @@ Never guess a function name or an import path. Check the installed version and t
 - Never put request data in a field path, such as `f"stats.endings_reached.{name}"`. Take the key from a fixed list.
 - Never put an unchecked request value in a query. `{"$ne": null}` matches everything. Check it with pydantic as a plain `str` or `int` first.
 - Never filter a player's data without `{"username": session["username"]}`. Never turn input into an `ObjectId` without `try/except InvalidId`.
-- Never send a whole run, paper or Lounge document to a template or the browser. It holds the answer key, the seed and `is_ai`. Build a view from `shown_to_player` only.
-- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; the unique Lounge `code` and the TTL on `delete_after` just before a Lounge is saved, for the same reason. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
+- Never send a whole run, paper or Lounge document to a template or the browser. It holds the answer key, the seed and each text's `answer`. Build a view from `shown_to_player` only.
+- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; the unique Lounge `code` and the TTL on `delete_after` just before a Lounge is saved, and the unique `author_username` and `slot` and the TTL on `delete_after` just before a pack is saved, for the same reason. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge or pack as gone when reading.
 - Never make a `MongoClient` inside a request. Make one in `create_app()`.
 
 ## mongomock
