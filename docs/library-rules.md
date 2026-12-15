@@ -35,7 +35,8 @@ Never guess a function name or an import path. Check the installed version and t
 - Never ship the default config. Do add `<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>`.
 - Never use `hx-on`, `js:` in `hx-vals`, `[condition]` trigger filters, or htmx 1.x syntax such as `hx-sse` and `hx-ws`. They need eval or no longer exist. Put the logic on the server.
 - Never return an error page and expect it to show. htmx does not swap 4xx and 5xx. Do handle `htmx:responseError` in `static/game.js`.
-- Never poll without a way to stop. Do return status 286 when a Lounge is finished.
+- Never poll without a way to stop. Do return status 286 when a Lounge is finished, closed or gone.
+- Never let a poll replace a button the player may be clicking. Do give it `hx-preserve` and an `id` that changes when the button should.
 
 ## Caddy 2
 
@@ -63,12 +64,12 @@ Never guess a function name or an import path. Check the installed version and t
 - Never put an unchecked request value in a query. `{"$ne": null}` matches everything. Check it with pydantic as a plain `str` or `int` first.
 - Never filter a player's data without `{"username": session["username"]}`. Never turn input into an `ObjectId` without `try/except InvalidId`.
 - Never send a whole run, paper or Lounge document to a template or the browser. It holds the answer key, the seed and `is_ai`. Build a view from `shown_to_player` only.
-- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; unique Lounge `code` and a TTL on `delete_after` at startup. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
+- Never trust app code for uniqueness or expiry. Do create the indexes in the database: unique `username` just before a player is saved, not at startup, so the app still starts and `/health` still answers while MongoDB is down; the unique Lounge `code` and the TTL on `delete_after` just before a Lounge is saved, for the same reason. Store `delete_after` as a UTC `datetime`. Expiry can lag a minute, so also treat an expired Lounge as gone when reading.
 - Never make a `MongoClient` inside a request. Make one in `create_app()`.
 
 ## mongomock
 
-- Never test that a Lounge expires. It does not delete expired documents. Test that the index exists.
+- Never test that a Lounge expires. mongomock 4.3 hides a document past its TTL time when reading but never deletes it. Test that the index exists, and drop it to test our own expiry check.
 - Never use `array_filters`, sessions, transactions, `$where` or `$text`. Stamp a paper with the positional `$`: filter on `{"story_run.papers_today": {"$elemMatch": {"id": paper_id, "your_stamp": None}}}`, so both conditions hit the same paper, and `$set` `story_run.papers_today.$.your_stamp`.
 - Never claim a race is fixed because a mongomock test passed. Assert that the second identical conditional update matches zero documents.
 - Never patch pymongo globally. Pass a `mongomock.MongoClient()` into `create_app`.

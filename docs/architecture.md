@@ -209,6 +209,7 @@ lounge:
   players:                      # guests only, at most 10
     - username: kai-lee
       guesses: {"1": human, "3": ai}   # text number to guess; a text skipped has none
+  version: 14                   # goes up by 1 with every change a player can see
   delete_after: 2026-12-12T15:00:00Z
 ```
 
@@ -223,11 +224,22 @@ A Lounge is open while `delete_after` is in the future. Every read treats a Loun
 | It finishes | 5 minutes later |
 | The host closes it, or opens another Lounge | Now |
 
-Guests may join while the Lounge is open and not finished. The code is 8 random digits from `secrets`. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is, and a clash picks a new code. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal.
+Guests may join while the Lounge is open and not finished. The code is 8 random digits from `secrets`. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is. A clash tries another code, three codes in all, and then shows the error page, which with 100 million codes does not happen in practice. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal. A guess sends the text number it was made on too, and counts only while that text is being guessed, so a screen left behind cannot guess on a text the guest never saw. A join looks up only a code of 8 digits.
 
 ### Live updates
 
-There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`. When the Lounge is finished, or is gone, or the player is not in it, the server answers with status 286 and htmx stops asking. The view is rendered per player, and a text's answer is in the HTML only when the phase is `revealed`. Each view carries a short fingerprint of what it shows, which htmx sends back when it asks. When nothing has changed, the server answers 204 and htmx swaps nothing, so a click or the keyboard focus is never lost to a redraw.
+There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`, and sends the `version` it is showing.
+
+1. The server reads the Lounge without the text bodies: the phase, the guests, the `version`, and only `is_ai` from each text. A text body is up to 5,000 characters, and a poll never needs more than one.
+2. If the Lounge is gone, closed or finished, or the player is not in it, the answer has status 286 and htmx stops asking.
+3. If the `version` is the one the screen sent, the answer is 204 and htmx swaps nothing.
+4. Otherwise the server reads the one text on screen and draws the view.
+
+Joining, a guess, Start, Show the answer and Next each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
+
+The view is rendered per player. A guess, and a text's answer, are in the HTML only when the phase is `revealed`. Before that, a card shows only whether its guest has guessed.
+
+A guess redraws every screen, because every card shows Waiting or Guessed. So the Human and AI buttons and the host's buttons carry `hx-preserve` and an `id` made from the phase and text number. htmx keeps those elements as they are through a redraw, so a click or the keyboard focus is never lost. When the step changes, the `id` changes and the new buttons take their place.
 
 ### Running many Lounges
 
