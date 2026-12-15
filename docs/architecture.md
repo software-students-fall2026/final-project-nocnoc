@@ -200,13 +200,13 @@ Flags named `saved_<name>` count as saved students. The flag `referred_dean` end
 
 ```yaml
 lounge:
-  code: QXZP
+  code: "40718263"              # 8 digits, a string so a leading 0 stays
   host_username: mei-chen
   phase: guessing               # lobby, guessing, revealed or finished
   text_number: 3                # which text is on screen, starting at 1
   texts:
     - {text: "...", is_ai: false}
-  players:                      # guests only, at most 30
+  players:                      # guests only, at most 10
     - username: kai-lee
       guesses: {"1": human, "3": ai}   # text number to guess; a text skipped has none
   delete_after: 2026-12-12T15:00:00Z
@@ -214,11 +214,33 @@ lounge:
 
 A score is never stored. It is counted from a guest's guesses and the texts already revealed, so a guess and a reveal at the same moment cannot lose each other. When the Lounge finishes, each guest's `lounge_guesses.correct` goes up by their score, and `total` by the number of guesses they made.
 
-Guests may join until the Lounge is finished. Joining, starting, Next and a guess each set `delete_after` to a day later, and a database TTL index deletes the Lounge after it. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is. Only the player whose username is `host_username` may start or advance it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal.
+A Lounge is open while `delete_after` is in the future. Every read treats a Lounge past it as gone, and a database TTL index deletes it up to a minute later. There is no background timer: closing is only a time stored in the Lounge, so any copy of game-web gives the same answer.
+
+| When | `delete_after` becomes |
+| --- | --- |
+| The Lounge opens | 15 minutes later. Joining does not change it. |
+| The host starts it, presses Next, or has the Lounge screen open | 10 minutes later. The host's polling writes only when the stored time is more than a minute old, so it is not a write every 2 seconds. Guests do not keep a Lounge open. |
+| It finishes | 5 minutes later |
+| The host closes it, or opens another Lounge | Now |
+
+Guests may join while the Lounge is open and not finished. The code is 8 random digits from `secrets`. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is, and a clash picks a new code. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal.
 
 ### Live updates
 
 There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`. When the Lounge is finished, or is gone, or the player is not in it, the server answers with status 286 and htmx stops asking. The view is rendered per player, and a text's answer is in the HTML only when the phase is `revealed`. Each view carries a short fingerprint of what it shows, which htmx sends back when it asks. When nothing has changed, the server answers 204 and htmx swaps nothing, so a click or the keyboard focus is never lost to a redraw.
+
+### Running many Lounges
+
+Many hosts run Lounges at once, through every gunicorn worker and, later, through more than one game-web container. That works because game-web keeps nothing between requests: the session is the signed cookie, and every Lounge lives only in MongoDB and changes only by conditional updates. Keep it that way:
+
+| Never | Because | Instead |
+| --- | --- | --- |
+| Keep game state in a module variable or an in-process cache | Each worker and container would see different data | MongoDB |
+| Write uploads or texts to the container's disk | Other containers cannot see them, and a redeploy loses them | MongoDB |
+| Start a background thread or scheduler, for example to close Lounges | It runs once per copy and dies with the container | Work out the answer from a stored time when reading |
+| Count requests in memory to limit them | Each copy counts on its own | Store the counts in MongoDB |
+| Use sockets for live updates | Needs sticky sessions and a shared message bus | Polling, which any copy can answer |
+| Give copies different `SECRET_KEY`s | A cookie signed by one copy fails on another | One key in `.env` |
 
 ## 4. submission-service
 
