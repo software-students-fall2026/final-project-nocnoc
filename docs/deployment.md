@@ -50,6 +50,13 @@ Sized for the whole class, about 150 people, signing in and playing at once.
 
 Autoscaling takes a few minutes to add a copy, too slow for a class that starts together. So the template has two settings, `GameWebMinCopies` (normally 1) and `SubmissionMinCopies` (normally 1). An hour before a class demo, raise them to 3 and 2, and lower them after. See [Demo day](#demo-day).
 
+**What breaks first.** Checked against the code on 2026-12-15:
+
+- Both Dockerfiles still run gunicorn's default sync workers, `--workers 2`, not the `gthread` setting above, so a copy serves 2 requests at once, not 8. Starting a day waits up to 5 seconds (`SECONDS_TO_WAIT` in `mailroom_client.py`) for `POST /api/batches`, and holds a worker for all of it. A class pressing Start together queues here first. The fix is the Dockerfile command, part of #23.
+- Signing in is next: scrypt is CPU-bound, so 150 sign-ins at once need the extra copies above.
+- MongoDB is not close to a limit. Every read and write goes through an index: `players.username`, `lounges.code`, the Lounges a player hosts or sits in, and packs by author and slot. TTL indexes delete packs and Lounges, so those collections stay small. A Lounge poll is one read without the text bodies, and writes only when time runs out or, for the host, once a minute.
+- submission-service keeps nothing between requests and reads its content once at startup, so more copies only add capacity.
+
 game-web keeps nothing between requests, so any copy can answer any request, and capacity is a setting, not a redesign. The rules that keep it so are in [architecture.md](architecture.md#running-many-lounges).
 
 ### What it costs
