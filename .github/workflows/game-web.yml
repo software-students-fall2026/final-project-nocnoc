@@ -12,6 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: game-web
@@ -27,4 +28,4 @@ jobs:
       - run: black --check app tests
       - run: pylint app tests
       - run: pytest --cov=app --cov-fail-under=100
-      - run: node --experimental-test-coverage --test-coverage-include=static/game.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/test_game_js.mjs
+      - run: node --experimental-test-coverage --test-coverage-include=static/game.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-timeout=10000 --test tests/test_game_js.mjs
