@@ -188,3 +188,18 @@ Decided by Jason, for #22. The memo, report card and shop send their day and sta
 
 ## 2026-12-15: Day 0 does not explain each stamp yet
 Decided by Jason, with the group's permission to change gameplay, for #22. Day 0 plays like any other day. The problem: `game-design.md` says every stamp on Day 0 is explained, but no issue covers it. Other option: build it in #22. Why: it is new work outside the four issues in this pull request, so it gets its own issue.
+
+## 2026-12-15: The desk issues join this pull request
+Decided by Jason, for #31 and #35. Both are built in the pull request for #22, with the desk first. The problem: stamping from a long list of papers was not interactive. Other options: take only the inbox and the printer, or leave the look to the issues' owners. Why: Jason wants the desk to be part of how the shift plays, and the timer fits on a finished desk.
+
+## 2026-12-15: A paper is printed, dragged to the stamps, stamped and piled
+Decided by Jason, with the group's permission to change gameplay, for #31. The monitor is the top of the screen and the desk the bottom, with a switch to enlarge either. One paper is out at a time. The stamps keep the names GRADED and REFERRED, and APPROVE and DENY on forms. Printing takes about 2 seconds of the shift and can be skipped. A button moves the paper for players who cannot drag. Dragging is plain JavaScript with pointer events. Other options: PASS and FAIL stamps, which the memos and stories do not use; the browser's own drag and drop, which does not work on touch screens; a drag package, which would be a new dependency. Why: it feels like handling paper, and the server still does all the scoring.
+
+## 2026-12-15: The Dean's notice comes right after a stamp that breaks the policy
+Decided by Jason, with the group's permission to change gameplay, for #31. The notice says what the policy says about that paper, its reason, and that it cost 1 Patience. It never says whether the student was innocent. The problem: the player learned of a broken rule only on the report card. This partly changes "A referral carries no reason" from 2026-12-14, whose aim was to keep the player doubting: the player now learns the policy's reason at once, but still not the truth. Other option: a notice with no reason. Why: Papers Please does the same, and it teaches the rules while playing.
+
+## 2026-12-15: The run keeps the rulebook, and the filing cabinet keeps whole days
+Decided by Jason, for #31. The rules' text is saved in the run as `rulebook` when the shift starts, and `filing_cabinet` holds one entry for each earlier day, with its memo and stamped papers. The problem: the docs' cabinet had no place for memos, and fetching the rulebook on every page view would break the desk whenever submission-service is down. Other option: a flat list of papers and a separate list of memos. Why: the player compares papers by day, and at most 37 papers fit easily in the run.
+
+## 2026-12-15: The shift looks like objects on a desk, not a page
+Decided by Jason, for #31 and #35. The monitor shows a desktop with an inbox window, and the rulebook and the filing cabinet are icons that open one window at a time. The printer, the mat and the pile are drawn in CSS. The stamps are translucent, hover over a box on the paper, and the pressed one leaves its ink for half a second. Other options: folding panels and flat buttons, which looked like a form; pictures of the objects, which would need an artist and a license. Why: Jason found the first version too much like an interface, and CSS needs no new files except three small icons we drew.

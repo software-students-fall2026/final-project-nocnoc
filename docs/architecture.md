@@ -135,6 +135,7 @@ story_run:
   baskets_bought: 0
   flags: [saved_dana, mei_graded] # things the player's choices have set
   upgrades: [highlighter]
+  rulebook: ["Staff papers are not reviewed."]   # today's rules as text, saved when the shift starts
   shift_ends_at: 2026-12-11T15:04:00Z
   papers_today:
     - id: p7f3a9                  # opaque, never says what the paper is
@@ -157,8 +158,10 @@ story_run:
         if_graded_set_flags: [saved_mei, mei_graded]
         if_referred_set_flags: [mei_referred]
       your_stamp: null            # becomes {decision: graded} or {decision: referred}
-  filing_cabinet:                 # papers already stamped, kept for comparing
-    - {id: p7f3a9, day: 1, student: Mei Chen, excerpt: "..."}
+  filing_cabinet:                 # earlier days, each filed when the next one starts
+    - day: 1
+      memo: "..."
+      papers: []                  # what the player saw, its id, stamp and stamp names; no answer key
   ending: null
 ```
 
@@ -176,7 +179,7 @@ stateDiagram-v2
 
 When a request arrives after `shift_ends_at`, game-web first stamps each unstamped paper GRADED as an automatic stamp, then moves to `report`. An automatic stamp earns no points and sets no flags. If it goes against the policy it costs Patience, and the truth ledger changes as for any graded paper. There is no background timer. The browser clock is only decoration. Day 0 has no `shift_ends_at`.
 
-The memo and the papers come in one response, but the memo is shown first. Starting a day fetches the batch and saves only its memo. Advancing from the memo fetches the same batch again and saves its papers. The same request always gives the same response, so the two match.
+The memo and the papers come in one response, but the memo is shown first. Starting a day fetches the batch and saves only its memo. Advancing from the memo fetches the same batch again and saves its papers. The same request always gives the same response, so the two match. Advancing from the memo also fetches the day's rulebook and saves its text, so the desk needs only the database.
 
 Every change to a run is one conditional `update_one`. The filter holds the expected stage and, for a stamp, `your_stamp: null` on that paper. A double click or a second tab matches nothing the second time, so it cannot score a stamp twice, buy twice on one balance, or finish a story twice. The button that leaves a stage sends the day and stage it was shown on, and `POST /run/advance` ignores it once the run has moved on. So a double click on the report card does not skip the shop, and an old tab cannot skip a memo.
 
@@ -410,9 +413,12 @@ To add a story, add one YAML file. No Python changes.
 - Server-rendered Jinja pages. htmx swaps fragments. game-web returns HTML. submission-service returns JSON.
 - htmx is configured with a `<meta name="htmx-config">` tag so it adds no inline styles and evaluates no code. Templates have no inline `style` or event attributes.
 - A small handler shows an error on screen when a response is 4xx or 5xx or the server cannot be reached, and clears it after the next successful request.
-- One small `game.js` for the error handler, the shift clock, the typewriter effect and the printing.
+- One small `game.js` for the error handler, the shift clock, the typewriter effect, the printing, and the desk's dragging and view switch.
 - Put `data-typewriter` on the complete memo text. game.js adds keyboard focus and button semantics; click, Enter or Space reveals the full text. Reduced motion leaves it complete immediately.
-- Put `data-print-animation` on the printout wrapper, and include a child button with `data-skip-print` so the player can finish the animation early. The wrapper moves from `data-state="printing"` to `data-state="printed"` after 1.2 seconds or when skipped. Reduced motion moves it straight to `printed`; without the skip button, the animation is disabled. Swapped htmx content receives the same effects. The memo and print markup in #22 and #31 must follow these hooks.
+- Put `data-print-animation` on the printout wrapper, and include a child button with `data-skip-print` so the player can finish the animation early. The wrapper moves from `data-state="printing"` to `data-state="printed"` after 2 seconds or when skipped. Reduced motion moves it straight to `printed`; without the skip button, the animation is disabled. Swapped htmx content receives the same effects. The memo and print markup in #22 and #31 must follow these hooks.
+- The desk is `data-desk` on the part of the page below the monitor. `GET /run?paper=<id>` prints a paper that is still in the inbox, so no state is stored and only one is ever out. `data-paper` is the printout and `data-stamp-mat` the mat. game.js turns the stamps off until the paper is on the mat, by dragging it or with the `data-move-to-mat` button, so without the script a paper can still be stamped. `data-view-button` sets `data-view` on the body to `both`, `monitor` or `paper`.
+- After a stamp, the player goes to `GET /run?stamped=<id>`, which drops that paper on the pile and shows a notice if the stamp broke the policy. The notice names what the policy says about a paper already stamped, never the truth about it, and an id not yet stamped shows nothing.
+- The desk's links and forms use `hx-boost` without a new address, so printing and stamping swap the page in place and a reload never prints or announces anything again. `hx-preserve` keeps the rulebook and the filing cabinet open through a swap, until a stamp changes what the cabinet holds. `hx-sync` ignores a click while another is being answered, so a notice is never lost. The stamp's form waits 500 ms before the swap, so the player sees the ink, and game.js turns the stamps off as soon as one is accepted.
 - Vendored under `game-web/static/`, pinned, no CDN: htmx and the typewriter font for the papers. The computer uses the system's Tahoma-style font, which we may not ship.
 - A hand-written stylesheet with the color palette as CSS variables.
 - Jinja escapes all text, including uploaded texts.
@@ -444,6 +450,8 @@ game-web/
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
     report.py              what the report card says about the day
+    desk.py                what the desk shows: inbox, printout, pile, cabinet, notice
+    labels.py              the stamps' and reasons' names, as the player reads them
     endings.py             pick the ending
     shop.py                items and buying
     leaderboard.py
