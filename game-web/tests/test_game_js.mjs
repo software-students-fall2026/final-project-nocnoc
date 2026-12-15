@@ -37,6 +37,25 @@ class FakeElement {
   }
 }
 
+// A countdown as the Lounge page draws it: the digits and a progress bar inside.
+class FakeClock {
+  constructor(secondsLeft) {
+    this.dataset = { secondsLeft: String(secondsLeft) };
+    this.parts = {
+      "[data-clock-face]": { textContent: "" },
+      progress: { value: secondsLeft },
+    };
+  }
+
+  querySelector(selector) {
+    return this.parts[selector];
+  }
+
+  shows() {
+    return [this.parts["[data-clock-face]"].textContent, this.parts.progress.value];
+  }
+}
+
 class FakeDocument {
   constructor() {
     this.listeners = {};
@@ -79,23 +98,35 @@ function loadGameScript({
   reduceMotion = false,
   typewriterElements = [],
   printElements = [],
+  clocks = [],
 } = {}) {
   const document = new FakeDocument();
   document.typewriterElements.push(...typewriterElements);
   document.printElements.push(...printElements);
+  document.clocks.push(...clocks);
   const timers = [];
   const intervals = [];
+  const cleared = [];
   const window = {
     matchMedia: () => ({ matches: reduceMotion }),
     setTimeout: (callback) => timers.push(callback),
+    // The id of an interval is its place in the list, counted from 1.
     setInterval: (callback, delay) => intervals.push({ callback, delay }),
+    clearInterval: (id) => cleared.push(id),
   };
   globalThis.document = document;
   globalThis.window = window;
   delete require.cache[require.resolve(GAME_SCRIPT)];
   require(GAME_SCRIPT);
 
-  return { document, timers, intervals };
+  return { document, timers, intervals, cleared };
+}
+
+// Fakes the wall clock for one test, so a test can jump ahead in time.
+function fakeTheTime(t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+
+  return (ms) => t.mock.timers.tick(ms);
 }
 
 function countRealTimers() {
@@ -321,21 +352,81 @@ test("reduced motion disables print keyframes in CSS", async () => {
   );
 });
 
-test("the countdown drops by one each second and stops at zero", () => {
-  const clock = new FakeElement("2");
-  clock.dataset.secondsLeft = "2";
-  const { document, intervals } = loadGameScript();
-  document.clocks.push(clock);
+test("the countdown shows minutes and seconds from the server's time", (t) => {
+  fakeTheTime(t);
+  const clock = new FakeClock(75);
 
+  loadGameScript({ clocks: [clock] });
+
+  assert.deepEqual(clock.shows(), ["1:15", 75]);
+});
+
+test("a clock counts to its deadline, so a paused tab catches up", (t) => {
+  const waitMs = fakeTheTime(t);
+  const clock = new FakeClock(30);
+  const { intervals } = loadGameScript({ clocks: [clock] });
   assert.equal(intervals.length, 1);
-  assert.equal(intervals[0].delay, 1000);
-  const tick = intervals[0].callback;
-  tick();
-  assert.equal(clock.textContent, 1);
-  tick();
-  tick();
-  assert.equal(clock.textContent, 0);
-  assert.equal(clock.dataset.secondsLeft, 0);
+  assert.equal(intervals[0].delay, 250);
+
+  waitMs(12_500);
+  intervals[0].callback();
+
+  assert.deepEqual(clock.shows(), ["0:18", 18]);
+});
+
+test("the countdown never goes below zero and then stops its timer", (t) => {
+  const waitMs = fakeTheTime(t);
+  const clock = new FakeClock(2);
+  const { intervals, cleared } = loadGameScript({ clocks: [clock] });
+
+  waitMs(5_000);
+  intervals[0].callback();
+
+  assert.deepEqual(clock.shows(), ["0:00", 0]);
+  assert.deepEqual(cleared, [1]);
+});
+
+test("the timer runs only while a clock with time left is on screen", (t) => {
+  fakeTheTime(t);
+  const { document, intervals } = loadGameScript();
+  assert.equal(intervals.length, 0);
+
+  document.clocks.push(new FakeClock(0));
+  document.dispatch("htmx:afterSwap");
+  assert.equal(intervals.length, 0);
+
+  document.clocks.push(new FakeClock(5));
+  document.dispatch("htmx:afterSwap");
+  document.dispatch("htmx:afterSwap");
+  assert.equal(intervals.length, 1);
+});
+
+test("a redrawn clock counts from the server's new time", (t) => {
+  const waitMs = fakeTheTime(t);
+  const { document, intervals } = loadGameScript({ clocks: [new FakeClock(30)] });
+  waitMs(10_000);
+  const redrawn = new FakeClock(25);
+
+  document.clocks.splice(0, 1, redrawn);
+  document.dispatch("htmx:afterSwap");
+  intervals[0].callback();
+
+  assert.deepEqual(redrawn.shows(), ["0:25", 25]);
+});
+
+test("a clock that runs out lets a later clock start a new timer", (t) => {
+  const waitMs = fakeTheTime(t);
+  const { document, intervals, cleared } = loadGameScript({
+    clocks: [new FakeClock(1)],
+  });
+  waitMs(1_000);
+  intervals[0].callback();
+
+  document.clocks.splice(0, 1, new FakeClock(20));
+  document.dispatch("htmx:afterSwap");
+
+  assert.deepEqual(cleared, [1]);
+  assert.equal(intervals.length, 2);
 });
 
 // A real timer that never stops keeps Node running, so the test step never ends.

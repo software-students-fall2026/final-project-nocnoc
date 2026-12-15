@@ -32,16 +32,56 @@ document.addEventListener("htmx:sendError", showSendError);
 document.addEventListener("htmx:afterRequest", hideErrorAfterSuccess);
 
 // The server sends the seconds left with each redraw and reveals the answer itself,
-// so this count is only for show.
-function tickCountdowns() {
-  for (const clock of document.querySelectorAll("[data-seconds-left]")) {
-    const left = Math.max(0, Number(clock.dataset.secondsLeft) - 1);
-    clock.dataset.secondsLeft = left;
-    clock.textContent = left;
+// so this count is only for show. Each clock counts down to a deadline, so a tab the
+// browser paused shows the right time again as soon as it runs.
+const COUNTDOWN_TICK_MS = 250;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const countdownDeadlines = new WeakMap();
+let countdownTimer = null;
+
+function readDeadline(clock) {
+  if (!countdownDeadlines.has(clock)) {
+    const msLeft = Number(clock.dataset.secondsLeft) * MS_PER_SECOND;
+    countdownDeadlines.set(clock, Date.now() + msLeft);
   }
+
+  return countdownDeadlines.get(clock);
 }
 
-window.setInterval(tickCountdowns, 1000);
+function formatClock(secondsLeft) {
+  const minutes = Math.floor(secondsLeft / SECONDS_PER_MINUTE);
+  const seconds = String(secondsLeft % SECONDS_PER_MINUTE).padStart(2, "0");
+
+  return `${minutes}:${seconds}`;
+}
+
+function showSecondsLeft(clock) {
+  const msLeft = Math.max(0, readDeadline(clock) - Date.now());
+  const secondsLeft = Math.ceil(msLeft / MS_PER_SECOND);
+  clock.querySelector("[data-clock-face]").textContent = formatClock(secondsLeft);
+  clock.querySelector("progress").value = secondsLeft;
+
+  return secondsLeft;
+}
+
+// The timer runs only while a clock on the screen still has time left.
+function tickCountdowns() {
+  const clocks = [...document.querySelectorAll("[data-seconds-left]")];
+  const isCounting = clocks.map(showSecondsLeft).some((seconds) => seconds > 0);
+  if (!isCounting) {
+    window.clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+
+  return isCounting;
+}
+
+function startCountdowns() {
+  if (tickCountdowns() && countdownTimer === null) {
+    countdownTimer = window.setInterval(tickCountdowns, COUNTDOWN_TICK_MS);
+  }
+}
 
 const TYPEWRITER_INTERVAL_MS = 25;
 const PRINT_DURATION_MS = 1200;
@@ -136,6 +176,7 @@ function initializePrint(element) {
 function initializeEffects() {
   document.querySelectorAll("[data-typewriter]").forEach(initializeTypewriter);
   document.querySelectorAll("[data-print-animation]").forEach(initializePrint);
+  startCountdowns();
 }
 
 document.addEventListener("htmx:afterSwap", initializeEffects);
