@@ -1,24 +1,79 @@
 {% extends "base.html" %}
+{% import "parts.html" as parts %}
 
-{% block window_title %}Faculty lounge{% endblock %}
+{% block title %}Faculty lounge - Homework, Please{% endblock %}
+{% block monitor_size %}wide{% endblock %}
 
-{% block content %}
-<h1>Peer Review</h1>
-<h2>Open a Lounge</h2>
-{% if error %}
-<div class="message-box" role="alert">{{ error }}</div>
-{% endif %}
-<form method="post" action="{{ url_for('lounges.upload_texts') }}" enctype="multipart/form-data" novalidate>
-  <p><label>Texts to guess (.json) <input type="file" name="texts" accept=".json,application/json" required></label></p>
-  <p><button type="submit">Open a Lounge</button></p>
-</form>
-<h2>Join a Lounge</h2>
-{% if join_error %}
-<div class="message-box" role="alert">{{ join_error }}</div>
-{% endif %}
-<form method="post" action="{{ url_for('lounges.join') }}" novalidate>
-  <p><label>Lounge code <input type="text" name="code" value="{{ code }}" inputmode="numeric" maxlength="9" autocomplete="off" required></label></p>
-  <p><button type="submit">Join</button></p>
-</form>
-<p><a href="{{ url_for('players.show_home') }}">Back to the game</a></p>
+{% block desktop %}
+<main class="desktop" data-layout="faculty-lounge">
+  <h1 class="screen-name">Faculty lounge</h1>
+  {{ parts.error_box() }}
+  {% call parts.window("Join", "join", url_for('players.show_home'), "Back to the game") %}
+  {{ parts.message(join_error) }}
+  <form method="post" action="{{ url_for('lounges.join') }}" novalidate>
+    <label for="code">Code:</label>
+    <div class="row">
+      <input id="code" class="code-input" type="text" name="code" value="{{ code }}" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="0000 0000" required>
+      <button type="submit" data-default="true">Join</button>
+    </div>
+  </form>
+  {% endcall %}
+
+  {% call parts.window("New pack", "make") %}
+  <p>A pack is a set of texts to guess.</p>
+  <p><a class="button" href="{{ url_for('packs.show_new_pack') }}">Write a pack</a></p>
+  {{ parts.message(upload_error) }}
+  <form method="post" action="{{ url_for('packs.upload_pack') }}" enctype="multipart/form-data" novalidate>
+    <label for="pack-file">Or upload one:</label>
+    <div class="row">
+      <input id="pack-file" class="grow" type="file" name="pack" accept=".json,application/json" required>
+      <button type="submit">Upload</button>
+    </div>
+  </form>
+  {% endcall %}
+
+  {% call parts.window("Tip", "tip") %}
+  <div class="tip">
+    <span class="bulb" aria-hidden="true"></span>
+    <p>Only you can see your packs. They go away after a day. Download a pack to keep it.</p>
+  </div>
+  {% endcall %}
+
+  {% call parts.window("My packs", "directory") %}
+  <div class="web-page">
+    <p class="web-banner">My packs</p>
+    <p class="web-tagline">Pick a pack to host a Lounge.</p>
+    <hr class="web-rule">
+    {{ parts.message(error) }}
+    <div class="web-box">
+      <h2 class="web-box-title"><span>Packs</span><span>{{ pack_count }} of {{ max_packs }}</span></h2>
+      {% if packs %}
+      <ul class="pack-list">
+        {% for pack in packs %}
+        <li class="pack">
+          <span class="pack-bullet" aria-hidden="true"></span>
+          <div>
+            <b class="pack-name">{{ pack.name }}</b>{% if pack.is_new %} <span class="pack-new">New</span>{% endif %}
+            <div class="pack-facts">{{ pack.size }} &middot; {{ pack.pace }} &middot; {{ pack.time_left }}</div>
+          </div>
+          <div class="row">
+            <form method="post" action="{{ url_for('lounges.open_lounge') }}">
+              <input type="hidden" name="pack" value="{{ pack.id }}">
+              <button type="submit">Play</button>
+            </form>
+            <a class="web-link" href="{{ url_for('packs.download_pack', pack_id=pack.id) }}" download>Download</a>
+            <form method="post" action="{{ url_for('packs.delete_pack', pack_id=pack.id) }}">
+              <button type="submit">Delete</button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="pack-empty">No packs yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endcall %}
+</main>
 {% endblock %}

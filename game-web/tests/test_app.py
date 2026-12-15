@@ -12,6 +12,7 @@ def test_every_area_has_a_blueprint(app):
         "shop",
         "leaderboard",
         "lounges",
+        "packs",
     }
 
 

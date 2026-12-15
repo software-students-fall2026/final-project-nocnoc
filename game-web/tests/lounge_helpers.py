@@ -4,12 +4,15 @@ import re
 from datetime import datetime, timedelta, timezone
 
 TEXTS = [
-    {"text": "Normalization reduces redundancy.", "is_ai": False},
-    {"text": "Certainly, here is my reflection.", "is_ai": True},
+    {"text": "Normalization reduces redundancy.", "answer": "human"},
+    {"text": "Certainly, here is my reflection.", "answer": "ai"},
 ]
+PACK = {"name": "Database essays", "pace": "normal", "texts": TEXTS}
 CODE_IN_URL = re.compile(r"/lounges/([0-9]{8})$")
 VERSION_IN_PAGE = re.compile(r'"version": "([0-9]+)"')
+PAGE_IN_PAGE = re.compile(r'"page": "([a-z0-9]+)"')
 TEXT_SHOWN = re.compile(r'name="text_number" value="([0-9]+)"')
+PACK_ID_ON_PAGE = re.compile(r'name="pack" value="([0-9a-f]{24})"')
 
 
 def utc_now():
@@ -40,18 +43,38 @@ def expire(app, code):
     set_lounge(app, code, delete_after=utc_now() - timedelta(seconds=1))
 
 
-def upload(client, contents, filename="texts.json"):
+def packs_in_database(app):
+    return app.config["MONGO_CLIENT"]["homework"]["packs"]
+
+
+def upload(client, contents, filename="pack.json"):
     if not isinstance(contents, bytes):
-        contents = json.dumps(contents).encode()
-    data = {"texts": (io.BytesIO(contents), filename)}
+        contents = json.dumps(contents, ensure_ascii=False).encode()
+    data = {"pack": (io.BytesIO(contents), filename)}
 
-    return client.post("/lounges", data=data, content_type="multipart/form-data")
+    return client.post("/packs/upload", data=data, content_type="multipart/form-data")
 
 
-def open_lounge(client, texts=None):
-    response = upload(client, texts or TEXTS)
+def make_pack(texts=None, **fields):
+    return {**PACK, "texts": texts or TEXTS, **fields}
+
+
+def save_pack(client, pack=None):
+    """Upload a pack, and read its id off the faculty lounge, where it is newest."""
+    response = upload(client, pack or PACK)
+    assert response.status_code == 302, response.text
+
+    return PACK_ID_ON_PAGE.search(client.get("/lounges").text).group(1)
+
+
+def open_lounge_with(client, pack_id):
+    response = client.post("/lounges", data={"pack": pack_id})
 
     return CODE_IN_URL.search(response.headers["Location"]).group(1)
+
+
+def open_lounge(client, texts=None, **fields):
+    return open_lounge_with(client, save_pack(client, make_pack(texts, **fields)))
 
 
 def lounge_guesses(app, username):
@@ -93,6 +116,11 @@ def card(name, score, status):
 
 def version_on(page):
     return VERSION_IN_PAGE.search(page).group(1)
+
+
+def shown_on(page):
+    """What a screen sends with each poll: the version and the page it shows."""
+    return {"version": version_on(page), "page": PAGE_IN_PAGE.search(page).group(1)}
 
 
 def play_both_texts(client, sign_in, code):

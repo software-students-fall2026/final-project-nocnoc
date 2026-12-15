@@ -7,12 +7,12 @@ from pymongo.errors import PyMongoError
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app import leaderboard, login, lounges, players, shop, story_run
+from app import leaderboard, login, lounges, packs, players, shop, story_run
 
 MONGO_TIMEOUT_MS = 2000
 # Our forms are a few short fields. Anything bigger is refused before it is read.
 MAX_FORM_BYTES = 16 * 1024
-AREAS = (login, players, story_run, shop, leaderboard, lounges)
+AREAS = (login, players, story_run, shop, leaderboard, lounges, packs)
 COOKIE_SETTINGS = {
     "SESSION_COOKIE_SECURE": True,
     "SESSION_COOKIE_HTTPONLY": True,
