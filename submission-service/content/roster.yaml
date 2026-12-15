@@ -1,0 +1,16 @@
+# The registrar's typos fall in the S-412xx range, so some real students live there.
+roster:
+  - {name: Dana Okafor, student_id: S-41377}
+  - {name: Mei Chen, student_id: S-41402}
+  - {name: Gus Halloran, student_id: S-41588}
+  # Kai and Lena's surnames are placeholders until their story is written (#28).
+  - {name: Kai Brennan, student_id: S-41463}
+  - {name: Lena Fischer, student_id: S-41321}
+  - {name: Priya Nandakumar, student_id: S-41293}
+  - {name: Tom Reyes, student_id: S-41455}
+  - {name: Omar Haddad, student_id: S-41244}
+  - {name: Hannah Weiss, student_id: S-41258}
+  - {name: Marcus Bell, student_id: S-41271}
+  - {name: Sofia Lindqvist, student_id: S-41510}
+  - {name: Aisha Rahman, student_id: S-41336}
+  - {name: Leo Park, student_id: S-41609}

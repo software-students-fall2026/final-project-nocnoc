@@ -1,0 +1,34 @@
+story: Mei
+student: Mei Chen
+papers:
+  - id: mei-day-1
+    day: 1
+    role: meet
+    appears_only_if_flags: []
+    clue: null
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-07T16:12:00"
+      word_count: 588
+      detector_score: null
+      references: []
+      excerpt: >-
+        Normalization reduces redundancy; however, it can increase the cost of joins.
+        In the first normal form, each attribute must hold a single atomic value. In
+        the second normal form, every non-key attribute must depend on the whole of
+        the primary key. Consider a table of enrollments in which the course title is
+        stored beside each student. When the title changes, the table must be updated
+        in many places, and an anomaly occurs. Therefore, the designer should separate
+        the courses into their own relation, accepting the additional join as a
+        reasonable price for consistency.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "Formal English is not a crime. It's her third language."
+      if_graded_set_flags: []
+      if_referred_set_flags: []
