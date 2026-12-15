@@ -1,12 +1,24 @@
 import secrets
 
-from flask import Blueprint, redirect, render_template, session, url_for
+from flask import (
+    Blueprint,
+    abort,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from app.login import login_required, players_collection
 from app.mailroom_client import fetch_batch
+from app.report import build_report
+from app.scoring import patience_change, policy_points, truth_change
 
 FIRST_DAY = 0
+LAST_DAY = 5
 PATIENCE_AT_START = 3
+DECISIONS = {"graded", "referred"}
 # MongoDB stores whole numbers of up to 63 bits and a sign.
 SEED_BITS = 63
 NEW_RUN = {
@@ -46,6 +58,15 @@ def match_run(run):
     return {**player, "story_run.seed": run["seed"]}
 
 
+def match_stage(run, stage):
+    """Match nothing once another tab has moved the run on."""
+    return {
+        **match_run(run),
+        "story_run.day": run["day"],
+        "story_run.stage": stage,
+    }
+
+
 def start_run():
     old_run = find_run()
     seed = secrets.randbits(SEED_BITS)
@@ -59,13 +80,112 @@ def begin_shift(run):
     batch = fetch_batch(run["day"], run["flags"], run["seed"])
     papers = [{**paper, "your_stamp": None} for paper in batch["papers"]]
 
-    same_memo = {
-        **match_run(run),
-        "story_run.day": run["day"],
-        "story_run.stage": "memo",
-    }
     shift = {"story_run.stage": "shift", "story_run.papers_today": papers}
-    players_collection().update_one(same_memo, {"$set": shift})
+    players_collection().update_one(match_stage(run, "memo"), {"$set": shift})
+
+
+def stamp_paper(run, paper, stamp):
+    """One update holds the stamp and its score, so a double click scores once."""
+    unstamped = {"$elemMatch": {"id": paper["id"], "your_stamp": None}}
+    match = {**match_stage(run, "shift"), "story_run.papers_today": unstamped}
+    new_flags = paper["answer_key"][f"if_{stamp['decision']}_set_flags"]
+
+    change = {
+        "$set": {"story_run.papers_today.$.your_stamp": stamp},
+        "$inc": score_stamp(stamp, paper["answer_key"]),
+        "$addToSet": {"story_run.flags": {"$each": new_flags}},
+    }
+    players_collection().update_one(match, change)
+
+
+def score_stamp(stamp, answer_key):
+    policy_says = answer_key["policy_says"]
+    deserves_referral = answer_key["deserves_referral"]
+    points = policy_points(stamp, policy_says)
+    is_wrong_referral = stamp["decision"] == "referred" and not deserves_referral
+
+    return {
+        "story_run.policy_score": points,
+        "story_run.points_earned": points,
+        "story_run.patience": patience_change(stamp, policy_says),
+        "story_run.truth_ledger": truth_change(stamp["decision"], deserves_referral),
+        "story_run.students_wrongly_referred": int(is_wrong_referral),
+    }
+
+
+def is_shift_over(run):
+    return all(paper["your_stamp"] for paper in run["papers_today"])
+
+
+def end_shift(run):
+    report = {"$set": {"story_run.stage": "report"}}
+    players_collection().update_one(match_stage(run, "shift"), report)
+
+
+def open_shop(run):
+    if run["day"] == LAST_DAY:
+        return
+
+    shop = {"$set": {"story_run.stage": "shop"}}
+    players_collection().update_one(match_stage(run, "report"), shop)
+
+
+def begin_next_day(run):
+    day = run["day"] + 1
+    batch = fetch_batch(day, run["flags"], run["seed"])
+
+    morning = {
+        "story_run.stage": "memo",
+        "story_run.day": day,
+        "story_run.memo": batch["memo"],
+        "story_run.papers_today": [],
+    }
+    players_collection().update_one(match_stage(run, "shop"), {"$set": morning})
+
+
+def show_memo(run):
+    return render_template("memo.html", day=run["day"], memo=run["memo"])
+
+
+def show_shift(run):
+    papers = [show_paper(paper) for paper in run["papers_today"]]
+    return render_template("shift.html", day=run["day"], papers=papers)
+
+
+def show_paper(paper):
+    """Pick what the browser may see. The answer key stays on the server."""
+    return {
+        **paper["shown_to_player"],
+        "id": paper["id"],
+        "your_stamp": paper["your_stamp"],
+    }
+
+
+def show_report(run):
+    return render_template(
+        "report.html",
+        day=run["day"],
+        policy_score=run["policy_score"],
+        patience=run["patience"],
+        truth_ledger=run["truth_ledger"],
+        is_last_day=run["day"] == LAST_DAY,
+        report=build_report(run["papers_today"]),
+    )
+
+
+def show_shop(run):
+    return render_template(
+        "shop.html", day=run["day"], policy_score=run["policy_score"]
+    )
+
+
+PAGES = {
+    "memo": show_memo,
+    "shift": show_shift,
+    "report": show_report,
+    "shop": show_shop,
+}
+NEXT_STEPS = {"memo": begin_shift, "report": open_shop, "shop": begin_next_day}
 
 
 @blueprint.get("/run")
@@ -75,12 +195,11 @@ def show_run():
     if run is None:
         return redirect(url_for("players.show_home"))
 
-    if run["stage"] == "memo":
-        return render_template("memo.html", day=run["day"], memo=run["memo"])
+    if run["stage"] == "shift" and is_shift_over(run):
+        end_shift(run)
+        return redirect(url_for("story_run.show_run"))
 
-    papers = [paper["shown_to_player"] for paper in run["papers_today"]]
-
-    return render_template("shift.html", day=run["day"], papers=papers)
+    return PAGES[run["stage"]](run)
 
 
 @blueprint.post("/run/start")
@@ -90,11 +209,46 @@ def start():
     return redirect(url_for("story_run.show_run"))
 
 
+@blueprint.post("/run/stamp")
+@login_required
+def stamp_one_paper():
+    decision = request.form.get("decision")
+    if decision not in DECISIONS:
+        abort(400)
+
+    run = find_run()
+    paper = find_paper(run, request.form.get("paper"))
+    if paper is None:
+        return redirect(url_for("story_run.show_run"))
+
+    stamp_paper(run, paper, {"decision": decision})
+
+    return redirect(url_for("story_run.show_run", _anchor=paper["id"]))
+
+
+def find_paper(run, paper_id):
+    if run is None:
+        return None
+
+    for paper in run["papers_today"]:
+        if paper["id"] == paper_id:
+            return paper
+
+    return None
+
+
 @blueprint.post("/run/advance")
 @login_required
 def advance():
     run = find_run()
-    if run is not None and run["stage"] == "memo":
-        begin_shift(run)
+    if run is not None and is_page_current(run) and run["stage"] in NEXT_STEPS:
+        NEXT_STEPS[run["stage"]](run)
 
     return redirect(url_for("story_run.show_run"))
+
+
+def is_page_current(run):
+    """A double click or an old tab shows a day or stage the run has left."""
+    page = (request.form.get("day"), request.form.get("stage"))
+
+    return page == (str(run["day"]), run["stage"])

@@ -1,36 +1,22 @@
 import html
 import json
-from pathlib import Path
 
 import pytest
 import requests
 from responses.matchers import json_params_matcher, request_kwargs_matcher
 
-BATCH_URL = "http://submission-service:8000/api/batches"
-BATCH = json.loads((Path(__file__).parent / "fixtures/batch_day1.json").read_text())
+from tests.run_helpers import (
+    BATCH,
+    BATCH_URL,
+    advance,
+    change_run,
+    find_player,
+    find_run,
+    players_in_database,
+    replace_run,
+)
+
 MAIL_ROOM_DOWN = "The mail room is not answering. Wait a moment and try again!"
-
-
-def players_in_database(app):
-    return app.config["MONGO_CLIENT"]["homework"]["players"]
-
-
-def find_player(app, username="mei-chen"):
-    return players_in_database(app).find_one({"username": username}, {"_id": 0})
-
-
-def find_run(app, username="mei-chen"):
-    return find_player(app, username)["story_run"]
-
-
-def change_run(app, changes):
-    fields = {f"story_run.{name}": value for name, value in changes.items()}
-    players_in_database(app).update_one({"username": "mei-chen"}, {"$set": fields})
-
-
-def replace_run(app, run):
-    change = {"$set": {"story_run": run}}
-    players_in_database(app).update_one({"username": "mei-chen"}, change)
 
 
 @pytest.fixture(name="run_at_memo")
@@ -118,6 +104,8 @@ def test_memo_page_shows_the_day_and_the_memo(app, client, run_at_memo):
     assert "<h1>Day 4</h1>" in page
     assert f'<div class="memo" data-typewriter>{memo}</div>' in page
     assert '<form method="post" action="/run/advance">' in page
+    assert '<input type="hidden" name="day" value="4">' in page
+    assert '<input type="hidden" name="stage" value="memo">' in page
 
 
 def test_advancing_stores_the_papers_for_the_day(
@@ -128,7 +116,7 @@ def test_advancing_stores_the_papers_for_the_day(
     matchers = [json_params_matcher(order), request_kwargs_matcher({"timeout": 5})]
     submission_service.post(BATCH_URL, json=BATCH, match=matchers)
 
-    response = client.post("/run/advance")
+    response = advance(client, 2, "memo")
 
     assert response.headers["Location"] == "/run"
     assert find_run(app) == {
@@ -142,11 +130,11 @@ def test_advancing_stores_the_papers_for_the_day(
 
 def test_advancing_twice_changes_nothing(app, client, run_at_memo, submission_service):
     submission_service.post(BATCH_URL, json=BATCH)
-    client.post("/run/advance")
+    advance(client, 0, "memo")
     change_run(app, {"papers_today.0.your_stamp": {"decision": "graded"}})
     after_first = find_run(app)
 
-    client.post("/run/advance")
+    advance(client, 0, "memo")
 
     assert run_at_memo["stage"] == "memo"
     assert find_run(app) == after_first
@@ -167,13 +155,14 @@ def test_papers_are_dropped_when_another_tab_changed_the_run(
 
     submission_service.add_callback("POST", BATCH_URL, change_run_during_fetch)
 
-    client.post("/run/advance")
+    advance(client, 0, "memo")
 
     assert find_run(app) == {**run_at_memo, **change}
 
 
 def test_shift_page_shows_every_paper(app, client, run_at_memo):
-    change_run(app, {"day": 4, "stage": "shift", "papers_today": BATCH["papers"]})
+    papers = [{**paper, "your_stamp": None} for paper in BATCH["papers"]]
+    change_run(app, {"day": 4, "stage": "shift", "papers_today": papers})
 
     page = html.unescape(client.get("/run").text)
 
@@ -199,7 +188,7 @@ def test_shift_page_shows_staff_detector_and_references(app, client, run_at_memo
         "detector_score": 0,
         "references": ["Joins in Practice"],
     }
-    papers = [{**BATCH["papers"][0], "shown_to_player": shown}]
+    papers = [{**BATCH["papers"][0], "shown_to_player": shown, "your_stamp": None}]
     change_run(app, {"stage": "shift", "papers_today": papers})
 
     page = client.get("/run").text
@@ -214,7 +203,7 @@ def find_secrets(run):
     secrets = {str(run["seed"]), "answer_key", "your_stamp"}
     for paper in run["papers_today"]:
         answer_key = paper["answer_key"]
-        secrets |= {paper["id"], *answer_key}
+        secrets |= {*answer_key}
         secrets |= {*answer_key["if_graded_set_flags"]}
         secrets |= {*answer_key["if_referred_set_flags"]}
         secrets.add(answer_key["grievance"] or "grievance")
@@ -232,7 +221,7 @@ def test_no_response_holds_the_seed_or_an_answer_key(
         client.post("/run/start"),
         client.get("/"),
         client.get("/run"),
-        client.post("/run/advance"),
+        advance(client, 0, "memo"),
         client.get("/run"),
         client.get("/"),
     ]
@@ -253,16 +242,17 @@ def test_a_player_reaches_only_their_own_run(
     sign_in("gus-halloran")
     submission_service.post(BATCH_URL, json=BATCH)
     someone_else = {"username": "mei-chen"}
+    advance_form = {**someone_else, "day": 0, "stage": "memo"}
 
     page = client.get("/run", query_string=someone_else)
-    client.post("/run/advance", data=someone_else, query_string=someone_else)
+    client.post("/run/advance", data=advance_form, query_string=someone_else)
     assert page.headers["Location"] == "/"
     assert find_run(app, "gus-halloran") is None
 
     client.post("/run/start", data=someone_else, query_string=someone_else)
     same_seed = {"$set": {"story_run.seed": run_at_memo["seed"]}}
     players_in_database(app).update_one({"username": "gus-halloran"}, same_seed)
-    client.post("/run/advance", data=someone_else, query_string=someone_else)
+    client.post("/run/advance", data=advance_form, query_string=someone_else)
     assert find_run(app, "gus-halloran")["stage"] == "shift"
     assert find_run(app) == run_at_memo
 
@@ -283,7 +273,7 @@ def test_run_is_unchanged_when_the_submission_service_fails(
     submission_service.post(BATCH_URL, **reply)
 
     for path in ("/run/start", "/run/advance"):
-        response = client.post(path)
+        response = client.post(path, data={"day": 0, "stage": "memo"})
         assert response.status_code == 502, path
         assert MAIL_ROOM_DOWN in response.text, path
         assert find_run(app) == run_at_memo, path

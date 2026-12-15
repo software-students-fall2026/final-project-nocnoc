@@ -1,0 +1,11 @@
+{% macro advance_button(day, stage, label) %}
+<form method="post" action="{{ url_for('story_run.advance') }}">
+  <input type="hidden" name="day" value="{{ day }}">
+  <input type="hidden" name="stage" value="{{ stage }}">
+  <p><button type="submit">{{ label }}</button></p>
+</form>
+{% endmacro %}
+
+{% macro stamp_mark(decision) %}
+<strong class="stamp-mark" data-decision="{{ decision }}">{{ decision | upper }}</strong>
+{% endmacro %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "run_macros.html" import advance_button %}
+
+{% block window_title %}Shop{% endblock %}
+
+{% block content %}
+<h1>Day {{ day }}</h1>
+<p>Policy score: {{ policy_score }}</p>
+{{ advance_button(day, "shop", "Start the next day") }}
+{% endblock %}

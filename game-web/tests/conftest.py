@@ -7,6 +7,7 @@ import responses
 from app import create_app
 from app.login import DATABASE, new_player
 from tests.lounge_helpers import join, open_lounge
+from tests.run_helpers import BATCH, BATCH_URL, advance, change_run, find_run
 
 INLINE_ATTRIBUTE = re.compile(
     r"""
@@ -79,3 +80,15 @@ def make_lounge_with_two_guests(client, sign_in):
     sign_in("mei-chen")
 
     return code
+
+
+@pytest.fixture(name="run_at_shift")
+def make_run_at_the_day_1_shift(app, client, sign_in, submission_service):
+    sign_in("mei-chen")
+    submission_service.post(BATCH_URL, json=BATCH)
+    client.post("/run/start")
+    change_run(app, {"day": 1})
+    advance(client, 1, "memo")
+    submission_service.reset()
+
+    return find_run(app)

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "run_macros.html" import stamp_mark %}
 
 {% block window_title %}Your office{% endblock %}
 
 {% block content %}
 <h1>Day {{ day }}</h1>
 {% for paper in papers %}
-<article>
+<article class="paper" id="{{ paper.id }}">
   <h2>{{ paper.student }} ({% if paper.is_staff %}Staff{% else %}{{ paper.student_id }}{% endif %})</h2>
   <ul>
     <li>Kind: {{ paper.kind }}</li>
@@ -20,6 +21,15 @@
     {% endfor %}
   </ul>
   <p>{{ paper.excerpt }}</p>
+  {% if paper.your_stamp %}
+  {{ stamp_mark(paper.your_stamp.decision) }}
+  {% else %}
+  <form method="post" action="{{ url_for('story_run.stamp_one_paper') }}">
+    <input type="hidden" name="paper" value="{{ paper.id }}">
+    <button type="submit" name="decision" value="graded">GRADED</button>
+    <button type="submit" name="decision" value="referred">REFERRED</button>
+  </form>
+  {% endif %}
 </article>
 {% endfor %}
 {% endblock %}
