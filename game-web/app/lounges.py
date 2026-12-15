@@ -1,5 +1,3 @@
-import hashlib
-import json
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -16,6 +14,7 @@ from flask import (
     url_for,
 )
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pymongo.errors import DuplicateKeyError
 
 from app.login import DATABASE, login_required, players_collection
 
@@ -25,19 +24,36 @@ MAX_FILE_BYTES = 1024 * 1024
 MAX_UPLOAD_REQUEST_BYTES = MAX_FILE_BYTES + 16 * 1024
 MAX_TEXTS = 200
 MAX_TEXT_CHARACTERS = 5000
-CODE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-CODE_LENGTH = 4
-LIFETIME = timedelta(days=1)
-MAX_GUESTS = 30
+MAX_GUESTS = 10
+CODE_DIGITS = "0123456789"
+CODE_LENGTH = 8
+CODE_TRIES = 3
+UNSTARTED_TIME = timedelta(minutes=15)
+HOST_AWAY_TIME = timedelta(minutes=10)
+AFTER_FINISH_TIME = timedelta(minutes=5)
+# The host's polling moves delete_after at most this often, not on every poll.
+PRESENCE_WRITE_GAP = timedelta(minutes=1)
 GUESS_LABELS = {"human": "Human", "ai": "AI"}
 # A text number never needs more digits than the most texts a Lounge can hold.
 TEXT_NUMBER = re.compile(r"[0-9]{1,3}")
-FINGERPRINT_LENGTH = 16
+CODE = re.compile(r"[0-9]{8}")
 ADVANCING_PHASES = {"lobby", "guessing", "revealed"}
-SHOWING_A_TEXT = {"guessing", "revealed"}
+PLAYING = ["guessing", "revealed"]
+# What a poll reads: everything but the text bodies, which can be 1 MB in all.
+SUMMARY = {
+    "_id": 0,
+    "code": 1,
+    "host_username": 1,
+    "phase": 1,
+    "text_number": 1,
+    "players": 1,
+    "version": 1,
+    "texts.is_ai": 1,
+}
 # htmx stops polling when a response has this status, and swaps nothing on 204.
 STOP_POLLING = 286
 NOTHING_CHANGED = 204
+NO_FREE_CODE = 503
 
 NOT_A_JSON_FILE = "Pick a .json file to upload."
 FILE_TOO_BIG = (
@@ -47,7 +63,7 @@ BAD_TEXTS = (
     f"That file needs a list of 1 to {MAX_TEXTS} texts. Each one needs a text of "
     f"up to {MAX_TEXT_CHARACTERS} letters, and is_ai set to true or false."
 )
-NO_SUCH_LOUNGE = "There is no open Lounge with that code. Check the letters!"
+NO_SUCH_LOUNGE = "There is no open Lounge with that code. Check the numbers!"
 LOUNGE_FULL = f"That Lounge is full. It already has {MAX_GUESTS} guests."
 
 blueprint = Blueprint("lounges", __name__)
@@ -73,6 +89,11 @@ def now():
     return datetime.now(timezone.utc)
 
 
+def still_open(code):
+    """Every change filters on this, so a Lounge that just closed stays closed."""
+    return {"code": code, "delete_after": {"$gt": now()}}
+
+
 def read_upload(upload):
     if upload is None or not upload.filename.lower().endswith(".json"):
         return None, NOT_A_JSON_FILE
@@ -89,39 +110,60 @@ def read_upload(upload):
     return [text.model_dump() for text in texts], None
 
 
+def make_codes():
+    return [make_code() for _ in range(CODE_TRIES)]
+
+
 def make_code():
-    return "".join(secrets.choice(CODE_LETTERS) for _ in range(CODE_LENGTH))
+    return "".join(secrets.choice(CODE_DIGITS) for _ in range(CODE_LENGTH))
 
 
-def new_lounge(host_username, texts):
+def new_lounge(code, host_username, texts):
     return {
-        "code": make_code(),
+        "code": code,
         "host_username": host_username,
         "phase": "lobby",
         "text_number": 1,
         "texts": texts,
         "players": [],
-        "delete_after": now() + LIFETIME,
+        "version": 1,
+        "delete_after": now() + UNSTARTED_TIME,
     }
 
 
-def create_lounge(host_username, texts):
+def create_lounge(host_username, texts, codes):
     lounges = lounges_collection()
     lounges.create_index("code", unique=True)
     lounges.create_index("delete_after", expireAfterSeconds=0)
-    lounge = new_lounge(host_username, texts)
-    lounges.insert_one(lounge)
+    close_lounges({"host_username": host_username})
+    for code in codes:
+        try:
+            lounges.insert_one(new_lounge(code, host_username, texts))
+        except DuplicateKeyError:
+            continue
+        return code
 
-    return lounge["code"]
+    return abort(NO_FREE_CODE)
+
+
+def close_lounges(which):
+    still_open_ones = {**which, "delete_after": {"$gt": now()}}
+    lounges_collection().update_many(still_open_ones, {"$set": {"delete_after": now()}})
 
 
 def find_lounge(code):
-    """MongoDB deletes expired Lounges up to a minute late, so skip them here too."""
-    return lounges_collection().find_one({"code": code, "delete_after": {"$gt": now()}})
+    """MongoDB deletes closed Lounges up to a minute late, so skip them here too."""
+    return lounges_collection().find_one(still_open(code), SUMMARY)
 
 
-def keep_alive():
-    return {"delete_after": now() + LIFETIME}
+def read_current_text(lounge):
+    if lounge["phase"] not in PLAYING:
+        return None
+
+    one_text = {"_id": 0, "texts": {"$slice": [lounge["text_number"] - 1, 1]}}
+    found = lounges_collection().find_one({"code": lounge["code"]}, one_text)
+
+    return found["texts"][0]["text"]
 
 
 def guest_names(lounge):
@@ -141,7 +183,7 @@ def find_lounge_for(code, username):
 
 
 def join_lounge(code, username):
-    lounge = find_lounge(code)
+    lounge = find_lounge(code) if CODE.fullmatch(code) else None
     if lounge is None or lounge["phase"] == "finished":
         return NO_SUCH_LOUNGE
     if username == lounge["host_username"]:
@@ -155,13 +197,13 @@ def join_lounge(code, username):
 
 def add_guest(code, username):
     has_room = {
-        "code": code,
+        **still_open(code),
         "phase": {"$ne": "finished"},
         "players.username": {"$ne": username},
         f"players.{MAX_GUESTS - 1}": {"$exists": False},
     }
     guest = {"username": username, "guesses": {}}
-    change = {"$push": {"players": guest}, "$set": keep_alive()}
+    change = {"$push": {"players": guest}, "$inc": {"version": 1}}
 
     return lounges_collection().update_one(has_room, change).matched_count == 1
 
@@ -175,6 +217,20 @@ def already_a_guest_or_full(code, username):
     return LOUNGE_FULL
 
 
+def keep_host_present(lounge, username):
+    if username != lounge["host_username"]:
+        return
+
+    due = {"$gt": now(), "$lt": now() + HOST_AWAY_TIME - PRESENCE_WRITE_GAP}
+    host_was_here = {"code": lounge["code"], "phase": {"$in": PLAYING}}
+    later = {"$set": {"delete_after": now() + HOST_AWAY_TIME}}
+    lounges_collection().update_one({**host_was_here, "delete_after": due}, later)
+
+
+def list_answers(texts):
+    return ["ai" if text["is_ai"] else "human" for text in texts]
+
+
 def count_revealed(lounge):
     if lounge["phase"] == "lobby":
         return 0
@@ -184,68 +240,99 @@ def count_revealed(lounge):
     return lounge["text_number"]
 
 
-def count_correct(guesses, texts):
+def count_correct(guesses, answers):
     correct = 0
-    for number, text in enumerate(texts, start=1):
-        answer = "ai" if text["is_ai"] else "human"
+    for number, answer in enumerate(answers, start=1):
         if guesses.get(str(number)) == answer:
             correct += 1
 
     return correct
 
 
-def list_scores(lounge):
-    revealed_texts = lounge["texts"][: count_revealed(lounge)]
-    scores = []
+def describe_card(phase, guess, answer):
+    """The state styles the card, and the status is the words on it."""
+    if phase == "guessing":
+        return ("guessed", "Guessed") if guess else ("waiting", "Waiting")
+    if phase == "revealed":
+        verdict = "right" if guess == answer else "wrong"
+        return verdict, f"{GUESS_LABELS.get(guess, 'No guess')}, {verdict}"
+
+    return "seated", ""
+
+
+def build_cards(lounge):
+    answers = list_answers(lounge["texts"])
+    revealed_answers = answers[: count_revealed(lounge)]
+    number = lounge["text_number"]
+    cards = []
     for guest in lounge["players"]:
-        score = count_correct(guest["guesses"], revealed_texts)
-        scores.append({"username": guest["username"], "score": score})
+        guess = guest["guesses"].get(str(number))
+        state, status = describe_card(lounge["phase"], guess, answers[number - 1])
+        score = count_correct(guest["guesses"], revealed_answers)
+        name = guest["username"]
+        cards.append(
+            {"username": name, "score": score, "state": state, "status": status}
+        )
 
-    return sorted(scores, key=lambda score: -score["score"])
+    return cards
 
 
-def show_current_text(lounge):
-    if lounge["phase"] not in SHOWING_A_TEXT:
+def rank_cards(cards):
+    """Guests with the same score share a place: 1, 1, 3."""
+    ranked = sorted(cards, key=lambda card: -card["score"])
+    scores = [card["score"] for card in ranked]
+    places = [scores.index(card["score"]) + 1 for card in ranked]
+
+    return [
+        {**card, "state": "placed", "status": f"Place {place}"}
+        for card, place in zip(ranked, places)
+    ]
+
+
+def show_current_text(lounge, text):
+    if lounge["phase"] not in PLAYING:
         return {}
-
-    text = lounge["texts"][lounge["text_number"] - 1]
     if lounge["phase"] == "guessing":
-        return {"text": text["text"]}
+        return {"text": text}
 
-    answer = GUESS_LABELS["ai" if text["is_ai"] else "human"]
+    answer = list_answers(lounge["texts"])[lounge["text_number"] - 1]
 
-    return {"text": text["text"], "answer": answer}
+    return {"text": text, "answer": GUESS_LABELS[answer]}
 
 
-def build_view(lounge, username):
-    """Pick what this player may see. The answers stay out until the reveal."""
-    number = str(lounge["text_number"])
+def build_view(lounge, username, text):
+    """Pick what this player may see. Answers and guesses stay out until the reveal."""
     guesses = {guest["username"]: guest["guesses"] for guest in lounge["players"]}
-    is_host = username == lounge["host_username"]
+    my_guess = guesses.get(username, {}).get(str(lounge["text_number"]))
+    cards = build_cards(lounge)
     return {
         "code": lounge["code"],
         "phase": lounge["phase"],
-        "is_host": is_host,
+        "version": lounge["version"],
+        "is_host": username == lounge["host_username"],
         "text_number": lounge["text_number"],
         "text_count": len(lounge["texts"]),
         "max_guests": MAX_GUESTS,
-        "my_guess": GUESS_LABELS.get(guesses.get(username, {}).get(number)),
-        "guessed_count": count_guessed(guesses, number) if is_host else None,
-        "scores": list_scores(lounge),
-        **show_current_text(lounge),
+        "my_guess": GUESS_LABELS.get(my_guess),
+        "cards": rank_cards(cards) if lounge["phase"] == "finished" else cards,
+        **show_current_text(lounge, text),
     }
 
 
-def count_guessed(guesses, number):
-    """Only the host sees this, so a guest's screen does not redraw on every guess."""
-    return sum(1 for guest_guesses in guesses.values() if number in guest_guesses)
+def render_view(lounge, username, template):
+    view = build_view(lounge, username, read_current_text(lounge))
+
+    return render_template(template, **view)
 
 
-def fingerprint(view):
-    """Redrawing an unchanged screen would drop a click or the keyboard focus."""
-    shown = json.dumps(view, sort_keys=True)
+def answer_poll(lounge, username, seen_version):
+    keep_host_present(lounge, username)
+    if lounge["phase"] == "finished":
+        return render_view(lounge, username, "lounge_view.html"), STOP_POLLING
+    if seen_version == str(lounge["version"]):
+        return "", NOTHING_CHANGED
 
-    return hashlib.sha256(shown.encode()).hexdigest()[:FINGERPRINT_LENGTH]
+    return render_view(lounge, username, "lounge_view.html")
 
 
 def next_step(phase, text_number, text_count):
@@ -271,19 +358,26 @@ def read_expected_step():
 
 def advance_lounge(lounge, phase, text_number):
     new_phase, new_number = next_step(phase, text_number, len(lounge["texts"]))
-    expected = {"code": lounge["code"], "phase": phase, "text_number": text_number}
-    change = {"$set": {"phase": new_phase, "text_number": new_number, **keep_alive()}}
-    result = lounges_collection().update_one(expected, change)
+    expected = {
+        **still_open(lounge["code"]),
+        "phase": phase,
+        "text_number": text_number,
+    }
+    time_left = AFTER_FINISH_TIME if new_phase == "finished" else HOST_AWAY_TIME
+    moved = {"phase": new_phase, "text_number": new_number}
+    change = {"$set": {**moved, "delete_after": now() + time_left}}
+    result = lounges_collection().update_one(
+        expected, change | {"$inc": {"version": 1}}
+    )
     if result.matched_count == 1 and new_phase == "finished":
         add_guess_stats(lounge)
 
 
 def add_guess_stats(lounge):
+    answers = list_answers(lounge["texts"])
     for guest in lounge["players"]:
         added = {
-            "stats.lounge_guesses.correct": count_correct(
-                guest["guesses"], lounge["texts"]
-            ),
+            "stats.lounge_guesses.correct": count_correct(guest["guesses"], answers),
             "stats.lounge_guesses.total": len(guest["guesses"]),
         }
         players_collection().update_one(
@@ -291,16 +385,24 @@ def add_guess_stats(lounge):
         )
 
 
-def record_guess(lounge, username, guess):
-    number = lounge["text_number"]
+def record_guess(lounge, username, guess, number):
+    """The guess is for the text the guest saw, which may no longer be on screen."""
     guessing_now = {
-        "code": lounge["code"],
+        **still_open(lounge["code"]),
         "phase": "guessing",
         "text_number": number,
         "players.username": username,
     }
-    change = {"$set": {f"players.$.guesses.{number}": guess, **keep_alive()}}
+    change = {"$set": {f"players.$.guesses.{number}": guess}, "$inc": {"version": 1}}
     lounges_collection().update_one(guessing_now, change)
+
+
+def find_hosted_lounge(code):
+    lounge = find_lounge_for(code, session["username"])
+    if lounge["host_username"] != session["username"]:
+        abort(403)
+
+    return lounge
 
 
 @blueprint.get("/lounges")
@@ -317,7 +419,7 @@ def upload_texts():
     if problem:
         return render_template("lounges.html", error=problem), 400
 
-    code = create_lounge(session["username"], texts)
+    code = create_lounge(session["username"], texts, make_codes())
 
     return redirect(url_for("lounges.show_lounge", code=code))
 
@@ -325,7 +427,7 @@ def upload_texts():
 @blueprint.post("/lounges/join")
 @login_required
 def join():
-    code = request.form.get("code", "").strip().upper()
+    code = "".join(request.form.get("code", "").split())
     problem = join_lounge(code, session["username"])
     if problem:
         return render_template("lounges.html", join_error=problem, code=code), 400
@@ -337,9 +439,9 @@ def join():
 @login_required
 def show_lounge(code):
     lounge = find_lounge_for(code, session["username"])
-    view = build_view(lounge, session["username"])
+    keep_host_present(lounge, session["username"])
 
-    return render_template("lounge.html", seen=fingerprint(view), **view)
+    return render_view(lounge, session["username"], "lounge.html")
 
 
 @blueprint.get("/lounges/<code>/view")
@@ -349,26 +451,25 @@ def show_lounge_view(code):
     if lounge is None or not is_member(lounge, session["username"]):
         return render_template("lounge_closed.html"), STOP_POLLING
 
-    view = build_view(lounge, session["username"])
-    seen = fingerprint(view)
-    if view["phase"] == "finished":
-        return render_template("lounge_view.html", seen=seen, **view), STOP_POLLING
-    if request.args.get("seen") == seen:
-        return "", NOTHING_CHANGED
-
-    return render_template("lounge_view.html", seen=seen, **view)
+    return answer_poll(lounge, session["username"], request.args.get("version"))
 
 
 @blueprint.post("/lounges/<code>/advance")
 @login_required
 def advance(code):
-    lounge = find_lounge_for(code, session["username"])
-    if lounge["host_username"] != session["username"]:
-        abort(403)
-
+    lounge = find_hosted_lounge(code)
     advance_lounge(lounge, *read_expected_step())
 
     return redirect(url_for("lounges.show_lounge", code=code))
+
+
+@blueprint.post("/lounges/<code>/close")
+@login_required
+def close(code):
+    find_hosted_lounge(code)
+    close_lounges({"code": code})
+
+    return redirect(url_for("lounges.show_lounges"))
 
 
 @blueprint.post("/lounges/<code>/guess")
@@ -376,11 +477,12 @@ def advance(code):
 def make_guess(code):
     lounge = find_lounge_for(code, session["username"])
     choice = request.form.get("guess")
+    text_number = request.form.get("text_number", "")
     if lounge["host_username"] == session["username"]:
         abort(403)
-    if choice not in GUESS_LABELS:
+    if choice not in GUESS_LABELS or not TEXT_NUMBER.fullmatch(text_number):
         abort(400)
 
-    record_guess(lounge, session["username"], choice)
+    record_guess(lounge, session["username"], choice, int(text_number))
 
     return redirect(url_for("lounges.show_lounge", code=code))

@@ -17,7 +17,7 @@
 <div class="message-box" role="alert">{{ join_error }}</div>
 {% endif %}
 <form method="post" action="{{ url_for('lounges.join') }}" novalidate>
-  <p><label>Lounge code <input type="text" name="code" value="{{ code }}" maxlength="4" autocomplete="off" required></label></p>
+  <p><label>Lounge code <input type="text" name="code" value="{{ code }}" inputmode="numeric" maxlength="9" autocomplete="off" required></label></p>
   <p><button type="submit">Join</button></p>
 </form>
 <p><a href="{{ url_for('players.show_home') }}">Back to the game</a></p>
