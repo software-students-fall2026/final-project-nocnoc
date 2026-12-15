@@ -1,0 +1,64 @@
+story: Dana
+student: Dana Okafor
+papers:
+  - id: dana-day-0
+    day: 0
+    role: meet
+    appears_only_if_flags: []
+    clue: null
+    paper:
+      kind: essay
+      student: Dana Okafor
+      student_id: S-41377
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-06T22:41:00"
+      word_count: 540
+      detector_score: null
+      references: []
+      excerpt: >-
+        A primary key is the one thing in a table that never lies. Every row gets
+        one, and no two rows can share it, which is how the database knows that the
+        Dana who works Tuesday nights is not the Dana who works Saturdays. At the
+        warehouse we have the same rule for pallet tags. When two pallets get the
+        same tag, someone spends there whole shift looking for the wrong one. I think
+        databases learned this from warehouses, or maybe the other way around.
+
+        (sorry for typos, wrote this on my break)
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "The paper was on time and for your course. She wrote it on her break."
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: dana-day-1
+    day: 1
+    role: pressure
+    appears_only_if_flags: []
+    clue: "The Day 1 memo footnote: brief portal maintenance at 11:50 PM."
+    paper:
+      kind: essay
+      student: Dana Okafor
+      student_id: S-41377
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-08T00:11:00"
+      word_count: 512
+      detector_score: null
+      references: []
+      excerpt: >-
+        A foreign key keeps two tables honest with each other, the way a shift log
+        keeps two workers honest. If the orders table says customer 42 bought
+        something, the customers table had better have a customer 42, or the database
+        refuses the row. I like that it refuses. At work nobody refuses anything, and
+        we find out at the end of the week that half the deliveries went to a loading
+        dock that closed in March. I tried to upload this at 11:52 and the page just
+        spun.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: referred, reason: late}
+      grievance: "The portal was down at 11:50 PM. The student has a screenshot of the error."
+      if_graded_set_flags: []
+      if_referred_set_flags: []

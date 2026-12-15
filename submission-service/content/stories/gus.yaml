@@ -1,0 +1,35 @@
+story: Gus
+student: Gus Halloran
+papers:
+  - id: gus-day-1
+    day: 1
+    role: meet
+    appears_only_if_flags: []
+    clue: "Too polished for a first-week paper: no personal detail, no mistakes, and a buzzword in every sentence."
+    paper:
+      kind: essay
+      student: Gus Halloran
+      student_id: S-41588
+      is_staff: false
+      course: SWE 330
+      submitted: "2026-12-07T21:40:00"
+      word_count: 750
+      detector_score: null
+      references: []
+      excerpt: >-
+        Agile methodologies foster iterative collaboration, enabling teams to adapt
+        seamlessly to evolving requirements while maintaining a sustainable cadence.
+        By embracing short feedback loops, cross-functional teams unlock continuous
+        improvement and deliver measurable value to stakeholders. Furthermore,
+        ceremonies such as sprint planning, daily stand-ups and retrospectives create
+        a robust framework for transparency and accountability. Ultimately, agile is
+        not merely a process but a mindset, one that empowers organizations to
+        navigate complexity with confidence and resilience in an ever-changing
+        landscape.
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: []
+      if_referred_set_flags: []

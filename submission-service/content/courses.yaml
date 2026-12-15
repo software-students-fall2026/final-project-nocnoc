@@ -1,0 +1,29 @@
+# Each day's papers for a course answer one assignment, due the night before that day.
+courses:
+  - code: DBS 210
+    title: Database Systems
+    word_limit: 800
+    library:
+      - "Tables That Talk: A First Course in Databases"
+      - "Keys, Joins and Other Promises"
+    assignments:
+      - {day: 0, deadline: "2026-12-06T23:59:00"}
+      - {day: 1, deadline: "2026-12-07T23:59:00"}
+  - code: SWE 330
+    title: Software Engineering
+    word_limit: 800
+    library:
+      - "Shipping on Friday: Notes from a Tired Team"
+      - "The Retrospective Handbook"
+    assignments:
+      - {day: 0, deadline: "2026-12-06T23:59:00"}
+      - {day: 1, deadline: "2026-12-07T23:59:00"}
+  - code: HCI 120
+    title: Human-Computer Interaction
+    word_limit: 1000
+    library:
+      - "Where the Users Gave Up"
+      - "Buttons Nobody Pressed"
+    assignments:
+      - {day: 0, deadline: "2026-12-06T23:59:00"}
+      - {day: 1, deadline: "2026-12-07T23:59:00"}

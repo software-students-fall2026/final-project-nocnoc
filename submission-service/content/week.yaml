@@ -1,0 +1,31 @@
+days:
+  - day: 0
+    memo: |-
+      From the Office of the Dean.
+      Welcome to the faculty. Your job is to enforce the policy. Nothing more, nothing less.
+      Review only papers for your own courses.
+      Refer any paper submitted after the course deadline.
+      Staff papers are not reviewed.
+    rules_in_force:
+      - staff_exempt
+      - my_courses
+      - on_time
+    generated_papers:               # the story papers for the day fill the rest of the mailbox
+      - policy_gets_right
+      - policy_gets_right
+  - day: 1
+    memo: |-
+      From the Office of the Dean.
+      Every paper must now come from a student on your roster and stay within the course word limit.
+
+      * The submission portal had brief maintenance at 11:50 PM.
+      * The registrar apologizes for ID errors in the S-412xx range.
+    rules_in_force:
+      - staff_exempt
+      - my_courses
+      - on_time
+      - on_roster
+      - word_limit
+    generated_papers:
+      - roster_typo
+      - policy_gets_right
