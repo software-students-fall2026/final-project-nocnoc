@@ -75,12 +75,20 @@ def match_stage(run, stage):
 
 
 def start_run():
+    """Count an ending the player never pressed Finish on, so no ending is lost."""
     old_run = find_run()
     seed = secrets.randbits(SEED_BITS)
     batch = fetch_batch(FIRST_DAY, [], seed)
     run = {**NEW_RUN, "seed": seed, "memo": batch["memo"]}
+    if old_run is None:
+        match = match_run(None)
+    elif old_run["stage"] == "ended":
+        finish_run(old_run)
+        match = match_run(None)
+    else:
+        match = {**match_run(old_run), "story_run.stage": {"$ne": "ended"}}
 
-    players_collection().update_one(match_run(old_run), {"$set": {"story_run": run}})
+    players_collection().update_one(match, {"$set": {"story_run": run}})
 
 
 def begin_shift(run):

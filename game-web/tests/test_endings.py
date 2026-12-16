@@ -1,4 +1,5 @@
 import html
+import json
 
 import pytest
 from flask import session
@@ -6,6 +7,8 @@ from flask import session
 from app.endings import choose_ending, count_saved_students, write_epilogues
 from app.story_run import finish_run, leave_report
 from tests.run_helpers import (
+    BATCH,
+    BATCH_URL,
     advance,
     change_run,
     find_player,
@@ -95,10 +98,18 @@ def test_referring_both_loses_lena_her_scholarship_and_catches_kai():
 
 
 def test_suspecting_kai_brings_a_hearing():
-    lena_and_kai = write_epilogues(["lena_graded", "kai_referred"])[2]
+    lena_and_kai = write_epilogues(["kai_referred"])[2]
 
     assert lena_and_kai == (
         "A hearing found Kai used AI on Lena's work. Lena kept her scholarship."
+    )
+
+
+def test_grading_lena_alone_lets_kai_confess():
+    lena_and_kai = write_epilogues(["lena_graded"])[2]
+
+    assert lena_and_kai == (
+        "Kai confessed to polishing Lena's paragraph with AI. Lena stayed."
     )
 
 
@@ -205,6 +216,52 @@ def test_a_new_ending_and_saved_flag_count_with_no_code_change(app, client):
     stats = find_player(app)["stats"]
     assert stats["endings_reached"] == {"a_new_ending": 1}
     assert stats["students_saved"] == 1
+
+
+@pytest.mark.usefixtures("run_at_shift")
+def test_a_new_story_counts_an_ending_left_unfinished(app, client, submission_service):
+    change_run(app, ENDED_RUN)
+    submission_service.post(BATCH_URL, json=BATCH)
+
+    client.post("/run/start")
+
+    player = find_player(app)
+    assert player["stats"]["stories_finished"] == 1
+    assert player["stats"]["endings_reached"] == {"tenured": 1}
+    assert player["story_run"]["stage"] == "memo"
+    assert player["story_run"]["day"] == 0
+
+
+@pytest.mark.usefixtures("run_at_shift")
+def test_an_ended_run_is_kept_when_the_submission_service_fails(
+    app, client, submission_service
+):
+    change_run(app, ENDED_RUN)
+    before = find_player(app)
+    submission_service.post(BATCH_URL, status=500)
+
+    response = client.post("/run/start")
+
+    assert response.status_code == 502
+    assert find_player(app) == before
+
+
+@pytest.mark.usefixtures("run_at_shift")
+def test_a_slow_start_does_not_replace_a_run_that_ended_meanwhile(
+    app, client, submission_service
+):
+    change_run(app, {**ENDED_RUN, "stage": "report"})
+
+    def end_the_run_during_fetch(_request):
+        change_run(app, {"stage": "ended"})
+        return 200, {}, json.dumps(BATCH)
+
+    submission_service.add_callback("POST", BATCH_URL, end_the_run_during_fetch)
+
+    client.post("/run/start")
+
+    assert find_run(app)["stage"] == "ended"
+    assert find_player(app)["stats"]["stories_finished"] == 0
 
 
 @pytest.mark.usefixtures("run_at_shift")

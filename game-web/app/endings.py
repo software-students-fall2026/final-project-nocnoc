@@ -94,7 +94,7 @@ def write_lena_and_kai_epilogue(flags):
     if is_lena_referred:
         return LENA_REFERRED
 
-    if "kai_referred" in flags:
+    if is_kai_referred:
         return KAI_REFERRED
 
     return KAI_CONFESSED
