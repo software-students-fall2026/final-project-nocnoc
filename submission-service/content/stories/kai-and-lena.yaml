@@ -1,0 +1,147 @@
+story: Kai and Lena
+student: Kai Brennan and Lena Fischer
+papers:
+  - id: kai-day-2
+    day: 2
+    role: meet
+    appears_only_if_flags: []
+    clue: "Compare the matching paragraph in Lena's filing-cabinet copy."
+    paper:
+      kind: essay
+      student: Kai Brennan
+      student_id: S-41463
+      is_staff: false
+      course: HCI 120
+      submitted: "2026-12-08T18:20:00"
+      word_count: 742
+      detector_score: null
+      references: []
+      excerpt: >-
+        A good interface tells people what will happen before they commit to an
+        action. When a button submits a form, the label should explain what is being
+        sent and where it goes. Lena and I wrote the paragraph about confirmation
+        messages together in the study room. We agreed that a second step can prevent
+        mistakes, but it should not appear after every small change. The right amount
+        of friction depends on the cost of getting something wrong.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: lena-day-2
+    day: 2
+    role: meet
+    appears_only_if_flags: []
+    clue: "The same paragraph appears in Kai's paper."
+    paper:
+      kind: essay
+      student: Lena Fischer
+      student_id: S-41321
+      is_staff: false
+      course: HCI 120
+      submitted: "2026-12-08T18:23:00"
+      word_count: 719
+      detector_score: null
+      references: []
+      excerpt: >-
+        A good interface tells people what will happen before they commit to an
+        action. When a button submits a form, the label should explain what is being
+        sent and where it goes. Kai and I wrote the paragraph about confirmation
+        messages together in the study room. We agreed that a second step can prevent
+        mistakes, but it should not appear after every small change. The right amount
+        of friction depends on the cost of getting something wrong.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "Lena wrote her own work; Kai used AI to polish their shared paragraph."
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: lena-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    clue: "Her Day 2 paper has the same shared paragraph, written before the detector rule existed."
+    paper:
+      kind: essay
+      student: Lena Fischer
+      student_id: S-41321
+      is_staff: false
+      course: HCI 120
+      submitted: "2026-12-09T15:45:00"
+      word_count: 790
+      detector_score: 85
+      references: []
+      excerpt: >-
+        A good interface tells people what will happen before they commit to an
+        action. When a button submits a form, the label should explain what is being
+        sent and where it goes. Kai and I wrote the paragraph about confirmation
+        messages together in the study room. We agreed that a second step can prevent
+        mistakes, but it should not appear after every small change. The right amount
+        of friction depends on the cost of getting something wrong. I tested the
+        prototype with my younger brother. The back button was hidden, so I moved it
+        beside Save.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: referred, reason: detector}
+      grievance: "Kai polished Lena's shared paragraph with AI; she wrote the rest herself."
+      if_graded_set_flags: [saved_lena, lena_graded]
+      if_referred_set_flags: [lena_referred]
+  - id: kai-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    clue: "He says he rewrote the paragraph with a text generator, though his detector score is only 40%."
+    paper:
+      kind: essay
+      student: Kai Brennan
+      student_id: S-41463
+      is_staff: false
+      course: HCI 120
+      submitted: "2026-12-09T15:47:00"
+      word_count: 760
+      detector_score: 40
+      references: []
+      excerpt: >-
+        A confirmation step protects people from irreversible choices. The interface
+        should tell the user what will happen and ask for a clear response. In our
+        study group, I rewrote the shared paragraph with a text generator because I
+        thought it sounded more professional. The score is low, but the wording still
+        came from the tool. Lena wrote the examples and the rest of her reflection.
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: [kai_graded]
+      if_referred_set_flags: [kai_referred]
+  - id: lena-day-4-scholarship-loss
+    day: 4
+    role: consequence
+    appears_only_if_flags: [lena_referred]
+    clue: "The form says Lena's scholarship is being withdrawn because of the Day 3 referral."
+    paper:
+      kind: scholarship_loss
+      student: Lena Fischer
+      student_id: S-41321
+      is_staff: false
+      course: HCI 120
+      submitted: "2026-12-10T09:00:00"
+      word_count: 0
+      detector_score: null
+      references: []
+      excerpt: >-
+        Notice of scholarship loss. Lena Fischer's award will end at the close of
+        this term because her Day 3 paper was referred. She may appeal through the
+        financial aid office, but the review can take several weeks. Her current
+        balance is due before the next registration period.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "Lena lost her scholarship after a false detector flag."
+      if_graded_set_flags: [lena_graded]
+      if_referred_set_flags: [saved_lena]

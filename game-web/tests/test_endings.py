@@ -105,6 +105,20 @@ def test_suspecting_kai_brings_a_hearing():
     )
 
 
+def test_denial_of_lenas_scholarship_notice_saves_her():
+    lena_and_kai = write_epilogues(["lena_referred", "saved_lena"])[2]
+
+    assert lena_and_kai == "Lena kept her scholarship. Kai was never caught."
+
+
+def test_saving_lena_and_suspecting_kai_keeps_the_hearing_epilogue():
+    lena_and_kai = write_epilogues(["lena_referred", "kai_referred", "saved_lena"])[2]
+
+    assert lena_and_kai == (
+        "A hearing found Kai used AI on Lena's work. Lena kept her scholarship."
+    )
+
+
 def test_grading_lena_alone_lets_kai_confess():
     lena_and_kai = write_epilogues(["lena_graded"])[2]
 

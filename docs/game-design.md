@@ -167,7 +167,7 @@ There are five stories. Most follow five beats:
 | --- | --- | --- | --- | --- |
 | **Dana**, Day 2 | Refer: AI phrase | She used AI, exhausted at 4 AM | Dana withdraws. Epilogue: "left school to work full-time." | Dana stays. Epilogue: "passed, barely, honestly." The truth ledger drops: you let AI through. |
 | **Mei**, Day 3 | Refer: detector 91% | She wrote it herself | She appeals, and the policy makes you deny it. Epilogue: "transferred to another university." | Epilogue: "top of the class. Still writes formally." |
-| **Lena and Kai**, Day 3 | Refer Lena, grade Kai | Kai used AI on Lena's work | Lena loses her scholarship. Kai is never caught. | Grade Lena and suspect Kai (2 Patience in total) for the full truth, or grade Lena only and Kai confesses. |
+| **Lena and Kai**, Day 3 | Refer Lena, grade Kai | Kai used AI on Lena's work | Approve the Day 4 scholarship-loss notice: Lena loses her scholarship. Kai is never caught. | Grade Lena and suspect Kai (2 Patience in total) for the full truth, or grade Lena only and Kai confesses. If the notice appears, deny it to save Lena; the final epilogue reflects that choice. |
 | **Gus**, Day 4 | Grade: clean | Every paper all week was AI | Gus graduates with honors. Report card: "Gus: 5 papers, 0 written by Gus." | Suspect him. A hearing confirms it. Epilogue: "Gus is now writing his own essays, badly." |
 | **The Dean**, Day 5 | Grade: staff papers are not reviewed | The Dean used AI. The essay says "As an AI language model." | Grade it quietly. Nothing happens, except on the truth ledger. | Refer your boss. Defying costs Patience, you are out, and the game ends as Whistleblower. |
 

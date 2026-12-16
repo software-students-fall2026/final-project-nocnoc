@@ -27,7 +27,8 @@ RULE_NAMES = (
     "form_rule",
 )
 RuleName = Literal[*RULE_NAMES]
-GENERATED_PAPER_SLOTS = ("policy_gets_right", "roster_typo")
+GENERATION_2_AI_SLOT = "generation_2_ai"
+GENERATED_PAPER_SLOTS = ("policy_gets_right", "roster_typo", GENERATION_2_AI_SLOT)
 GeneratedPaperSlot = Literal[*GENERATED_PAPER_SLOTS]
 
 
