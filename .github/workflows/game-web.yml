@@ -1,8 +1,9 @@
-name: game-web tests
+name: game-web
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths:
       - "game-web/**"
       - ".github/workflows/game-web.yml"
@@ -37,3 +38,107 @@ jobs:
       - run: pylint app tests
       - run: pytest --cov=app --cov-fail-under=100
       - run: node --experimental-test-coverage --test-coverage-include=static/game.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-timeout=10000 --test tests/test_game_js.mjs
+
+  push:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: game-web
+          platforms: linux/amd64
+          push: true
+          tags: |
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/game-web:latest
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/game-web:${{ github.sha }}
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: push
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: deploy-game-web
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      # --monitor-resources never fails a run, so poll the deployment instead.
+      - env:
+          IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/game-web:${{ github.sha }}
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          service="arn:aws:ecs:$AWS_REGION:$account:service/nocnoc/game-web"
+          newest() {
+            aws ecs list-service-deployments --service "$service" \
+              --query 'sort_by(serviceDeployments, &createdAt)[-1].[serviceDeploymentArn, status]' \
+              --output text
+          }
+          before=$(newest | cut -f1)
+          aws ecs describe-express-gateway-service --service-arn "$service" \
+            --query 'service.activeConfigurations[0].primaryContainer' --output json > live.json
+          if [ "$(jq -r .image live.json)" = "$IMAGE" ]; then
+            echo "This image is already live."
+            exit 0
+          fi
+          jq --arg image "$IMAGE" '.image = $image' live.json > container.json
+          aws ecs update-express-gateway-service --service-arn "$service" \
+            --primary-container file://container.json > /dev/null
+          for _ in $(seq 120); do
+            sleep 15
+            read -r arn status <<< "$(newest)"
+            if [ "$arn" = "$before" ]; then
+              continue
+            fi
+            echo "Deployment $status"
+            case "$status" in
+              SUCCESSFUL) exit 0 ;;
+              STOPPED | ROLLBACK_*) exit 1 ;;
+            esac
+          done
+          echo "No finished deployment after 30 minutes."
+          exit 1
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 2
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - env:
+          REPO: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/game-web
+        run: |
+          source="$REPO:$GITHUB_SHA"
+          if git diff --quiet HEAD^ HEAD -- game-web .github/workflows/game-web.yml pyproject.toml; then
+            # This commit did not change the service, so it has no image of its own.
+            source="$REPO:latest"
+          else
+            # The push job on main builds this image. Wait for it.
+            for _ in $(seq 40); do
+              docker buildx imagetools inspect "$source" > /dev/null && break
+              sleep 30
+            done
+          fi
+          echo "Tagging $source as ${GITHUB_REF_NAME#v}"
+          docker buildx imagetools create --tag "$REPO:${GITHUB_REF_NAME#v}" "$source"

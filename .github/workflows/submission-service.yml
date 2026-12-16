@@ -1,8 +1,9 @@
-name: submission-service tests
+name: submission-service
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths:
       - "submission-service/**"
       - ".github/workflows/submission-service.yml"
@@ -45,3 +46,98 @@ jobs:
       - run: black --check app tests
       - run: pylint app tests
       - run: pytest --cov=app --cov-fail-under=100
+
+  push:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [combined-lint, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: submission-service
+          platforms: linux/amd64
+          push: true
+          tags: |
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/submission-service:latest
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/submission-service:${{ github.sha }}
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-submission-service
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: |
+          aws ecs describe-task-definition --task-definition submission-service \
+            --query taskDefinition > task-definition.json
+      - id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@8d79160660ad39c402a16e5fc7cd2a32e8f7d6b7 # v1.9.1
+        with:
+          task-definition: task-definition.json
+          container-name: submission-service
+          image: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/submission-service:${{ github.sha }}
+      - id: deploy
+        uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2.6.4
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: nocnoc
+          service: submission-service
+          wait-for-service-stability: true
+      # A rollback by the circuit breaker is also stable, so check the new version is the one live.
+      - env:
+          EXPECTED: ${{ steps.deploy.outputs.task-definition-arn }}
+        run: |
+          live=$(aws ecs describe-services --cluster nocnoc --services submission-service \
+            --query 'services[0].taskDefinition' --output text)
+          if [ "$live" != "$EXPECTED" ]; then
+            echo "Rolled back: $live is live, not $EXPECTED."
+            exit 1
+          fi
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [combined-lint, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 2
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - env:
+          REPO: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/submission-service
+        run: |
+          source="$REPO:$GITHUB_SHA"
+          if git diff --quiet HEAD^ HEAD -- submission-service .github/workflows/submission-service.yml pyproject.toml; then
+            # This commit did not change the service, so it has no image of its own.
+            source="$REPO:latest"
+          else
+            # The push job on main builds this image. Wait for it.
+            for _ in $(seq 40); do
+              docker buildx imagetools inspect "$source" > /dev/null && break
+              sleep 30
+            done
+          fi
+          echo "Tagging $source as ${GITHUB_REF_NAME#v}"
+          docker buildx imagetools create --tag "$REPO:${GITHUB_REF_NAME#v}" "$source"
