@@ -1,5 +1,6 @@
 import html
 import json
+import re
 from unittest.mock import ANY
 
 import pytest
@@ -52,9 +53,11 @@ def test_starting_creates_a_run_at_the_first_memo(
 
     run = find_run(app)
     seed = run.pop("seed")
+    run_id = run.pop("run_id")
     sent = json.loads(submission_service.calls[0].request.body)
     assert response.headers["Location"] == "/run"
     assert sent == {"day": 0, "flags": [], "seed": seed}
+    assert re.fullmatch(r"[0-9a-f]{16}", run_id)
     assert run == {
         "baskets_bought": 0,
         "day": 0,
@@ -86,7 +89,8 @@ def test_starting_again_replaces_the_run_and_leaves_the_stats(
 
     run = find_run(app)
     assert run["seed"] != run_at_memo["seed"]
-    assert run == {**run_at_memo, "seed": run["seed"]}
+    assert run["run_id"] != run_at_memo["run_id"]
+    assert run == {**run_at_memo, "seed": run["seed"], "run_id": run["run_id"]}
     assert find_player(app)["stats"] == stats
 
 
@@ -278,7 +282,7 @@ def test_home_offers_to_continue_an_unfinished_story(client, run_at_memo):
     page = client.get("/").text
 
     assert run_at_memo["ending"] is None
-    assert '<a class="button menu-item" href="/run" data-default="true">' in page
+    assert '<a class="button menu-item" href="/map" data-default="true">' in page
     assert "Replaces your story" in page
 
 

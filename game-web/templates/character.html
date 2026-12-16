@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block window_title %}Character{% endblock %}
+{% block place %}Campus{% endblock %}
+
+{% block content %}
+{{ parts.message(error) }}
+<form class="form" method="post" action="{{ url_for('players.choose_character') }}" novalidate>
+  <fieldset class="choices">
+    <legend>Name</legend>
+    {% for name in choices.name %}
+    <label><input type="radio" name="name" value="{{ name }}" required>{{ name }}</label>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="choices">
+    <legend>Avatar</legend>
+    {% for avatar in avatars %}
+    <label><input type="radio" name="avatar" value="{{ avatar.value }}" required><img src="{{ url_for('static', filename=avatar.image) }}" alt="">{{ avatar.label }}</label>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="choices">
+    <legend>Title</legend>
+    {% for title in choices.title %}
+    <label><input type="radio" name="title" value="{{ title }}" required>{{ title }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="row" data-align="end">
+    <button type="submit" data-default="true">Choose</button>
+  </div>
+</form>
+{% endblock %}
