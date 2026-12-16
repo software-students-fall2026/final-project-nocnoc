@@ -2,12 +2,13 @@
 [![submission-service](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml/badge.svg)](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml)
 [![game-web on Docker Hub](https://img.shields.io/docker/v/23matthewc/game-web?label=game-web&logo=docker&sort=semver)](https://hub.docker.com/r/23matthewc/game-web)
 [![submission-service on Docker Hub](https://img.shields.io/docker/v/23matthewc/submission-service?label=submission-service&logo=docker&sort=semver)](https://hub.docker.com/r/23matthewc/submission-service)
+[![Play now](https://img.shields.io/badge/play-live%20game-2ea44f)](https://ga-cc7021ef7c594cdd9279983280b25012.ecs.us-east-2.on.aws)
 
 # Homework, Please
 
 A browser game where you play a professor grading papers under a new AI policy that changes every day. You stamp each paper GRADED or REFERRED, and the policy keeps flagging the wrong students. You can play a 15-minute story alone, or host a Peer Review room where friends guess which texts were written by AI.
 
-**Play it at https://ga-cc7021ef7c594cdd9279983280b25012.ecs.us-east-2.on.aws**
+**[Play Homework, Please](https://ga-cc7021ef7c594cdd9279983280b25012.ecs.us-east-2.on.aws)**
 
 ![The grading desk on Day 1](docs/look/shift.png)
 
