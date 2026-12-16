@@ -1,8 +1,24 @@
 from datetime import datetime
 
+from .content import RULE_NAMES, find_day
+
 DETECTOR_THRESHOLD = 80
 ESSAY = "essay"
 APPEAL = "appeal"
+RULE_TEXTS = {
+    "staff_exempt": "Staff papers are not reviewed.",
+    "my_courses": "Review only papers for your own courses.",
+    "on_time": "Refer any paper submitted after the course deadline.",
+    "on_roster": "Refer any paper from a student who is not on the roster.",
+    "word_limit": "Refer any paper over the course word limit.",
+    "ai_phrase": "Refer any paper that contains one of the listed AI phrases.",
+    "detector": "Refer any paper with an AI likelihood of 80% or more.",
+    "real_citations": "Refer any paper that cites a book not in the course library.",
+    "form_rule": (
+        "Approve withdrawals and scholarship-loss notices. "
+        "Deny an appeal with an AI likelihood of 80% or more."
+    ),
+}
 
 
 def work_out_policy(paper, rules_in_force, context):
@@ -90,7 +106,7 @@ def check_real_citations(paper, context):
 
 
 def check_form(paper, context):
-    """Approve withdrawals and loss notices, deny an appeal at the threshold."""
+    """Approve withdrawals and scholarship-loss notices, deny an appeal at 80%."""
     if paper["kind"] == APPEAL:
         return check_detector(paper, context)
     return None
@@ -107,3 +123,15 @@ RULES = {
     "detector": check_detector,
     "real_citations": check_real_citations,
 }
+
+
+def build_rulebook(day, content):
+    """Return the day's rules as the player reads them, in the order they run."""
+    week_day = find_day(content, day)
+    if week_day is None:
+        return None
+
+    names = [name for name in RULE_NAMES if name in week_day.rules_in_force]
+    rules = [{"name": name, "text": RULE_TEXTS[name]} for name in names]
+
+    return {"day": day, "rules": rules}

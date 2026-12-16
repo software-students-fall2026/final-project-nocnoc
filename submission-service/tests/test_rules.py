@@ -1,7 +1,7 @@
 import pytest
 
-from app.content import RULE_NAMES
-from app.rules import work_out_policy
+from app.content import RULE_NAMES, load_content
+from app.rules import RULE_TEXTS, build_rulebook, work_out_policy
 
 ALL_RULES = list(RULE_NAMES)
 CONTEXT = {
@@ -197,3 +197,29 @@ def test_staff_form_is_graded():
 )
 def test_form_rule(changes, policy):
     assert policy_for(changes) == policy
+
+
+def test_every_rule_has_a_text():
+    assert set(RULE_TEXTS) == set(RULE_NAMES)
+
+
+def test_form_rule_text_names_the_scholarship_loss_notice():
+    assert RULE_TEXTS["form_rule"] == (
+        "Approve withdrawals and scholarship-loss notices. "
+        "Deny an appeal with an AI likelihood of 80% or more."
+    )
+
+
+def test_rulebook_lists_rules_in_run_order_whatever_the_week_order(content_dir):
+    week_yaml = """days:
+  - day: 1
+    memo: "Shuffled."
+    rules_in_force: [word_limit, staff_exempt, on_roster, my_courses, on_time]
+    generated_papers: []
+"""
+    (content_dir / "week.yaml").write_text(week_yaml, encoding="utf-8")
+
+    rulebook = build_rulebook(1, load_content(content_dir))
+
+    names = [rule["name"] for rule in rulebook["rules"]]
+    assert names == ["staff_exempt", "my_courses", "on_time", "on_roster", "word_limit"]

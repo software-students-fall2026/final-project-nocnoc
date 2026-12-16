@@ -27,6 +27,8 @@ RULE_NAMES = (
     "form_rule",
 )
 RuleName = Literal[*RULE_NAMES]
+GENERATED_PAPER_SLOTS = ("policy_gets_right", "roster_typo")
+GeneratedPaperSlot = Literal[*GENERATED_PAPER_SLOTS]
 
 
 class ContentModel(BaseModel):
@@ -37,7 +39,7 @@ class Day(ContentModel):
     day: int = Field(ge=0, le=5)
     memo: str
     rules_in_force: list[RuleName]
-    generated_papers: list[str]
+    generated_papers: list[GeneratedPaperSlot]
 
 
 class WeekContent(ContentModel):
@@ -100,6 +102,19 @@ class Student(ContentModel):
 class RosterContent(ContentModel):
     roster: list[Student]
 
+    @field_validator("roster")
+    @classmethod
+    def require_unique_students(cls, value):
+        names = [student.name for student in value]
+        if len(names) != len(set(names)):
+            raise ValueError("roster names must be unique")
+
+        student_ids = [student.student_id for student in value]
+        if len(student_ids) != len(set(student_ids)):
+            raise ValueError("roster student IDs must be unique")
+
+        return value
+
 
 class PhrasesContent(ContentModel):
     phrases: list[str]
@@ -107,6 +122,13 @@ class PhrasesContent(ContentModel):
 
 class FragmentsContent(ContentModel):
     fragments: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
+
+    @field_validator("fragments")
+    @classmethod
+    def require_unique_fragments(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("fragments must be unique")
+        return value
 
 
 class Paper(ContentModel):
@@ -220,3 +242,14 @@ def add_root_content_file(content, path):
     content[path.stem] = read_content_file(path, model)
 
     return content
+
+
+def find_day(content, day):
+    if "week" not in content:
+        return None
+
+    for week_day in content["week"].days:
+        if week_day.day == day:
+            return week_day
+
+    return None

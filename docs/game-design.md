@@ -109,7 +109,7 @@ After the Day 4 model update, most real AI arrives this way. Each such paper car
 
 Some consequence papers are forms, not essays: a withdrawal form, an appeal, a scholarship-loss notice. A form is stamped APPROVE or DENY instead of GRADED or REFERRED. APPROVE counts as GRADED and DENY counts as REFERRED, and scoring works the same way.
 
-The rulebook line for forms: approve withdrawals and loss notices. Deny an appeal when the paper's AI likelihood is 80% or more.
+The rulebook line for forms: approve withdrawals and scholarship-loss notices. Deny an appeal when the paper's AI likelihood is 80% or more.
 
 ### The three meters
 

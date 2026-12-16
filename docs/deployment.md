@@ -127,7 +127,7 @@ submission-service reads none. gunicorn's settings are in the Dockerfiles, not t
 ## How a change reaches players
 
 1. A pull request merges to `main`.
-2. The service's workflow runs `black --check`, `pylint` and `pytest --cov=app --cov-fail-under=80`.
+2. The service's workflow runs `black --check`, `pylint` and `pytest --cov=app --cov-fail-under=100`.
 3. It builds the image and pushes it to Docker Hub as `latest` and as the full commit SHA.
 4. It signs in to AWS with OIDC and points its service at the image tagged with that SHA.
 5. ECS rolls the new version out, and rolls it back by itself if it fails:
@@ -147,7 +147,7 @@ One workflow per custom subsystem: `.github/workflows/game-web.yml` and `.github
 
 | Job | When | What |
 | --- | --- | --- |
-| test | Every run | `black --check`, `pylint`, then `pytest --cov=app --cov-fail-under=80` |
+| test | Every run | `black --check`, `pylint`, then `pytest --cov=app --cov-fail-under=100` |
 | build and push | A push to `main`, after test | Build the image and push it to Docker Hub as `latest` and the commit SHA |
 | deploy | A push to `main`, after push | Sign in with OIDC (`permissions: id-token: write` on this job only) and update the service to the SHA image |
 | release | A pushed `v*` tag | Copy that commit's SHA image to the version tag, for example `0.2.0` |
