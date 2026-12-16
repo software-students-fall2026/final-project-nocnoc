@@ -52,8 +52,9 @@ Autoscaling takes a few minutes to add a copy, too slow for a class that starts 
 
 **What breaks first.** Checked against the code on 2026-12-15:
 
-- Both Dockerfiles still run gunicorn's default sync workers, `--workers 2`, not the `gthread` setting above, so a copy serves 2 requests at once, not 8. Starting a day waits up to 5 seconds (`SECONDS_TO_WAIT` in `mailroom_client.py`) for `POST /api/batches`, and holds a worker for all of it. A class pressing Start together queues here first. The fix is the Dockerfile command, part of #23.
-- Signing in is next: scrypt is CPU-bound, so 150 sign-ins at once need the extra copies above.
+- Both Dockerfiles still run gunicorn's default sync workers, `--workers 2`, not the `gthread` setting above, so a copy serves 2 requests at once, not 8. The fix is the Dockerfile command, part of #23.
+- Signing in and registering queue first: scrypt is CPU-bound, so 150 at once need the extra copies above.
+- submission-service builds a batch and a rulebook in under 1 ms. New story and Next day each ask it for a batch, and Start shift asks for the batch again and the rulebook. When it is slow, game-web waits up to 5 seconds for each answer (`SECONDS_TO_WAIT` in `mailroom_client.py`) and holds a worker the whole time, so Start shift can hold one for about 10 seconds. When it is down, the first call fails, often at once, and the player sees an error.
 - MongoDB is not close to a limit. Every read and write goes through an index: `players.username`, `lounges.code`, the Lounges a player hosts or sits in, and packs by author and slot. TTL indexes delete packs and Lounges, so those collections stay small. A Lounge poll is one read without the text bodies, and writes only when time runs out or, for the host, once a minute.
 - submission-service keeps nothing between requests and reads its content once at startup, so more copies only add capacity.
 
