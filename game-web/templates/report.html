@@ -33,7 +33,9 @@
     </tbody>
   </table>
 </div>
-{% if not is_last_day %}
+{% if is_run_over %}
+{{ advance_button(day, "report", "Ending") }}
+{% else %}
 {{ advance_button(day, "report", "Shop") }}
 {% endif %}
 {% endblock %}

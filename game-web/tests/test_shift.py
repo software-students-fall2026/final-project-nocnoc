@@ -6,7 +6,7 @@ import pytest
 from flask import session
 from responses.matchers import json_params_matcher
 
-from app.story_run import end_shift, open_shop, stamp_paper
+from app.story_run import end_shift, leave_report, stamp_paper
 from tests.run_helpers import (
     BATCH,
     BATCH_URL,
@@ -89,7 +89,7 @@ def test_stamp_made_during_another_request_scores_once(app, client, run_at_shift
     assert find_run(app) == after_first
 
 
-@pytest.mark.parametrize("change", [end_shift, open_shop])
+@pytest.mark.parametrize("change", [end_shift, leave_report])
 def test_a_slow_request_does_not_pull_the_run_back(app, run_at_shift, change):
     change_run(app, {"stage": "memo"})
 
@@ -238,7 +238,8 @@ def test_report_counts_one_innocent_student_as_one(app, client, run_at_shift):
 
 
 def test_shop_comes_before_the_next_memo(app, client, run_at_shift):
-    stamp_every_paper(client)
+    # Grading all five defies the policy three times, and Patience 0 ends the run.
+    stamp_every_paper(client, "referred")
     report = open_report(client)
 
     advance(client, 1, "report")
@@ -296,17 +297,18 @@ def test_advancing_never_ends_a_shift(app, client, run_at_shift, stage):
     assert find_run(app) == run_at_shift
 
 
-def test_there_is_no_day_after_the_last(app, client, run_at_shift):
+def test_the_last_report_leads_to_the_ending_not_the_shop(app, client, run_at_shift):
     change_run(app, {"day": 5})
-    stamp_every_paper(client)
+    stamp_every_paper(client, "referred")
     client.get("/run")
 
     page = client.get("/run").text
     advance(client, 5, "report")
 
     assert run_at_shift["stage"] == "shift"
-    assert "/run/advance" not in page
-    assert find_run(app)["stage"] == "report"
+    assert ">Ending</button>" in page
+    assert ">Shop</button>" not in page
+    assert find_run(app)["stage"] == "ended"
 
 
 def test_next_day_is_dropped_when_another_tab_moved_on(

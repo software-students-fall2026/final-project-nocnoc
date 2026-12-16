@@ -201,7 +201,7 @@ Flags named `saved_<name>` count as saved students. The flag `referred_dean` end
 
 ### Endings
 
-`endings.py` holds one function that checks the four endings in order, using `referred_dean`, `patience`, `truth_ledger` and the `saved_*` flags.
+`endings.py` holds one function that checks the four endings in order, using `referred_dean`, `patience`, `truth_ledger` and the `saved_*` flags. It also holds the four epilogue lines, one for Dana, Mei, Lena and Kai, and Gus, each picked by that story's `<name>_referred` flag. The report card leads to the ending instead of the shop on Day 5, at Patience 0, or once the Dean is referred, and the run stores the ending's name. The ending screen's Finish button sends `POST /run/finish`.
 
 ### A pack
 
@@ -485,7 +485,7 @@ game-web/
     report.py              what the report card says about the day
     desk.py                what the desk shows: inbox, printout, pile, cabinet, notice
     labels.py              the stamps' and reasons' names, as the player reads them
-    endings.py             pick the ending
+    endings.py             pick the ending and its epilogue lines
     shop.py                items and buying
     leaderboard.py
     mailroom_client.py     calls submission-service

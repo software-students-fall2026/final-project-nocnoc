@@ -1,0 +1,467 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Homework, Please in us-east-1: game-web on ECS Express Mode, submission-service
+  on ECS Fargate, and MongoDB on one EC2 machine. See docs/deployment.md.
+
+Parameters:
+  DockerHubUsername:
+    Type: String
+    Description: The Docker Hub account that holds the game-web and submission-service images.
+  ImageTag:
+    Type: String
+    Default: latest
+    Description: Before any stack update, set this to the commit SHA now live, or a rollback is undone.
+  GameWebMinCopies:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    MaxValue: 6
+    Description: Raise to 3 an hour before a class demo, and lower after.
+  SubmissionMinCopies:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    MaxValue: 3
+    Description: Raise to 2 an hour before a class demo, and lower after.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The account's default VPC.
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: The default VPC's subnets. The MongoDB machine goes in the first one.
+
+Mappings:
+  MongoAmi:
+    # Pinned on purpose. A "latest AMI" parameter changes over time, and a stack
+    # update would then replace the machine and delete the database.
+    # TODO(Matthew): replace with the Amazon Linux 2023 arm64 AMI ID in us-east-1
+    # before creating the stack.
+    us-east-1:
+      ImageId: ami-00000000000000000
+
+Resources:
+  # GitHub Actions signs in with OIDC, so there are no AWS keys anywhere.
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Adding environment: to a deploy job changes this subject and breaks the trust.
+                token.actions.githubusercontent.com:sub: repo:software-students-fall2026/final-project-nocnoc:ref:refs/heads/main
+      Policies:
+        - PolicyName: update-the-two-services
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecs:UpdateService
+                  - ecs:DescribeServices
+                Resource: !Ref SubmissionService
+              - Effect: Allow
+                Action:
+                  - ecs:UpdateExpressGatewayService
+                  - ecs:DescribeExpressGatewayService
+                Resource: !GetAtt GameWeb.ServiceArn
+              - Effect: Allow
+                Action:
+                  - ecs:RegisterTaskDefinition
+                  - ecs:DescribeTaskDefinition
+                Resource: "*"
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !GetAtt GameWebExecutionRole.Arn
+                  - !GetAtt SubmissionExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ecs-tasks.amazonaws.com
+
+  Namespace:
+    Type: AWS::ServiceDiscovery::PrivateDnsNamespace
+    Properties:
+      Name: nocnoc.local
+      Vpc: !Ref VpcId
+
+  MongoName:
+    Type: AWS::ServiceDiscovery::Service
+    Properties:
+      Name: mongo
+      NamespaceId: !Ref Namespace
+      DnsConfig:
+        DnsRecords:
+          - Type: A
+            TTL: 60
+
+  MongoNameRecord:
+    Type: AWS::ServiceDiscovery::Instance
+    Properties:
+      ServiceId: !Ref MongoName
+      InstanceId: mongo
+      InstanceAttributes:
+        AWS_INSTANCE_IPV4: !GetAtt MongoMachine.PrivateIp
+
+  SubmissionName:
+    Type: AWS::ServiceDiscovery::Service
+    Properties:
+      Name: submission-service
+      NamespaceId: !Ref Namespace
+      DnsConfig:
+        DnsRecords:
+          - Type: A
+            TTL: 10
+
+  GameWebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: game-web copies. Port 8000 only from the load balancer.
+      VpcId: !Ref VpcId
+
+  # Express Mode makes the load balancer and its security group, and gives the
+  # group only once the service exists, so this rule is separate. It comes back
+  # as an ARN, and the rule needs the sg- ID at its end.
+  GameWebFromLoadBalancer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref GameWebSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8000
+      ToPort: 8000
+      SourceSecurityGroupId: !Select
+        - 1
+        - !Split
+          - /
+          - !Select [0, !GetAtt GameWeb.ECSManagedResourceArns.IngressPath.LoadBalancerSecurityGroups]
+
+  SubmissionSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: submission-service copies. Port 8000 only from game-web.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8000
+          ToPort: 8000
+          SourceSecurityGroupId: !Ref GameWebSecurityGroup
+
+  MongoSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The MongoDB machine. Port 27017 only from game-web. No SSH.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 27017
+          ToPort: 27017
+          SourceSecurityGroupId: !Ref GameWebSecurityGroup
+
+  MongoMachineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Session Manager, so a person can reach the machine with no SSH.
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: read-its-own-four-values
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/MONGO_ROOT_USER
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/MONGO_ROOT_PASSWORD
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/MONGO_APP_USER
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/MONGO_APP_PASSWORD
+
+  MongoMachineProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref MongoMachineRole
+
+  MongoMachine:
+    Type: AWS::EC2::Instance
+    CreationPolicy:
+      ResourceSignal:
+        Timeout: PT15M
+    Properties:
+      ImageId: !FindInMap [MongoAmi, !Ref AWS::Region, ImageId]
+      InstanceType: t4g.small
+      IamInstanceProfile: !Ref MongoMachineProfile
+      SubnetId: !Select [0, !Ref SubnetIds]
+      SecurityGroupIds:
+        - !Ref MongoSecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 20
+            VolumeType: gp3
+            DeleteOnTermination: true
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # Never set -x here: it would write the values to the boot log.
+          set -euo pipefail
+          trap '/opt/aws/bin/cfn-signal -e 1 --stack ${AWS::StackName} --resource MongoMachine --region ${AWS::Region}' ERR
+
+          dnf install -y docker aws-cfn-bootstrap
+          systemctl enable --now docker
+
+          read_value() {
+            aws ssm get-parameter --region ${AWS::Region} --with-decryption \
+              --name "/nocnoc/prod/$1" --query Parameter.Value --output text
+          }
+
+          # Each value is read on its own line, so a missing one stops the script.
+          # Inside an echo, set -e would not see the failure.
+          root_user=$(read_value MONGO_ROOT_USER)
+          root_password=$(read_value MONGO_ROOT_PASSWORD)
+          app_user=$(read_value MONGO_APP_USER)
+          app_password=$(read_value MONGO_APP_PASSWORD)
+
+          umask 077
+          env_file=$(mktemp)
+          {
+            echo "MONGO_INITDB_ROOT_USERNAME=$root_user"
+            echo "MONGO_INITDB_ROOT_PASSWORD=$root_password"
+            echo "MONGO_APP_USER=$app_user"
+            echo "MONGO_APP_PASSWORD=$app_password"
+          } > "$env_file"
+
+          # The same script as mongo-init/create-app-user.js, for local work.
+          mkdir -p /opt/mongo-init
+          cat > /opt/mongo-init/create-app-user.js <<'SCRIPT'
+          db.getSiblingDB("admin").createUser({
+            user: process.env.MONGO_APP_USER,
+            pwd: process.env.MONGO_APP_PASSWORD,
+            roles: [{ role: "readWriteAnyDatabase", db: "admin" }],
+          });
+          SCRIPT
+
+          docker run -d --name mongo --restart unless-stopped \
+            --env-file "$env_file" \
+            -v mongo-data:/data/db \
+            -v /opt/mongo-init:/docker-entrypoint-initdb.d:ro \
+            -p 27017:27017 \
+            mongo:8.0
+
+          # Docker answers on the published port before mongod does, so wait
+          # until the app user can sign in, which also proves the init script ran.
+          sign_in_as_app_user() {
+            docker exec mongo sh -c 'mongosh --quiet -u "$MONGO_APP_USER" -p "$MONGO_APP_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand(\"ping\")"' > /dev/null 2>&1
+          }
+          for attempt in $(seq 60); do
+            if sign_in_as_app_user; then
+              break
+            fi
+            sleep 5
+          done
+          sign_in_as_app_user
+
+          rm -f "$env_file"
+          /opt/aws/bin/cfn-signal -e 0 --stack ${AWS::StackName} --resource MongoMachine --region ${AWS::Region}
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: nocnoc
+
+  SubmissionExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  SubmissionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /nocnoc/submission-service
+      RetentionInDays: 14
+
+  SubmissionTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: submission-service
+      RequiresCompatibilities:
+        - FARGATE
+      NetworkMode: awsvpc
+      Cpu: "512"
+      Memory: "1024"
+      RuntimePlatform:
+        OperatingSystemFamily: LINUX
+        CpuArchitecture: X86_64
+      ExecutionRoleArn: !GetAtt SubmissionExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: submission-service
+          Image: !Sub docker.io/${DockerHubUsername}/submission-service:${ImageTag}
+          Essential: true
+          PortMappings:
+            - ContainerPort: 8000
+          HealthCheck:
+            Command:
+              - CMD
+              - python
+              - -c
+              - import urllib.request; urllib.request.urlopen('http://localhost:8000/health')
+            Interval: 10
+            Timeout: 5
+            Retries: 3
+            StartPeriod: 15
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref SubmissionLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: submission-service
+
+  SubmissionService:
+    Type: AWS::ECS::Service
+    Properties:
+      ServiceName: submission-service
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref SubmissionTaskDefinition
+      DesiredCount: !Ref SubmissionMinCopies
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker:
+          Enable: true
+          Rollback: true
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          # A public address lets it pull from Docker Hub without a NAT gateway.
+          # Its security group still lets in only game-web.
+          AssignPublicIp: ENABLED
+          Subnets: !Ref SubnetIds
+          SecurityGroups:
+            - !Ref SubmissionSecurityGroup
+      ServiceRegistries:
+        - RegistryArn: !GetAtt SubmissionName.Arn
+
+  SubmissionScaling:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub service/${Cluster}/${SubmissionService.Name}
+      MinCapacity: !Ref SubmissionMinCopies
+      MaxCapacity: 3
+
+  SubmissionScalingPolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: submission-service-cpu
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref SubmissionScaling
+      TargetTrackingScalingPolicyConfiguration:
+        TargetValue: 50
+        PredefinedMetricSpecification:
+          PredefinedMetricType: ECSServiceAverageCPUUtilization
+
+  GameWebExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: read-its-own-two-values
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/SECRET_KEY
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/MONGO_URI
+
+  GameWebInfrastructureRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices
+
+  GameWeb:
+    Type: AWS::ECS::ExpressGatewayService
+    # Without MongoDB its first health checks fail, and CloudFormation deletes the stack.
+    DependsOn:
+      - MongoMachine
+      - MongoNameRecord
+    Properties:
+      ServiceName: game-web
+      Cluster: !Ref Cluster
+      Cpu: "512"
+      Memory: "1024"
+      ExecutionRoleArn: !GetAtt GameWebExecutionRole.Arn
+      InfrastructureRoleArn: !GetAtt GameWebInfrastructureRole.Arn
+      HealthCheckPath: /health
+      NetworkConfiguration:
+        SecurityGroups:
+          - !Ref GameWebSecurityGroup
+        Subnets: !Ref SubnetIds
+      PrimaryContainer:
+        Image: !Sub docker.io/${DockerHubUsername}/game-web:${ImageTag}
+        ContainerPort: 8000
+        Environment:
+          - Name: SUBMISSION_URL
+            Value: http://submission-service.nocnoc.local:8000
+        Secrets:
+          - Name: SECRET_KEY
+            ValueFrom: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/SECRET_KEY
+          - Name: MONGO_URI
+            ValueFrom: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nocnoc/prod/MONGO_URI
+      ScalingTarget:
+        MinTaskCount: !Ref GameWebMinCopies
+        MaxTaskCount: 6
+        AutoScalingMetric: AVERAGE_CPU
+        AutoScalingTargetValue: 50
+
+Outputs:
+  GameAddress:
+    Description: Where players open the game.
+    Value: !GetAtt GameWeb.Endpoint
+  DeployRoleArn:
+    Description: Goes in the GitHub variable AWS_DEPLOY_ROLE_ARN.
+    Value: !GetAtt DeployRole.Arn

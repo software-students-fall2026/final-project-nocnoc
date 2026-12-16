@@ -3,8 +3,16 @@ name: game-web tests
 on:
   push:
     branches: [main]
+    paths:
+      - "game-web/**"
+      - ".github/workflows/game-web.yml"
+      - "pyproject.toml"
   pull_request:
     branches: [main]
+    paths:
+      - "game-web/**"
+      - ".github/workflows/game-web.yml"
+      - "pyproject.toml"
 
 permissions:
   contents: read

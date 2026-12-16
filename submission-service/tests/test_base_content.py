@@ -1,10 +1,12 @@
+from itertools import combinations
+
 import pytest
 
 from app.content import load_content
 from app.generator import GRIEVANCES, check_content, generate_batch
 from app.rules import work_out_policy
 
-DAY_TOTALS = {0: 3, 1: 5}
+DAY_TOTALS = {0: 3, 1: 5, 2: 6, 3: 7, 4: 8, 5: 8}
 SEEDS = range(40)
 MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
@@ -15,6 +17,28 @@ RULE_ADDITIONS = (
     (3, ("detector",)),
     (4, ("real_citations", "form_rule")),
 )
+DAY_ONE_RULES = [*DAY_ZERO_RULES, "on_roster", "word_limit"]
+DAY_TWO_RULES = [*DAY_ONE_RULES, "ai_phrase"]
+DAY_THREE_RULES = [*DAY_TWO_RULES, "detector", "form_rule"]
+DAY_FOUR_RULES = [*DAY_TWO_RULES, "detector", "real_citations", "form_rule"]
+RULES_BY_DAY = {
+    0: DAY_ZERO_RULES,
+    1: DAY_ONE_RULES,
+    2: DAY_TWO_RULES,
+    3: DAY_THREE_RULES,
+    4: DAY_FOUR_RULES,
+    5: DAY_FOUR_RULES,
+}
+MEMO_LINES = {
+    2: ["AI policy v1", "Refer any paper that contains one of these phrases"],
+    3: ["Refer any paper at 80% or above", "98% accurate.*", "supplied by the vendor"],
+    4: [
+        "a real book from the course library",
+        "A new AI model was released overnight",
+        "AI policy unchanged pending committee review",
+    ],
+    5: ["Grades are due at 5 PM", "There is no new rule", "will meet next semester"],
+}
 LISTED_PHRASES = [
     "I hope this helps!",
     "As an AI language model",
@@ -41,6 +65,35 @@ def read_story_papers():
         papers.extend(story.papers)
 
     return papers
+
+
+def list_flag_sets(day):
+    """Only the flags the day's papers ask for can change the day."""
+    flags = set()
+    for story_paper in STORY_PAPERS:
+        if story_paper.day == day:
+            flags.update(story_paper.appears_only_if_flags)
+    flags = sorted(flags)
+
+    flag_sets = []
+    for size in range(len(flags) + 1):
+        flag_sets.extend(list(combination) for combination in combinations(flags, size))
+
+    return flag_sets
+
+
+def find_story_paper(paper_id):
+    return next(paper for paper in STORY_PAPERS if paper.id == paper_id)
+
+
+def list_story_students_shown(day, flags):
+    batch = generate_batch(day, 0, flags, CONTENT)
+
+    return [
+        (paper["shown_to_player"]["student"], paper["shown_to_player"]["kind"])
+        for paper in batch["papers"]
+        if paper["answer_key"]["grievance"] not in GRIEVANCES.values()
+    ]
 
 
 CONTENT = load_content()
@@ -210,8 +263,94 @@ def test_generated_excerpts_fit_the_contract_and_use_no_listed_phrase(day, seed)
         if paper["answer_key"]["grievance"] in GRIEVANCES.values():
             excerpts.append(paper["shown_to_player"]["excerpt"])
 
-    assert len(excerpts) == len(DAYS[day].generated_papers)
+    skipped = [
+        paper
+        for paper in STORY_PAPERS
+        if paper.day == day and paper.appears_only_if_flags
+    ]
+    assert len(excerpts) == len(DAYS[day].generated_papers) + len(skipped)
     for excerpt in excerpts:
         lowered = excerpt.lower()
         assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS
         assert not any(phrase.lower() in lowered for phrase in LISTED_PHRASES)
+
+
+@pytest.mark.parametrize("day", MEMO_LINES)
+def test_memo_has_its_rule_and_news(day):
+    for line in MEMO_LINES[day]:
+        assert line in DAYS[day].memo
+
+
+@pytest.mark.parametrize("day, total", DAY_TOTALS.items())
+def test_every_flag_combination_fills_the_day(day, total):
+    for flags in list_flag_sets(day):
+        assert len(generate_batch(day, 0, flags, CONTENT)["papers"]) == total, flags
+
+
+def test_every_flag_a_paper_needs_is_set_by_an_earlier_paper():
+    for story_paper in STORY_PAPERS:
+        earlier_flags = set()
+        for earlier in STORY_PAPERS:
+            if earlier.day < story_paper.day:
+                earlier_flags.update(earlier.answer_key.if_graded_set_flags)
+                earlier_flags.update(earlier.answer_key.if_referred_set_flags)
+
+        assert set(story_paper.appears_only_if_flags) <= earlier_flags, story_paper.id
+
+
+def test_every_paper_the_policy_gets_wrong_has_a_clue():
+    for story_paper in STORY_PAPERS:
+        answer_key = story_paper.answer_key
+        is_referred = answer_key.policy_says.decision == "referred"
+        if is_referred != answer_key.deserves_referral:
+            assert story_paper.clue, story_paper.id
+
+
+def test_every_consequence_paper_sets_a_flag_on_both_stamps():
+    for story_paper in STORY_PAPERS:
+        flags_needed = story_paper.appears_only_if_flags
+        for earlier in STORY_PAPERS:
+            graded = earlier.answer_key.if_graded_set_flags
+            referred = earlier.answer_key.if_referred_set_flags
+            if set(flags_needed) & set(graded + referred):
+                assert graded and referred, earlier.id
+
+
+def test_dana_collision_sets_her_flags():
+    answer_key = find_story_paper("dana-day-2").answer_key
+
+    assert answer_key.policy_says.model_dump() == {
+        "decision": "referred",
+        "reason": "ai_phrase",
+    }
+    assert answer_key.if_graded_set_flags == ["dana_graded", "saved_dana"]
+    assert answer_key.if_referred_set_flags == ["dana_referred"]
+
+
+@pytest.mark.parametrize(
+    "flags, dana_papers",
+    [
+        ([], []),
+        (["dana_referred"], [("Dana Okafor", "withdrawal")]),
+        (["dana_graded", "saved_dana"], [("Dana Okafor", "essay")]),
+    ],
+    ids=["no_stamp", "referred", "graded"],
+)
+def test_dana_day_three_depends_on_her_collision(flags, dana_papers):
+    assert list_story_students_shown(3, flags) == dana_papers
+
+
+def test_referring_the_dean_sets_only_referred_dean():
+    answer_key = find_story_paper("dean-day-5").answer_key
+
+    assert answer_key.if_referred_set_flags == ["referred_dean"]
+    assert answer_key.if_graded_set_flags == []
+
+
+def test_the_policy_grades_the_dean_because_staff_are_exempt():
+    dean = find_story_paper("dean-day-5")
+
+    assert dean.paper.is_staff
+    assert dean.answer_key.policy_says.decision == "graded"
+    assert dean.answer_key.really_ai_written
+    assert "As an AI language model" in dean.paper.excerpt
