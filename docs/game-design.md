@@ -225,7 +225,7 @@ The fruit basket turns policy score into Patience: being good at the job buys yo
 
 ## Your stats
 
-Stats belong to your GitHub account and keep growing across every story you play.
+Stats belong to your account, the username and password you sign up with, and keep growing across every story you play.
 
 | Stat | Meaning |
 | --- | --- |
