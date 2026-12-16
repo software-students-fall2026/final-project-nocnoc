@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-16T11:37:37+00:00",
+  "branches": [
+    "34-37-wrapup"
+  ],
+  "tool": "claude",
+  "session_id": "76ef22c2-feb4-47b3-a962-7a3761a4d796",
+  "git_user_name": "christinalin06",
+  "git_user_email": "christinalin006@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-nocnoc.git",
+  "last_saved": "2026-12-16T11:57:41+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "76ef22c2-feb4-47b3-a962-7a3761a4d796.jsonl",
+  "source_sha256": "6e46bd22e48ac23566e8d991aa59f544b0e8ec1bfad5124fbd929fc42262819b",
+  "copy": {
+    "records": 450,
+    "skipped": 145,
+    "shortened": 16,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 8
+}
