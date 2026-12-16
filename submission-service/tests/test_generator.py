@@ -154,6 +154,24 @@ def with_fragments(content, fragments):
     return {**content, "fragments": fragments_content}
 
 
+def with_skippable_day_0_paper(content):
+    dana = content["stories"]["dana"]
+    day_0_paper, *later_papers = dana.papers
+    skippable = day_0_paper.model_copy(update={"appears_only_if_flags": ["dana_met"]})
+    dana = dana.model_copy(update={"papers": [skippable, *later_papers]})
+
+    return {**content, "stories": {**content["stories"], "dana": dana}}
+
+
+def list_generated_excerpts(batch):
+    excerpts = []
+    for grievance in GRIEVANCES.values():
+        for paper in find_papers(batch, grievance):
+            excerpts.append(paper["shown_to_player"]["excerpt"])
+
+    return excerpts
+
+
 def with_only_day(content, day, generated_papers):
     week_day = find_day(content, day)
     week_day = week_day.model_copy(update={"generated_papers": generated_papers})
@@ -242,6 +260,38 @@ def test_no_two_generated_papers_share_a_fragment(content, day, seed):
 
     for fragment in content["fragments"].fragments:
         assert sum(fragment in excerpt for excerpt in excerpts) <= 1
+
+
+@pytest.mark.parametrize("flags", [[], ["dana_graded"]])
+@pytest.mark.parametrize("seed", SEEDS)
+def test_no_sentence_appears_on_two_days(content, seed, flags):
+    excerpts = []
+    for day in [0, 1]:
+        excerpts += list_generated_excerpts(generate_batch(day, seed, flags, content))
+
+    for fragment in content["fragments"].fragments:
+        assert sum(fragment in excerpt for excerpt in excerpts) <= 1
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_later_day_skips_the_stand_in_papers_of_an_earlier_day(content, seed):
+    # Day 1's flags say Dana met on Day 0, but Day 0 was built without them.
+    skippable = with_skippable_day_0_paper(content)
+    day_0 = generate_batch(0, seed, [], skippable)
+    day_1 = generate_batch(1, seed, ["dana_met"], skippable)
+    excerpts = list_generated_excerpts(day_0) + list_generated_excerpts(day_1)
+
+    for fragment in content["fragments"].fragments:
+        assert sum(fragment in excerpt for excerpt in excerpts) <= 1
+
+
+def test_each_seed_deals_its_own_excerpts(content):
+    days_excerpts = set()
+    for seed in SEEDS:
+        excerpts = list_generated_excerpts(generate_batch(0, seed, [], content))
+        days_excerpts.add(tuple(sorted(excerpts)))
+
+    assert len(days_excerpts) > 1
 
 
 def test_batch_is_shuffled(content):
@@ -546,15 +596,16 @@ def test_exactly_enough_fragment_words_of_the_longest_kind_pass_the_check(conten
 
 def test_too_few_fragment_words_for_the_day_fails_the_check(content):
     fragments = content["fragments"].fragments[:10]
-    message = "^Day 0: fragments have 130 words, and 2 papers need 200$"
+    message = "^Day 0: fragments have 130 words, and 2 papers up to this day need 200$"
 
     with pytest.raises(ValueError, match=message):
         check_content(with_fragments(content, fragments))
 
 
-def test_skippable_story_paper_counts_toward_the_fragment_words_needed(content):
-    fragments = content["fragments"].fragments[:20]
-    message = "^Day 1: fragments have 260 words, and 3 papers need 300$"
+def test_fragment_words_needed_count_every_earlier_day(content):
+    # Day 0 can have 2 papers and Day 1 can have 3, with Dana's skippable paper.
+    fragments = content["fragments"].fragments[:30]
+    message = "^Day 1: fragments have 390 words, and 5 papers up to this day need 500$"
 
     with pytest.raises(ValueError, match=message):
         check_content(with_fragments(content, fragments))

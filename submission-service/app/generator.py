@@ -37,7 +37,7 @@ def generate_batch(day, seed, flags, content):
     rng = random.Random(f"{seed}:{day}")
 
     shown_papers = [show_story_paper(story_paper) for story_paper in shown]
-    generated = build_generated_papers(slots, week_day, content, rng)
+    generated = build_generated_papers(slots, week_day, content, seed, rng)
     papers = label_papers(shown_papers + generated, rng)
 
     return {"day": day, "memo": week_day.memo, "papers": papers}
@@ -62,7 +62,8 @@ def list_fill_problems(week_day, content):
         return [f"missing {name}.yaml" for name in missing]
 
     problems = list_course_problems(content, week_day.day)
-    problems += list_fragment_problems(content["fragments"].fragments, paper_count)
+    run_paper_count = count_papers_before(week_day, content) + paper_count
+    problems += list_fragment_problems(content["fragments"].fragments, run_paper_count)
     problems += list_student_problems(content, paper_count)
     problems += list_typo_problems(week_day, content)
 
@@ -117,11 +118,21 @@ def list_fragment_problems(fragments, paper_count):
     needed_words = paper_count * MAXIMUM_EXCERPT_WORDS
     if total_words < needed_words:
         problems.append(
-            f"fragments have {total_words} words, and {paper_count} papers need "
-            f"{needed_words}"
+            f"fragments have {total_words} words, and {paper_count} papers up to "
+            f"this day need {needed_words}"
         )
 
     return problems
+
+
+def count_papers_before(week_day, content):
+    """No sentence appears on two days, so a day's fragments must cover earlier days."""
+    paper_count = 0
+    for earlier_day in content["week"].days:
+        if earlier_day.day < week_day.day:
+            paper_count += count_possible_generated_papers(earlier_day, content)
+
+    return paper_count
 
 
 def count_possible_generated_papers(week_day, content):
@@ -166,11 +177,12 @@ def show_story_paper(story_paper):
     }
 
 
-def build_generated_papers(slots, week_day, content, rng):
+def build_generated_papers(slots, week_day, content, seed, rng):
     if not slots:
         return []
 
-    excerpts = deal_excerpts(content["fragments"].fragments, len(slots), rng)
+    deck = find_unused_fragments(week_day, content, seed)
+    excerpts, _ = deal_excerpts(deck, len(slots))
     students = deal_students(slots, content, rng)
     papers = []
     for slot, student, excerpt in zip(slots, students, excerpts):
@@ -291,15 +303,22 @@ def pick_submitted(course, day, rng):
     return (deadline - timedelta(minutes=minutes_early)).isoformat()
 
 
-def deal_excerpts(fragments, count, rng):
-    """Shuffle once and deal, so no two papers in a batch share a fragment."""
-    deck = rng.sample(fragments, len(fragments))
+def find_unused_fragments(week_day, content, seed):
+    """Shuffle once per run and skip what earlier days can use, so days share none."""
+    fragments = content["fragments"].fragments
+    deck = random.Random(f"{seed}:fragments").sample(fragments, len(fragments))
+    _, unused = deal_excerpts(deck, count_papers_before(week_day, content))
+
+    return unused
+
+
+def deal_excerpts(deck, count):
     excerpts = []
     for _ in range(count):
         excerpt, deck = write_excerpt(deck)
         excerpts.append(excerpt)
 
-    return excerpts
+    return excerpts, deck
 
 
 def pick_word_count(course, rng):

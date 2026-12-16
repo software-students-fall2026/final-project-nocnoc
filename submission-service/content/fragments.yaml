@@ -1,8 +1,9 @@
 # Sentences a generated paper's excerpt is built from. The generator deals
-# them out, so no two papers on a day share one. Each fits any course, uses
-# none of the phrases in phrases.yaml or the soft tells in game-design.md,
-# and has at most 40 words. The startup check needs 100 words for each
-# generated paper a day can have.
+# them out once per run, so no two papers in a run share one. Each sentence
+# is listed once, fits any course, uses none of the phrases in phrases.yaml
+# or the soft tells in game-design.md, and has at most 40 words. The startup
+# check needs 100 words for each generated paper a day and every earlier day
+# can have, so adding days means adding sentences.
 fragments:
   - "I started this assignment the night it was posted, which is a first for me."
   - "My first draft was twice as long, so I cut every paragraph that repeated the lecture."

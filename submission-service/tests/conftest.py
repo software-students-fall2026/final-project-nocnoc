@@ -52,7 +52,7 @@ PHRASES_YAML = """phrases:
   - "In today's fast-paced world"
 """
 FRAGMENT = "Sentence {} gives one plain idea from the reading in my own words."
-FRAGMENT_COUNT = 30
+FRAGMENT_COUNT = 50
 FRAGMENTS = [FRAGMENT.format(number) for number in range(FRAGMENT_COUNT)]
 FRAGMENTS_YAML = yaml.safe_dump({"fragments": FRAGMENTS})
 DANA_YAML = """story: Dana
