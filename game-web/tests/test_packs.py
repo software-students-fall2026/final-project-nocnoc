@@ -106,6 +106,7 @@ NAME_RULE = "Name: 1 to 40 characters."
 PACE_RULE = "Pace must be Quick, Normal or Slow."
 TEXT_COUNT_RULE = "1 to 60 texts."
 TEXT_1_LENGTH_RULE = "Text 1: 1 to 5000 characters."
+TEXT_1_ANSWER_RULE = "Text 1: answer must be Human, Mixed or AI."
 TEXT_2_ANSWER_RULE = "Text 2: answer must be Human, Mixed or AI."
 TEXT_1_SHAPE_RULE = "Text 1: needs text and answer, nothing else."
 
@@ -225,6 +226,16 @@ def test_an_uploaded_pack_is_saved(app, client, sign_in):
             {**PACK, "texts": [TEXTS[0], {"text": "a", "is_ai": True}]},
             TEXT_2_ANSWER_RULE,
         ),
+        (
+            {
+                **PACK,
+                "texts": [
+                    {"text": "a", "answer": "robot"},
+                    {"text": "b", "is_ai": True},
+                ],
+            },
+            TEXT_1_ANSWER_RULE,
+        ),
         ({**PACK, "texts": []}, TEXT_COUNT_RULE),
         ({**PACK, "texts": [{"text": "a", "answer": "human"}] * 61}, TEXT_COUNT_RULE),
         (
@@ -243,6 +254,7 @@ def test_an_uploaded_pack_is_saved(app, client, sign_in):
     ids=[
         "old_list_of_texts",
         "old_is_ai",
+        "first_error_before_old_is_ai",
         "no_texts",
         "61_texts",
         "5001_letters",

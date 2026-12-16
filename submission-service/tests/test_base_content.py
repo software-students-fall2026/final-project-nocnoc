@@ -190,6 +190,38 @@ def test_every_flag_combination_fills_the_day(day, total):
         assert len(generate_batch(day, 0, flags, CONTENT)["papers"]) == total, flags
 
 
+@pytest.mark.parametrize(
+    "day, expected_caught, expected_innocents",
+    [(0, 0, 0), (1, 0, 2), (2, 2, 0), (3, 1, 3), (4, 1, 1), (5, 1, 3)],
+)
+def test_policy_decay_matches_the_design_for_every_flag_combination(
+    day, expected_caught, expected_innocents
+):
+    for flags in list_flag_sets(day):
+        papers = generate_batch(day, 0, flags, CONTENT)["papers"]
+        answers = [paper["answer_key"] for paper in papers]
+        ai_papers = [answer for answer in answers if answer["really_ai_written"]]
+        ai_caught = sum(
+            answer["policy_says"]["decision"] == "referred" for answer in ai_papers
+        )
+        innocents_flagged = sum(
+            not answer["deserves_referral"]
+            and answer["policy_says"]["decision"] == "referred"
+            for answer in answers
+        )
+
+        if day == 5:
+            expected_ai_papers = 4 if "gus_graded" in flags else 3
+        else:
+            expected_ai_papers = {0: 0, 1: 1, 2: 3, 3: 3, 4: 4}[day]
+        expected_flagged_innocents = expected_innocents
+        if day == 4 and "mei_referred" in flags:
+            expected_flagged_innocents = 2
+        assert len(ai_papers) == expected_ai_papers, flags
+        assert ai_caught == expected_caught, flags
+        assert innocents_flagged == expected_flagged_innocents, flags
+
+
 def test_every_flag_a_paper_needs_is_set_by_an_earlier_paper():
     for story_paper in STORY_PAPERS:
         earlier_flags = set()
