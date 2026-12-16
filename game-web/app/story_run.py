@@ -27,6 +27,8 @@ DECISIONS = {"graded", "referred"}
 AUTOMATIC_STAMP = {"decision": "graded", "is_automatic": True}
 # MongoDB stores whole numbers of up to 63 bits and a sign.
 SEED_BITS = 63
+# The run id is random and says nothing about the seed, so the browser may see it.
+RUN_ID_BYTES = 8
 NEW_RUN = {
     "stage": "memo",
     "day": FIRST_DAY,
@@ -79,7 +81,8 @@ def start_run():
     old_run = find_run()
     seed = secrets.randbits(SEED_BITS)
     batch = fetch_batch(FIRST_DAY, [], seed)
-    run = {**NEW_RUN, "seed": seed, "memo": batch["memo"]}
+    run_id = secrets.token_hex(RUN_ID_BYTES)
+    run = {**NEW_RUN, "seed": seed, "run_id": run_id, "memo": batch["memo"]}
     if old_run is None:
         match = match_run(None)
     elif old_run["stage"] == "ended":

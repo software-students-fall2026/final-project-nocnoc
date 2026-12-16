@@ -378,7 +378,10 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `.message-box` | A raised panel with a round red × icon, used for errors. The error box `#error-box` is one. `game.js` shows it when a response fails or the server cannot be reached, and clears it after the next successful request. |
 | `button` | Grey and raised, sunken while pressed, with a dotted outline on keyboard focus |
 | `input[type="text"]`, `input[type="password"]` | A white, sunken text field with square corners and a dotted outline on keyboard focus. Forms have `novalidate`, so every error is ours, in a `.message-box`, never the browser's own bubble. |
-| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. `single` is one window in the middle, and `shift` places the inbox and the icons by hand. Windows fill the screen during a round and grow with their content otherwise. |
+| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. `single` is one window in the middle, `shift` places the inbox and the icons by hand, and `map` holds only the campus map's icons. Windows fill the screen during a round and grow with their content otherwise. |
+| `.desktop-icons` with `.desktop-icon` | Icons with a name under them, straight on the desktop, such as the campus map's places: down the left, then across, and in rows on a phone |
+| `.choices` | An etched `fieldset` of radio buttons with a `legend`, such as the character creator's name, avatar and title |
+| `.character` | The profile's avatar, then the character's name and title |
 | `.form` with `.note` | Labels above fields, and a short grey note under a field |
 | `.menu` with `.menu-item` | The home page's big buttons, each with an icon and two lines |
 | `.list-box` with `.status-bar` | A white, sunken list, such as the packs, the final scores or the recap, with an optional sunken line of facts under it |

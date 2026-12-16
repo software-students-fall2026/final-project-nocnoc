@@ -124,6 +124,7 @@ One player has at most one story run. It lives inside the player document, so on
 ```yaml
 story_run:
   seed: 8841203957                # random per run, server only
+  run_id: 3f9a1c0be27d4e58        # random per run, says nothing about the seed; the Reset question sends it
   stage: shift                    # memo, shift, report, shop or ended
   day: 3
   memo: "..."                     # today's memo, saved when the day starts
@@ -480,7 +481,7 @@ game-web/
   app/
     __init__.py            create the app
     login.py               accounts, sign-in, login_required
-    players.py             home page until the campus map (#37), profile, character, stats, reset story
+    players.py             home page, campus map, profile, character, stats, reset story
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
     clock.py               the time now, and the seconds left until a stored time
