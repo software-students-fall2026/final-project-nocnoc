@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-16T05:24:35+00:00",
+  "branches": [
+    "23-compose-aws-and-memos"
+  ],
+  "tool": "claude",
+  "session_id": "ef96cd54-b434-4d9e-94db-98399192986f",
+  "git_user_name": "23matthewc",
+  "git_user_email": "m.chen.matthew@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-nocnoc",
+  "last_saved": "2026-12-16T10:26:03+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "ef96cd54-b434-4d9e-94db-98399192986f.jsonl",
+  "source_sha256": "8d894834b716cf8d1c2d143fe68bbacc4ea55b65c66d9bc107263828bc490ca2",
+  "copy": {
+    "records": 389,
+    "skipped": 84,
+    "shortened": 27,
+    "redacted": 3,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 17
+}
