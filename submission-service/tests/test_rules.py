@@ -203,6 +203,13 @@ def test_every_rule_has_a_text():
     assert set(RULE_TEXTS) == set(RULE_NAMES)
 
 
+def test_form_rule_text_names_the_scholarship_loss_notice():
+    assert RULE_TEXTS["form_rule"] == (
+        "Approve withdrawals and scholarship-loss notices. "
+        "Deny an appeal with an AI likelihood of 80% or more."
+    )
+
+
 def test_rulebook_lists_rules_in_run_order_whatever_the_week_order(content_dir):
     week_yaml = """days:
   - day: 1

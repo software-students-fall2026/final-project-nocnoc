@@ -15,7 +15,7 @@ RULE_TEXTS = {
     "detector": "Refer any paper with an AI likelihood of 80% or more.",
     "real_citations": "Refer any paper that cites a book not in the course library.",
     "form_rule": (
-        "Approve withdrawals and loss notices. "
+        "Approve withdrawals and scholarship-loss notices. "
         "Deny an appeal with an AI likelihood of 80% or more."
     ),
 }
@@ -106,7 +106,7 @@ def check_real_citations(paper, context):
 
 
 def check_form(paper, context):
-    """Approve withdrawals and loss notices, deny an appeal at the threshold."""
+    """Approve withdrawals and scholarship-loss notices, deny an appeal at 80%."""
     if paper["kind"] == APPEAL:
         return check_detector(paper, context)
     return None
