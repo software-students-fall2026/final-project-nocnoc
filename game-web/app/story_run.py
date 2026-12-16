@@ -13,6 +13,7 @@ from flask import (
 
 from app.clock import count_seconds_left, now
 from app.desk import build_desk, describe_violation, file_day, find_paper
+from app.endings import ENDINGS, choose_ending, count_saved_students, write_epilogues
 from app.login import login_required, players_collection
 from app.mailroom_client import fetch_batch, fetch_rulebook
 from app.report import build_report
@@ -147,12 +148,37 @@ def end_shift(run):
     players_collection().update_one(match_stage(run, "shift"), report)
 
 
-def open_shop(run):
-    if run["day"] == LAST_DAY:
+def leave_report(run):
+    if is_run_over(run):
+        ending = {"story_run.stage": "ended", "story_run.ending": choose_ending(run)}
+        players_collection().update_one(match_stage(run, "report"), {"$set": ending})
         return
 
     shop = {"$set": {"story_run.stage": "shop"}}
     players_collection().update_one(match_stage(run, "report"), shop)
+
+
+def is_run_over(run):
+    if run["day"] == LAST_DAY:
+        return True
+
+    return run["patience"] <= 0 or "referred_dean" in run["flags"]
+
+
+def finish_run(run):
+    """One update adds the stats and clears the run, so a second finish does nothing."""
+    stats = {
+        "stats.stories_finished": 1,
+        f"stats.endings_reached.{run['ending']}": 1,
+        "stats.students_saved": count_saved_students(run["flags"]),
+        "stats.students_wrongly_referred": run["students_wrongly_referred"],
+    }
+    change = {
+        "$inc": stats,
+        "$max": {"stats.best_score": run["points_earned"]},
+        "$set": {"story_run": None},
+    }
+    players_collection().update_one(match_stage(run, "ended"), change)
 
 
 def begin_next_day(run):
@@ -188,7 +214,7 @@ def show_report(run):
         policy_score=run["policy_score"],
         patience=run["patience"],
         truth_ledger=run["truth_ledger"],
-        is_last_day=run["day"] == LAST_DAY,
+        is_run_over=is_run_over(run),
         report=build_report(run["papers_today"]),
         notice=describe_violation(run["papers_today"], request.args.get("stamped")),
     )
@@ -200,13 +226,23 @@ def show_shop(run):
     )
 
 
+def show_ending(run):
+    return render_template(
+        "ending.html",
+        day=run["day"],
+        ending=ENDINGS[run["ending"]],
+        epilogues=write_epilogues(run["flags"]),
+    )
+
+
 PAGES = {
     "memo": show_memo,
     "shift": show_shift,
     "report": show_report,
     "shop": show_shop,
+    "ended": show_ending,
 }
-NEXT_STEPS = {"memo": begin_shift, "report": open_shop, "shop": begin_next_day}
+NEXT_STEPS = {"memo": begin_shift, "report": leave_report, "shop": begin_next_day}
 
 
 @blueprint.get("/run")
@@ -260,6 +296,16 @@ def advance():
         NEXT_STEPS[run["stage"]](run)
 
     return redirect(url_for("story_run.show_run"))
+
+
+@blueprint.post("/run/finish")
+@login_required
+def finish():
+    run = find_run()
+    if run is not None and run["stage"] == "ended":
+        finish_run(run)
+
+    return redirect(url_for("players.show_home"))
 
 
 def is_page_current(run):
