@@ -124,6 +124,7 @@ One player has at most one story run. It lives inside the player document, so on
 ```yaml
 story_run:
   seed: 8841203957                # random per run, server only
+  run_id: 3f9a1c0be27d4e58        # random per run, says nothing about the seed; the Reset question sends it
   stage: shift                    # memo, shift, report, shop or ended
   day: 3
   memo: "..."                     # today's memo, saved when the day starts

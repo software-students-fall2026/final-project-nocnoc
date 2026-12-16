@@ -26,8 +26,8 @@ STATS = {
     "students_wrongly_referred": 7,
     "lounge_guesses": {"correct": 14, "total": 20},
 }
-A_RUN = {"seed": 1, "stage": "memo", "day": 2}
-A_RUN_PAGE = {"day": 2, "stage": "memo"}
+A_RUN = {"seed": 8841203957, "run_id": "a1b2c3d4e5f60718", "stage": "memo", "day": 2}
+A_RUN_PAGE = {"day": 2, "stage": "memo", "run": "a1b2c3d4e5f60718"}
 
 
 def set_stats(app, username="mei-chen"):
@@ -80,6 +80,8 @@ def test_reset_story_asks_first_and_changes_nothing(app, client, sign_in):
     assert '<span class="taskbar-place">Library</span>' in page
     assert '<input type="hidden" name="day" value="2">' in page
     assert '<input type="hidden" name="stage" value="memo">' in page
+    assert '<input type="hidden" name="run" value="a1b2c3d4e5f60718">' in page
+    assert "8841203957" not in page
     assert find_player(app)["story_run"] == A_RUN
 
 
@@ -120,7 +122,7 @@ def test_reset_story_throws_away_an_ending_never_finished(app, client, sign_in):
     ended = {**A_RUN, "stage": "ended", "day": 5, "ending": "tenured"}
     replace_run(app, ended)
 
-    client.post("/profile/reset", data={"day": 5, "stage": "ended"})
+    client.post("/profile/reset", data={**A_RUN_PAGE, "day": 5, "stage": "ended"})
 
     assert find_player(app)["story_run"] is None
     assert find_player(app)["stats"] == STATS
@@ -128,7 +130,7 @@ def test_reset_story_throws_away_an_ending_never_finished(app, client, sign_in):
 
 @pytest.mark.parametrize(
     "page_shown",
-    [{"day": 1, "stage": "memo"}, {"day": 2, "stage": "shift"}, {}],
+    [{**A_RUN_PAGE, "day": 1}, {**A_RUN_PAGE, "stage": "shift"}, {}],
     ids=["old_day", "old_stage", "no_page"],
 )
 def test_an_old_reset_question_changes_nothing(app, client, sign_in, page_shown):
@@ -138,6 +140,36 @@ def test_an_old_reset_question_changes_nothing(app, client, sign_in, page_shown)
     client.post("/profile/reset", data=page_shown)
 
     assert find_player(app)["story_run"] == A_RUN
+
+
+def test_an_old_reset_question_leaves_a_newer_story_at_the_same_page(
+    app, client, sign_in
+):
+    sign_in("mei-chen")
+    replace_run(app, A_RUN)
+    newer_run = {**A_RUN, "seed": 2, "run_id": "0f1e2d3c4b5a6978"}
+    replace_run(app, newer_run)
+
+    client.post("/profile/reset", data=A_RUN_PAGE)
+
+    assert find_player(app)["story_run"] == newer_run
+
+
+@pytest.mark.parametrize(
+    "page_shown",
+    [{"day": 2, "stage": "memo"}, {"day": 2, "stage": "memo", "run": ""}],
+    ids=["no_run", "empty_run"],
+)
+def test_a_run_without_a_run_id_is_never_reset(app, client, sign_in, page_shown):
+    sign_in("mei-chen")
+    no_id = {"seed": 1, "stage": "memo", "day": 2}
+    replace_run(app, no_id)
+
+    question = client.get("/profile/reset").text
+    client.post("/profile/reset", data=page_shown)
+
+    assert '<input type="hidden" name="run" value="">' in question
+    assert find_player(app)["story_run"] == no_id
 
 
 def test_reset_story_changes_only_your_own_run(app, client, sign_in):

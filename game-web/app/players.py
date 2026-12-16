@@ -54,8 +54,14 @@ def ask_to_reset():
 @blueprint.post("/profile/reset")
 @login_required
 def reset_story():
+    """A newer story at the same day and stage, or a run with no id, never matches."""
     run = find_run()
-    if run is not None and is_page_current(run):
+    run_id = None if run is None else run.get("run_id")
+    if (
+        run_id is not None
+        and is_page_current(run)
+        and request.form.get("run") == run_id
+    ):
         clear_run(run)
 
     return redirect(url_for("players.show_profile"))
@@ -93,13 +99,15 @@ def choose_character():
 
 
 def describe_reset_question(run):
-    """The seed never reaches the browser, so the day and stage name the run."""
+    """The seed never reaches the browser, so the random run id names the run."""
+    fields = {"day": run["day"], "stage": run["stage"], "run": run.get("run_id", "")}
+
     return {
         "title": "Reset story",
         "question": RESET_QUESTION,
         "place": "Library",
         "action": url_for("players.reset_story"),
-        "fields": {"day": run["day"], "stage": run["stage"]},
+        "fields": fields,
         "back": url_for("players.show_profile"),
     }
 
