@@ -9,7 +9,12 @@ SEEDS = range(40)
 MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
 DAY_ZERO_RULES = ["staff_exempt", "my_courses", "on_time"]
-RULES_BY_DAY = {0: DAY_ZERO_RULES, 1: [*DAY_ZERO_RULES, "on_roster", "word_limit"]}
+RULE_ADDITIONS = (
+    (1, ("on_roster", "word_limit")),
+    (2, ("ai_phrase",)),
+    (3, ("detector",)),
+    (4, ("real_citations", "form_rule")),
+)
 LISTED_PHRASES = [
     "I hope this helps!",
     "As an AI language model",
@@ -17,6 +22,17 @@ LISTED_PHRASES = [
     "It is important to note that",
     "In today's fast-paced world",
 ]
+
+
+def rules_for_day(day):
+    later_rules = [
+        name
+        for first_day, names in RULE_ADDITIONS
+        if day >= first_day
+        for name in names
+    ]
+
+    return [*DAY_ZERO_RULES, *later_rules]
 
 
 def read_story_papers():
@@ -30,10 +46,16 @@ def read_story_papers():
 CONTENT = load_content()
 DAYS = {day.day: day for day in CONTENT["week"].days}
 STORY_PAPERS = read_story_papers()
+RULES_BY_DAY = {day: rules_for_day(day) for day in range(6)}
 
 
 def build_rules_context(day):
     courses = CONTENT["courses"].model_dump(mode="json")["courses"]
+    for course in courses:
+        if not any(assignment["day"] == day for assignment in course["assignments"]):
+            course["assignments"].append(
+                {"day": day, "deadline": f"2026-12-{6 + day:02}T23:59:00"}
+            )
 
     return {
         "day": day,
@@ -52,14 +74,14 @@ def test_written_policy_matches_the_rules(story_paper):
     day = story_paper.day
     paper = story_paper.paper.model_dump(mode="json")
 
-    policy = work_out_policy(paper, DAYS[day].rules_in_force, build_rules_context(day))
+    policy = work_out_policy(paper, RULES_BY_DAY[day], build_rules_context(day))
 
     assert story_paper.answer_key.policy_says.model_dump() == policy
 
 
-@pytest.mark.parametrize("day, rules", RULES_BY_DAY.items())
-def test_day_has_its_rules_in_force(day, rules):
-    assert DAYS[day].rules_in_force == rules
+@pytest.mark.parametrize("day", DAY_TOTALS)
+def test_day_has_its_rules_in_force(day):
+    assert DAYS[day].rules_in_force == RULES_BY_DAY[day]
 
 
 @pytest.mark.parametrize("day, total", DAY_TOTALS.items())
@@ -88,6 +110,80 @@ def test_day_one_memo_has_both_footnotes():
 
     assert "portal had brief maintenance at 11:50 PM" in memo
     assert "ID errors in the S-412xx range" in memo
+
+
+def test_mei_kai_lena_and_gus_have_every_story_paper():
+    papers_by_story = {
+        name: {paper.id for paper in story.papers}
+        for name, story in CONTENT["stories"].items()
+    }
+
+    assert papers_by_story["mei"] == {
+        "mei-day-1",
+        "mei-day-2",
+        "mei-day-3",
+        "mei-day-4-appeal",
+    }
+    assert papers_by_story["kai-and-lena"] == {
+        "kai-day-2",
+        "lena-day-2",
+        "lena-day-3",
+        "kai-day-3",
+        "lena-day-4-scholarship-loss",
+    }
+    assert papers_by_story["gus"] == {
+        "gus-day-1",
+        "gus-day-2",
+        "gus-day-3",
+        "gus-day-4",
+        "gus-day-5-human",
+        "gus-day-5-ai",
+    }
+
+
+def test_mei_appeal_is_a_form():
+    appeal = next(paper for paper in STORY_PAPERS if paper.id == "mei-day-4-appeal")
+
+    assert appeal.paper.kind == "appeal"
+
+
+def test_gus_last_paper_is_human_when_he_was_suspected():
+    paper = next(paper for paper in STORY_PAPERS if paper.id == "gus-day-5-human")
+
+    assert paper.appears_only_if_flags == ["gus_referred"]
+    assert paper.answer_key.really_ai_written is False
+
+
+def test_gus_day_two_has_three_soft_tells():
+    paper = next(paper for paper in STORY_PAPERS if paper.id == "gus-day-2")
+    excerpt = paper.paper.excerpt
+    soft_tells = (
+        "Dear Professor,",
+        "write 800 words on sprints, make it sound like a tired student.",
+        "Here's a more casual version:",
+        "Would you like me to expand on any section?",
+        "Certainly, here's my reflection.",
+    )
+
+    assert sum(tell in excerpt for tell in soft_tells) == 3
+
+
+def test_every_consequence_sets_flags_on_both_stamps():
+    consequences = [
+        paper for paper in STORY_PAPERS if paper.role in {"collision", "consequence"}
+    ]
+
+    assert consequences
+    for paper in consequences:
+        assert paper.answer_key.if_graded_set_flags
+        assert paper.answer_key.if_referred_set_flags
+
+
+def test_every_story_paper_the_policy_gets_wrong_has_a_clue():
+    for paper in STORY_PAPERS:
+        policy_referred = paper.answer_key.policy_says.decision == "referred"
+        if policy_referred != paper.answer_key.deserves_referral:
+            assert paper.clue
 
 
 def test_base_content_can_fill_every_day():

@@ -1,7 +1,7 @@
 import random
 from datetime import timedelta
 
-from .content import find_day
+from .content import GENERATION_2_AI_SLOT, find_day
 from .rules import ESSAY, work_out_policy
 
 PAPER_ID_COUNT = 16**5
@@ -11,6 +11,7 @@ MINIMUM_WORD_COUNT = 300
 MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
 MAXIMUM_FRAGMENT_WORDS = MAXIMUM_EXCERPT_WORDS - MINIMUM_EXCERPT_WORDS
+DETECTOR_NOISE = 3
 REPLACEMENT_SLOT = "policy_gets_right"
 ROSTER_TYPO_SLOT = "roster_typo"
 TYPO_STUDENT_ID_PREFIX = "S-412"
@@ -22,6 +23,12 @@ GRIEVANCES = {
         "The student has been enrolled since September."
     ),
 }
+SOFT_TELLS = (
+    "Dear Professor,",
+    "Here's a more casual version:",
+    "Would you like me to expand on any section?",
+    "Certainly, here's my reflection.",
+)
 
 
 def generate_batch(day, seed, flags, content):
@@ -193,30 +200,35 @@ def build_generated_papers(slots, week_day, content, seed, rng):
 
 
 def build_generated_paper(slot, writer, week_day, content, rng):
-    shown_to_player = build_shown_to_player(slot, writer, content, week_day.day, rng)
+    shown_to_player = build_shown_to_player(slot, writer, content, week_day, rng)
     answer_key = build_answer_key(slot, shown_to_player, week_day, content)
 
     return {"shown_to_player": shown_to_player, "answer_key": answer_key}
 
 
 def build_answer_key(slot, shown_to_player, week_day, content):
-    """Both slots hold innocent human papers, so only policy_says can vary."""
+    """Set the generated paper's truth, grievance and policy result."""
     context = build_rules_context(content, week_day.day)
     policy_says = work_out_policy(shown_to_player, week_day.rules_in_force, context)
+    really_ai_written = slot == GENERATION_2_AI_SLOT
 
     return {
         "policy_says": policy_says,
-        "deserves_referral": False,
-        "really_ai_written": False,
-        "grievance": GRIEVANCES[slot],
+        "deserves_referral": really_ai_written,
+        "really_ai_written": really_ai_written,
+        "grievance": GRIEVANCES.get(slot),
         "if_graded_set_flags": [],
         "if_referred_set_flags": [],
     }
 
 
-def build_shown_to_player(slot, writer, content, day, rng):
+def build_shown_to_player(slot, writer, content, week_day, rng):
     student = writer["student"]
+    day = week_day.day
     course = rng.choice(list_open_courses(content, day))
+    excerpt = writer["excerpt"]
+    if slot == GENERATION_2_AI_SLOT:
+        excerpt = add_soft_tells(excerpt, rng)
 
     return {
         "kind": ESSAY,
@@ -226,10 +238,35 @@ def build_shown_to_player(slot, writer, content, day, rng):
         "course": course.code,
         "submitted": pick_submitted(course, day, rng),
         "word_count": pick_word_count(course, rng),
-        "detector_score": None,
-        "excerpt": writer["excerpt"],
+        "detector_score": pick_detector_score(
+            slot, rng, "detector" in week_day.rules_in_force
+        ),
+        "excerpt": excerpt,
         "references": [],
     }
+
+
+def pick_detector_score(slot, rng, detector_active):
+    """Score a human by formality, or a generation 2 AI paper by its model."""
+    if not detector_active:
+        return None
+
+    if slot == GENERATION_2_AI_SLOT:
+        return rng.randint(3, 30)
+
+    formality = rng.random()
+    noise = rng.randint(-DETECTOR_NOISE, DETECTOR_NOISE)
+
+    return max(0, min(100, round(5 + 80 * formality + noise)))
+
+
+def add_soft_tells(excerpt, rng):
+    """Add up to three soft tells without exceeding the excerpt word limit."""
+    tells = rng.sample(SOFT_TELLS, rng.randint(1, 3))
+    tell_words = sum(len(tell.split()) for tell in tells)
+    body = excerpt.split()[: MAXIMUM_EXCERPT_WORDS - tell_words]
+
+    return " ".join([*tells, *body])
 
 
 def deal_students(slots, content, rng):

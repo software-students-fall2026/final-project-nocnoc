@@ -394,7 +394,7 @@ At startup, `check_content` stops the service, naming the day, when the content 
 | --- | --- |
 | Human | `5 + 80 * formality`, plus small seeded noise |
 | AI generation 1 (Days 2 and 3) | About 85, plus noise. Uses the listed phrases. |
-| AI generation 2 (Days 4 and 5) | Between 3 and 30, plus noise. Uses only soft tells. |
+| AI generation 2 (Days 4 and 5) | 3 to 30 inclusive, sampled directly with no added noise. Uses only soft tells. |
 
 The ranges overlap, so no score alone gives the answer. Formal humans score high and new AI scores low, which is how the policy decays. Story papers have a hand-set `detector_score` instead. The daily numbers are in [game-design.md](game-design.md#how-the-policy-decays), and a test checks them against the real story and generated papers.
 

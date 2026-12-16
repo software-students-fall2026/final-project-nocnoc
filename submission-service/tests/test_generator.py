@@ -10,12 +10,20 @@ import sys
 import pytest
 
 from app import create_app
-from app.content import GENERATED_PAPER_SLOTS, Student, find_day
+from app.content import (
+    Assignment,
+    Day,
+    GENERATED_PAPER_SLOTS,
+    Student,
+    WeekContent,
+    find_day,
+)
 from app.generator import (
     GRIEVANCES,
     build_rules_context,
     check_content,
     generate_batch,
+    pick_detector_score,
     write_excerpt,
 )
 from app.rules import work_out_policy
@@ -180,6 +188,39 @@ def with_only_day(content, day, generated_papers):
     return {**content, "week": week}
 
 
+def with_generation_2_day(content, day):
+    course = content["courses"].courses[0]
+    deadline = datetime(2026, 12, 10, 23, 59)
+    course = course.model_copy(
+        update={
+            "assignments": [Assignment(day=day, deadline=deadline)],
+            "word_limit": 800,
+        }
+    )
+    courses = content["courses"].model_copy(update={"courses": [course]})
+    week_day = Day(
+        day=day,
+        memo="A new AI model was released overnight.",
+        rules_in_force=[
+            "staff_exempt",
+            "my_courses",
+            "on_time",
+            "on_roster",
+            "word_limit",
+            "ai_phrase",
+            "detector",
+            "real_citations",
+        ],
+        generated_papers=["policy_gets_right", "generation_2_ai"],
+    )
+
+    return {
+        **content,
+        "courses": courses,
+        "week": WeekContent(days=[week_day]),
+    }
+
+
 @pytest.mark.parametrize("flags", [[], ["dana_graded"]])
 def test_same_arguments_give_an_equal_batch(content, flags):
     first = generate_batch(1, SEED, flags, content)
@@ -217,8 +258,85 @@ def test_each_day_draws_its_own_paper_ids(content):
     assert set(day_0).isdisjoint(day_1)
 
 
+@pytest.mark.parametrize("day", [0, 1])
+def test_generated_papers_have_no_detector_score_before_detector_rule(content, day):
+    batch = generate_batch(day, SEED, [], content)
+
+    assert all(
+        paper["shown_to_player"]["detector_score"] is None for paper in batch["papers"]
+    )
+
+
+def test_human_detector_score_uses_the_full_formality_formula():
+    rng = random.Random(SEED)
+    formality = rng.random()
+    noise = rng.randint(-3, 3)
+    expected = round(5 + 80 * formality + noise)
+
+    assert (
+        pick_detector_score("policy_gets_right", random.Random(SEED), True) == expected
+    )
+
+
+def test_human_detector_score_is_none_before_detector_rule():
+    assert pick_detector_score("policy_gets_right", random.Random(SEED), False) is None
+
+
 def test_every_slot_has_a_grievance():
-    assert set(GRIEVANCES) == set(GENERATED_PAPER_SLOTS)
+    assert set(GRIEVANCES) == set(GENERATED_PAPER_SLOTS) - {"generation_2_ai"}
+
+
+@pytest.mark.parametrize("day", [4, 5])
+def test_generation_2_ai_paper_has_only_soft_tells_and_a_low_score(content, day):
+    batch = generate_batch(day, SEED, [], with_generation_2_day(content, day))
+    paper = next(
+        paper for paper in batch["papers"] if paper["answer_key"]["really_ai_written"]
+    )
+    excerpt = paper["shown_to_player"]["excerpt"].lower()
+    soft_tells = [
+        "dear professor,",
+        "here's a more casual version:",
+        "would you like me to expand on any section?",
+        "certainly, here's my reflection.",
+    ]
+
+    assert any(tell in excerpt for tell in soft_tells)
+    assert not any(phrase.lower() in excerpt for phrase in content["phrases"].phrases)
+    assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS
+    assert 3 <= paper["shown_to_player"]["detector_score"] <= 30
+    assert paper["answer_key"]["deserves_referral"] is True
+    assert paper["answer_key"]["policy_says"] == {
+        "decision": "graded",
+        "reason": None,
+    }
+
+
+@pytest.mark.parametrize("day", [4, 5])
+def test_generation_2_ai_paper_is_repeatable(content, day):
+    day_content = with_generation_2_day(content, day)
+
+    first = generate_batch(day, SEED, [], day_content)
+    second = generate_batch(day, SEED, [], day_content)
+
+    assert first == second
+
+
+@pytest.mark.parametrize("day", [4, 5])
+def test_human_and_generation_2_detector_scores_overlap(content, day):
+    human_scores = []
+    ai_scores = []
+    day_content = with_generation_2_day(content, day)
+    for seed in SEEDS:
+        batch = generate_batch(day, seed, [], day_content)
+        for paper in batch["papers"]:
+            score = paper["shown_to_player"]["detector_score"]
+            if paper["answer_key"]["really_ai_written"]:
+                ai_scores.append(score)
+            else:
+                human_scores.append(score)
+
+    assert min(human_scores) < max(ai_scores)
+    assert max(human_scores) >= min(ai_scores)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

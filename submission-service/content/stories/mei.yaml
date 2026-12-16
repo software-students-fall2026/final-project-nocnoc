@@ -32,3 +32,89 @@ papers:
       grievance: "Formal English is not a crime. It's her third language."
       if_graded_set_flags: []
       if_referred_set_flags: []
+  - id: mei-day-2
+    day: 2
+    role: pressure
+    appears_only_if_flags: []
+    clue: "Compare her style with the Day 1 paper in the filing cabinet."
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-08T18:10:00"
+      word_count: 621
+      detector_score: null
+      references: []
+      excerpt: >-
+        A transaction groups several operations so the database can treat them as one
+        unit. If a bank moves money from checking to savings, both changes must finish
+        together or neither should. The same principle appears in the lab schedule I
+        made for my study group. When one room is unavailable, I move every meeting
+        before I send the new schedule. The work is careful because people plan their
+        week around it.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "Formal English is not a crime. It's her third language."
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: mei-day-3
+    day: 3
+    role: collision
+    appears_only_if_flags: []
+    clue: "Her Day 1 paper has the same formal style, and the filing cabinet holds her draft history."
+    paper:
+      kind: essay
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-09T16:12:00"
+      word_count: 644
+      detector_score: 91
+      references: []
+      excerpt: >-
+        Normalization can improve a design by separating facts that change at
+        different rates. A table of students should not repeat the name of a program
+        on every row, because a later correction would require many edits. I learned
+        this after helping my cousin move between programs. The office had one form
+        with the old program name, and every copy had to be replaced. A relation for
+        each fact would have made the correction much easier.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: referred, reason: detector}
+      grievance: "Formal English is not a crime. It's her third language."
+      if_graded_set_flags: [saved_mei, mei_graded]
+      if_referred_set_flags: [mei_referred]
+  - id: mei-day-4-appeal
+    day: 4
+    role: consequence
+    appears_only_if_flags: [mei_referred]
+    clue: "Her Day 1 paper and the attached draft history show the same writing style."
+    paper:
+      kind: appeal
+      student: Mei Chen
+      student_id: S-41402
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-10T10:30:00"
+      word_count: 0
+      detector_score: 91
+      references: []
+      excerpt: >-
+        My name is Mei Chen, and I am appealing the referral on my database paper.
+        I wrote it myself. The draft history shows the outline, revisions and notes I
+        made before submitting it. My first paper for this course was written before
+        the detector rule existed, and its sentences have the same structure. Please
+        read the drafts before deciding that a high score is proof of misconduct.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: referred, reason: detector}
+      grievance: "The detector mistook Mei's formal English for AI."
+      if_graded_set_flags: [saved_mei, mei_graded]
+      if_referred_set_flags: [mei_referred]
