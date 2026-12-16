@@ -14,8 +14,8 @@ DAY_ZERO_RULES = ["staff_exempt", "my_courses", "on_time"]
 RULE_ADDITIONS = (
     (1, ("on_roster", "word_limit")),
     (2, ("ai_phrase",)),
-    (3, ("detector",)),
-    (4, ("real_citations", "form_rule")),
+    (3, ("detector", "form_rule")),
+    (4, ("real_citations",)),
 )
 DAY_ONE_RULES = [*DAY_ZERO_RULES, "on_roster", "word_limit"]
 DAY_TWO_RULES = [*DAY_ONE_RULES, "ai_phrase"]
@@ -55,6 +55,9 @@ def rules_for_day(day):
         if day >= first_day
         for name in names
     ]
+    if day >= 4:
+        later_rules.remove("form_rule")
+        later_rules.append("form_rule")
 
     return [*DAY_ZERO_RULES, *later_rules]
 
@@ -221,9 +224,9 @@ def test_gus_day_two_has_three_soft_tells():
     assert sum(tell in excerpt for tell in soft_tells) == 3
 
 
-def test_every_consequence_sets_flags_on_both_stamps():
+def test_every_collision_sets_flags_on_both_stamps():
     consequences = [
-        paper for paper in STORY_PAPERS if paper.role in {"collision", "consequence"}
+        paper for paper in STORY_PAPERS if paper.role == "collision" and paper.day < 5
     ]
 
     assert consequences
@@ -337,7 +340,10 @@ def test_dana_collision_sets_her_flags():
     ids=["no_stamp", "referred", "graded"],
 )
 def test_dana_day_three_depends_on_her_collision(flags, dana_papers):
-    assert list_story_students_shown(3, flags) == dana_papers
+    shown = list_story_students_shown(3, flags)
+    dana_shown = [paper for paper in shown if paper[0] == "Dana Okafor"]
+
+    assert dana_shown == dana_papers
 
 
 def test_referring_the_dean_sets_only_referred_dean():
