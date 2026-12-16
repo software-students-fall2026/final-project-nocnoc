@@ -48,6 +48,7 @@ BOTH_REFERRED = (
 LENA_REFERRED = "Lena lost her scholarship. Kai was never caught."
 KAI_REFERRED = "A hearing found Kai used AI on Lena's work. Lena kept her scholarship."
 KAI_CONFESSED = "Kai confessed to polishing Lena's paragraph with AI. Lena stayed."
+LENA_SAVED = "Lena kept her scholarship. Kai was never caught."
 
 
 def choose_ending(run):
@@ -88,6 +89,11 @@ def write_epilogue(epilogue, flags):
 def write_lena_and_kai_epilogue(flags):
     is_lena_referred = "lena_referred" in flags
     is_kai_referred = "kai_referred" in flags
+    if "saved_lena" in flags:
+        if is_kai_referred:
+            return KAI_REFERRED
+        return LENA_SAVED
+
     if is_lena_referred and is_kai_referred:
         return BOTH_REFERRED
 

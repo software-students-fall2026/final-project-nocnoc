@@ -46,11 +46,7 @@ days:
       - on_roster
       - word_limit
       - ai_phrase
-    generated_papers:               # filler until the Mei, Gus, Kai and Lena papers (#28) and the AI slots (#26)
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
+    generated_papers:               # story papers fill the rest of the mailbox
       - policy_gets_right
   - day: 3
     memo: |-
@@ -70,10 +66,6 @@ days:
       - form_rule
     generated_papers:
       - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
   - day: 4
     memo: |-
       From the Office of the Dean.
@@ -91,11 +83,8 @@ days:
       - real_citations
       - form_rule
     generated_papers:
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
+      - generation_2_ai
+      - generation_2_ai
       - policy_gets_right
       - policy_gets_right
       - policy_gets_right
@@ -116,10 +105,8 @@ days:
       - real_citations
       - form_rule
     generated_papers:
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
-      - policy_gets_right
+      - generation_2_ai
+      - generation_2_ai
       - policy_gets_right
       - policy_gets_right
       - policy_gets_right

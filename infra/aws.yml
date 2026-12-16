@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  Homework, Please in us-east-1: game-web on ECS Express Mode, submission-service
+  Homework, Please in us-east-2: game-web on ECS Express Mode, submission-service
   on ECS Fargate, and MongoDB on one EC2 machine. See docs/deployment.md.
 
 Parameters:
@@ -34,10 +34,9 @@ Mappings:
   MongoAmi:
     # Pinned on purpose. A "latest AMI" parameter changes over time, and a stack
     # update would then replace the machine and delete the database.
-    # TODO(Matthew): replace with the Amazon Linux 2023 arm64 AMI ID in us-east-1
-    # before creating the stack.
-    us-east-1:
-      ImageId: ami-00000000000000000
+    # Amazon Linux 2023 arm64, looked up on 2026-12-16.
+    us-east-2:
+      ImageId: ami-0c0c2a77e03a4ecef
 
 Resources:
   # GitHub Actions signs in with OIDC, so there are no AWS keys anywhere.
@@ -77,6 +76,7 @@ Resources:
                 Action:
                   - ecs:UpdateExpressGatewayService
                   - ecs:DescribeExpressGatewayService
+                  - ecs:ListServiceDeployments
                 Resource: !GetAtt GameWeb.ServiceArn
               - Effect: Allow
                 Action:
@@ -242,16 +242,9 @@ Resources:
           app_user=$(read_value MONGO_APP_USER)
           app_password=$(read_value MONGO_APP_PASSWORD)
 
-          umask 077
-          env_file=$(mktemp)
-          {
-            echo "MONGO_INITDB_ROOT_USERNAME=$root_user"
-            echo "MONGO_INITDB_ROOT_PASSWORD=$root_password"
-            echo "MONGO_APP_USER=$app_user"
-            echo "MONGO_APP_PASSWORD=$app_password"
-          } > "$env_file"
-
           # The same script as mongo-init/create-app-user.js, for local work.
+          # Written before umask 077: the container's mongodb user must read it,
+          # or MongoDB skips it and the app user is never made. It holds no values.
           mkdir -p /opt/mongo-init
           cat > /opt/mongo-init/create-app-user.js <<'SCRIPT'
           db.getSiblingDB("admin").createUser({
@@ -260,6 +253,15 @@ Resources:
             roles: [{ role: "readWriteAnyDatabase", db: "admin" }],
           });
           SCRIPT
+
+          umask 077
+          env_file=$(mktemp)
+          {
+            echo "MONGO_INITDB_ROOT_USERNAME=$root_user"
+            echo "MONGO_INITDB_ROOT_PASSWORD=$root_password"
+            echo "MONGO_APP_USER=$app_user"
+            echo "MONGO_APP_PASSWORD=$app_password"
+          } > "$env_file"
 
           docker run -d --name mongo --restart unless-stopped \
             --env-file "$env_file" \

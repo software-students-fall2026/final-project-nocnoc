@@ -44,6 +44,7 @@ TIME_CHANGES = {"more", "less"}
 # The host's polling moves delete_after at most this often, not on every poll.
 PRESENCE_WRITE_GAP = timedelta(minutes=1)
 RECAP_CHARACTERS = 60
+PEER_REVIEW = "Peer Review"
 # A text number never needs more digits than the most texts a pack can hold.
 TEXT_NUMBER = re.compile(r"[0-9]{1,2}")
 CODE = re.compile(r"[0-9]{8}")
@@ -235,6 +236,7 @@ def offer_to_join(lounge, username):
     return render_template(
         "ask.html",
         title="Join",
+        place=PEER_REVIEW,
         question=f"Join Lounge {shown['code_shown']}?",
         detail=f"{shown['pack_name']}. {shown['size']}. {shown['pace']}.",
         action=url_for("lounges.join"),
@@ -844,7 +846,8 @@ def give_or_take_time(code):
 def ask_before_leaving(code):
     lounge = find_lounge_for(code, session["username"])
 
-    return render_template("ask.html", **ask_before_going(lounge, session["username"]))
+    question = ask_before_going(lounge, session["username"])
+    return render_template("ask.html", place=PEER_REVIEW, **question)
 
 
 @blueprint.post("/lounges/<code>/leave")

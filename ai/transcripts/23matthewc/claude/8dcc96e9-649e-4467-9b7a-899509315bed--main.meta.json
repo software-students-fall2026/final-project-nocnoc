@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-16T10:29:16+00:00",
+  "branches": [
+    "main"
+  ],
+  "tool": "claude",
+  "session_id": "8dcc96e9-649e-4467-9b7a-899509315bed",
+  "git_user_name": "23matthewc",
+  "git_user_email": "m.chen.matthew@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-nocnoc",
+  "last_saved": "2026-12-16T10:29:17+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "8dcc96e9-649e-4467-9b7a-899509315bed.jsonl",
+  "source_sha256": "77a3e4f16e4709865ed79d024fecb15faa329246f045a49aa187a32c1e851337",
+  "copy": {
+    "records": 95,
+    "skipped": 26,
+    "shortened": 18,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 2
+}

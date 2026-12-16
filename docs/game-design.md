@@ -167,7 +167,7 @@ There are five stories. Most follow five beats:
 | --- | --- | --- | --- | --- |
 | **Dana**, Day 2 | Refer: AI phrase | She used AI, exhausted at 4 AM | Dana withdraws. Epilogue: "left school to work full-time." | Dana stays. Epilogue: "passed, barely, honestly." The truth ledger drops: you let AI through. |
 | **Mei**, Day 3 | Refer: detector 91% | She wrote it herself | She appeals, and the policy makes you deny it. Epilogue: "transferred to another university." | Epilogue: "top of the class. Still writes formally." |
-| **Lena and Kai**, Day 3 | Refer Lena, grade Kai | Kai used AI on Lena's work | Lena loses her scholarship. Kai is never caught. | Grade Lena and suspect Kai (2 Patience in total) for the full truth, or grade Lena only and Kai confesses. |
+| **Lena and Kai**, Day 3 | Refer Lena, grade Kai | Kai used AI on Lena's work | Approve the Day 4 scholarship-loss notice: Lena loses her scholarship. Kai is never caught. | Grade Lena and suspect Kai (2 Patience in total) for the full truth, or grade Lena only and Kai confesses. If the notice appears, deny it to save Lena; the final epilogue reflects that choice. |
 | **Gus**, Day 4 | Grade: clean | Every paper all week was AI | Gus graduates with honors. Report card: "Gus: 5 papers, 0 written by Gus." | Suspect him. A hearing confirms it. Epilogue: "Gus is now writing his own essays, badly." |
 | **The Dean**, Day 5 | Grade: staff papers are not reviewed | The Dean used AI. The essay says "As an AI language model." | Grade it quietly. Nothing happens, except on the truth ledger. | Refer your boss. Defying costs Patience, you are out, and the game ends as Whistleblower. |
 
@@ -225,7 +225,7 @@ The fruit basket turns policy score into Patience: being good at the job buys yo
 
 ## Your stats
 
-Stats belong to your GitHub account and keep growing across every story you play.
+Stats belong to your account, the username and password you sign up with, and keep growing across every story you play.
 
 | Stat | Meaning |
 | --- | --- |
@@ -378,7 +378,10 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 | `.message-box` | A raised panel with a round red × icon, used for errors. The error box `#error-box` is one. `game.js` shows it when a response fails or the server cannot be reached, and clears it after the next successful request. |
 | `button` | Grey and raised, sunken while pressed, with a dotted outline on keyboard focus |
 | `input[type="text"]`, `input[type="password"]` | A white, sunken text field with square corners and a dotted outline on keyboard focus. Forms have `novalidate`, so every error is ours, in a `.message-box`, never the browser's own bubble. |
-| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. `single` is one window in the middle, and `shift` places the inbox and the icons by hand. Windows fill the screen during a round and grow with their content otherwise. |
+| `.desktop[data-layout]` | A grid of windows. `data-layout` picks where each `[data-window]` goes. `single` is one window in the middle, `shift` places the inbox and the icons by hand, and `map` holds only the campus map's icons. Windows fill the screen during a round and grow with their content otherwise. |
+| `.desktop-icons` with `.desktop-icon` | Icons with a name under them, straight on the desktop, such as the campus map's places: down the left, then across, and in rows on a phone |
+| `.choices` | An etched `fieldset` of radio buttons with a `legend`, such as the character creator's name, avatar and title |
+| `.character` | The profile's avatar, then the character's name and title |
 | `.form` with `.note` | Labels above fields, and a short grey note under a field |
 | `.menu` with `.menu-item` | The home page's big buttons, each with an icon and two lines |
 | `.list-box` with `.status-bar` | A white, sunken list, such as the packs, the final scores or the recap, with an optional sunken line of facts under it |

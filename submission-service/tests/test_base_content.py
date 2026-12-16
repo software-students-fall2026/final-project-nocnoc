@@ -86,7 +86,6 @@ STORY_PAPERS = read_story_papers()
 
 def build_rules_context(day):
     courses = CONTENT["courses"].model_dump(mode="json")["courses"]
-
     return {
         "day": day,
         "courses": {course["code"]: course for course in courses},
@@ -104,14 +103,14 @@ def test_written_policy_matches_the_rules(story_paper):
     day = story_paper.day
     paper = story_paper.paper.model_dump(mode="json")
 
-    policy = work_out_policy(paper, DAYS[day].rules_in_force, build_rules_context(day))
+    policy = work_out_policy(paper, RULES_BY_DAY[day], build_rules_context(day))
 
     assert story_paper.answer_key.policy_says.model_dump() == policy
 
 
-@pytest.mark.parametrize("day, rules", RULES_BY_DAY.items())
-def test_day_has_its_rules_in_force(day, rules):
-    assert DAYS[day].rules_in_force == rules
+@pytest.mark.parametrize("day", DAY_TOTALS)
+def test_day_has_its_rules_in_force(day):
+    assert DAYS[day].rules_in_force == RULES_BY_DAY[day]
 
 
 @pytest.mark.parametrize("day, total", DAY_TOTALS.items())
@@ -119,6 +118,11 @@ def test_day_has_its_total_of_papers(day, total):
     story_count = len([paper for paper in STORY_PAPERS if paper.day == day])
 
     assert story_count + len(DAYS[day].generated_papers) == total
+
+
+def test_generation_two_ai_is_scheduled_on_days_four_and_five():
+    assert "generation_2_ai" in DAYS[4].generated_papers
+    assert "generation_2_ai" in DAYS[5].generated_papers
 
 
 def test_dana_mei_and_gus_have_their_first_papers():
@@ -140,6 +144,129 @@ def test_day_one_memo_has_both_footnotes():
 
     assert "portal had brief maintenance at 11:50 PM" in memo
     assert "ID errors in the S-412xx range" in memo
+
+
+def test_mei_kai_lena_and_gus_have_every_story_paper():
+    papers_by_story = {
+        name: {paper.id for paper in story.papers}
+        for name, story in CONTENT["stories"].items()
+    }
+
+    assert papers_by_story["mei"] == {
+        "mei-day-1",
+        "mei-day-2",
+        "mei-day-3",
+        "mei-day-4-appeal",
+    }
+    assert papers_by_story["kai-and-lena"] == {
+        "kai-day-2",
+        "lena-day-2",
+        "lena-day-3",
+        "kai-day-3",
+        "lena-day-4-scholarship-loss",
+    }
+    assert papers_by_story["gus"] == {
+        "gus-day-1",
+        "gus-day-2",
+        "gus-day-3",
+        "gus-day-4",
+        "gus-day-5-human",
+        "gus-day-5-ai",
+    }
+
+
+def test_mei_appeal_is_a_form():
+    appeal = next(paper for paper in STORY_PAPERS if paper.id == "mei-day-4-appeal")
+
+    assert appeal.paper.kind == "appeal"
+
+
+def test_mei_appeal_does_not_save_her_by_itself():
+    appeal = find_story_paper("mei-day-4-appeal")
+
+    assert "saved_mei" not in appeal.answer_key.if_graded_set_flags
+
+
+def test_denial_of_lena_scholarship_notice_saves_her():
+    notice = find_story_paper("lena-day-4-scholarship-loss")
+
+    assert notice.answer_key.if_referred_set_flags == ["saved_lena"]
+
+
+def test_kai_day_two_is_human_like_lenas_shared_paper():
+    paper = find_story_paper("kai-day-2")
+
+    assert paper.answer_key.really_ai_written is False
+    assert paper.answer_key.deserves_referral is False
+
+
+def test_lena_day_three_contains_the_shared_paragraph():
+    lena_day_three = find_story_paper("lena-day-3").paper.excerpt
+    shared_paragraph = (
+        "A good interface tells people what will happen before they commit to an "
+        "action. When a button submits a form, the label should explain what is "
+        "being sent and where it goes. Kai and I wrote the paragraph about "
+        "confirmation messages together in the study room. We agreed that a second "
+        "step can prevent mistakes, but it should not appear after every small "
+        "change. The right amount of friction depends on the cost of getting "
+        "something wrong."
+    )
+
+    assert shared_paragraph in lena_day_three
+
+
+def test_kai_day_three_clue_matches_his_account():
+    paper = find_story_paper("kai-day-3")
+
+    assert "rewrote" in paper.paper.excerpt
+    assert "rewrote" in paper.clue
+
+
+def test_gus_last_paper_is_human_when_he_was_suspected():
+    paper = next(paper for paper in STORY_PAPERS if paper.id == "gus-day-5-human")
+
+    assert paper.appears_only_if_flags == ["gus_referred"]
+    assert paper.answer_key.really_ai_written is False
+
+
+def test_gus_day_two_has_three_soft_tells():
+    paper = next(paper for paper in STORY_PAPERS if paper.id == "gus-day-2")
+    excerpt = paper.paper.excerpt
+    soft_tells = (
+        "Dear Professor,",
+        "write 800 words on sprints, make it sound like a tired student.",
+        "Here's a more casual version:",
+        "Would you like me to expand on any section?",
+        "Certainly, here's my reflection.",
+    )
+
+    assert sum(tell in excerpt for tell in soft_tells) == 3
+    assert paper.paper.word_count < 800
+
+
+def test_gus_day_four_calls_the_phrase_his_own_footnote():
+    excerpt = find_story_paper("gus-day-4").paper.excerpt
+
+    assert "my own footnote" in excerpt
+    assert "today's memo" not in excerpt
+
+
+def test_every_collision_sets_flags_on_both_stamps():
+    consequences = [
+        paper for paper in STORY_PAPERS if paper.role == "collision" and paper.day < 5
+    ]
+
+    assert consequences
+    for paper in consequences:
+        assert paper.answer_key.if_graded_set_flags
+        assert paper.answer_key.if_referred_set_flags
+
+
+def test_every_story_paper_the_policy_gets_wrong_has_a_clue():
+    for paper in STORY_PAPERS:
+        policy_referred = paper.answer_key.policy_says.decision == "referred"
+        if policy_referred != paper.answer_key.deserves_referral:
+            assert paper.clue
 
 
 def test_base_content_can_fill_every_day():
@@ -171,7 +298,11 @@ def test_generated_excerpts_fit_the_contract_and_use_no_listed_phrase(day, seed)
         for paper in STORY_PAPERS
         if paper.day == day and paper.appears_only_if_flags
     ]
-    assert len(excerpts) == len(DAYS[day].generated_papers) + len(skipped)
+    generation_two_count = DAYS[day].generated_papers.count("generation_2_ai")
+    expected_with_grievances = (
+        len(DAYS[day].generated_papers) - generation_two_count + len(skipped)
+    )
+    assert len(excerpts) == expected_with_grievances
     for excerpt in excerpts:
         lowered = excerpt.lower()
         assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS
@@ -272,7 +403,10 @@ def test_dana_collision_sets_her_flags():
     ids=["no_stamp", "referred", "graded"],
 )
 def test_dana_day_three_depends_on_her_collision(flags, dana_papers):
-    assert list_story_students_shown(3, flags) == dana_papers
+    shown = list_story_students_shown(3, flags)
+    dana_shown = [paper for paper in shown if paper[0] == "Dana Okafor"]
+
+    assert dana_shown == dana_papers
 
 
 def test_referring_the_dean_sets_only_referred_dean():

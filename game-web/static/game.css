@@ -646,6 +646,85 @@ textarea:focus-visible {
   image-rendering: pixelated;
 }
 
+/* Campus map: each place is an icon on the desktop, top to bottom, then across. */
+[data-layout="map"] {
+  display: block;
+}
+
+.desktop-icons {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  max-height: 100%;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+}
+
+.desktop-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 88px;
+  padding: 6px 4px;
+  color: var(--white);
+  text-align: center;
+  text-decoration: none;
+}
+
+.desktop-icon img {
+  width: 34px;
+  image-rendering: pixelated;
+}
+
+.desktop-icon:hover span,
+.desktop-icon:focus-visible span {
+  background: var(--title-dark);
+}
+
+/* Character creator: one etched group of choices per field. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  padding: 6px 10px 8px;
+  border: 0;
+  box-shadow: var(--etched);
+}
+
+.choices legend {
+  padding: 0 4px;
+  font-weight: bold;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.choices img {
+  width: 24px;
+  image-rendering: pixelated;
+}
+
+/* The profile's character: the avatar, then the name and title. */
+.character {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.character img {
+  width: 32px;
+  image-rendering: pixelated;
+}
+
 /* Numbers in a row, sunk into the window like a status bar. */
 .stats {
   display: flex;
@@ -1287,6 +1366,10 @@ progress::-moz-progress-bar {
 
   [data-layout="faculty-lounge"] {
     grid-template-areas: "join" "make" "directory";
+  }
+
+  .desktop-icons {
+    flex-direction: row;
   }
 
   [data-layout="faculty-lounge"]:has([data-window="mine"]) {

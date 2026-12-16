@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block window_title %}Profile{% endblock %}
+{% block place %}Library{% endblock %}
+
+{% block content %}
+{% if character %}
+<p class="character"><img src="{{ url_for('static', filename=character.avatar.image) }}" alt="{{ character.avatar.label }}"><b>{{ character.name }}</b>, {{ character.title }}</p>
+{% endif %}
+<ul class="stats">
+  <li>Stories finished: {{ stats.stories_finished }}</li>
+  <li>Best score: {{ stats.best_score }}</li>
+  <li>Students saved: {{ stats.students_saved }}</li>
+  <li>Students wrongly referred: {{ stats.students_wrongly_referred }}</li>
+  <li>Lounge guesses: {{ stats.lounge_guesses }}</li>
+</ul>
+<div class="list-box">
+  <table class="report-table">
+    <thead>
+      <tr><th>Ending</th><th>Reached</th></tr>
+    </thead>
+    <tbody>
+      {% for ending in stats.endings %}
+      <tr><td>{{ ending.name }}</td><td>{{ ending.count }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="row" data-align="end">
+  <a class="button" href="{{ url_for('leaderboard.show_leaderboard') }}">Leaderboard</a>
+  {% if has_run %}
+  <a class="button" href="{{ url_for('players.ask_to_reset') }}">Reset story</a>
+  {% else %}
+  <button type="button" disabled>Reset story</button>
+  {% endif %}
+</div>
+{% endblock %}

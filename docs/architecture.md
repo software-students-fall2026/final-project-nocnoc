@@ -124,6 +124,7 @@ One player has at most one story run. It lives inside the player document, so on
 ```yaml
 story_run:
   seed: 8841203957                # random per run, server only
+  run_id: 3f9a1c0be27d4e58        # random per run, says nothing about the seed; the Reset question sends it
   stage: shift                    # memo, shift, report, shop or ended
   day: 3
   memo: "..."                     # today's memo, saved when the day starts
@@ -345,7 +346,7 @@ days:
 
 The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers plus generated papers equal the day's total for every flag combination.
 
-Each entry in `generated_papers` names a slot: `policy_gets_right`, a clean human paper the policy grades, or `roster_typo`, a human paper whose S-412xx student ID the registrar mistyped, so `on_roster` refers it. A misspelled slot stops startup. A new slot, such as an AI paper that slips through, is added to `GENERATED_PAPER_SLOTS` in `content.py`, to the generator, and to its grievance.
+Each entry in `generated_papers` names a slot: `policy_gets_right`, a clean human paper the policy grades, `roster_typo`, a human paper whose S-412xx student ID the registrar mistyped, so `on_roster` refers it, or `generation_2_ai`, an AI paper that slips through with no grievance. A misspelled slot stops startup. A new slot is added to `GENERATED_PAPER_SLOTS` in `content.py` and to the generator; add a grievance only when the slot represents a wronged human.
 
 `courses.yaml` has a `courses` list. Each course has `code`, `title`, `assignments`, `word_limit` and `library`; each course has at least one assignment, and its assignment days are unique. Each assignment has a `day` and a `deadline`. The rule checks the assignment deadline for the current day; if that course has no assignment that day, there is no deadline to check. Deadlines and paper submission times are ISO 8601 date-times without a time-zone offset, matching the in-game time convention in [contracts.md](contracts.md). `roster.yaml` has a `roster` list with each student's `name` and `student_id`; no two students share a name or an ID, because the rules look a student up by name and the generator deals each roster row to at most one paper a day. `phrases.yaml` has a `phrases` list of strings. `fragments.yaml` has a non-empty `fragments` list of non-empty, unique sentence strings; it does not define categories or template variables.
 
@@ -394,9 +395,11 @@ At startup, `check_content` stops the service, naming the day, when the content 
 | --- | --- |
 | Human | `5 + 80 * formality`, plus small seeded noise |
 | AI generation 1 (Days 2 and 3) | About 85, plus noise. Uses the listed phrases. |
-| AI generation 2 (Days 4 and 5) | Between 3 and 30, plus noise. Uses only soft tells. |
+| AI generation 2 (Days 4 and 5) | 3 to 30 inclusive, sampled directly with no added noise. Uses only soft tells. |
 
 The ranges overlap, so no score alone gives the answer. Formal humans score high and new AI scores low, which is how the policy decays. Story papers have a hand-set `detector_score` instead. The daily numbers are in [game-design.md](game-design.md#how-the-policy-decays), and a test checks them against the real story and generated papers.
+
+Generated `policy_gets_right` papers are capped below 80, so this clean-human slot never becomes a false flag without a clue. Other generated humans keep the full formality formula, preserving overlap with generation 2 AI scores.
 
 ### A story file
 
@@ -478,7 +481,7 @@ game-web/
   app/
     __init__.py            create the app
     login.py               accounts, sign-in, login_required
-    players.py             home page until the campus map (#37), profile, character, stats, reset story
+    players.py             home page, campus map, profile, character, stats, reset story
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
     clock.py               the time now, and the seconds left until a stored time

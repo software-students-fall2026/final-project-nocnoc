@@ -5,14 +5,12 @@
 
 {% block content %}
 <ul class="menu">
-  {% if has_run %}
   <li>
-    <a class="button menu-item" href="{{ url_for('story_run.show_run') }}" data-default="true">
+    <a class="button menu-item" href="{{ url_for('players.show_map') }}" data-default="true">
       <img src="{{ url_for('static', filename='icons/mail.svg') }}" alt="">
-      <span><b>Continue</b><br>Your story</span>
+      <span>{% if has_run %}<b>Continue</b><br>Your story{% else %}<b>Campus map</b><br>Every place{% endif %}</span>
     </a>
   </li>
-  {% endif %}
   <li>
     <form method="post" action="{{ url_for('story_run.start') }}">
       <button type="submit" class="menu-item">

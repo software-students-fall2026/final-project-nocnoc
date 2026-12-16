@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block window_title %}Leaderboard{% endblock %}
+{% block place %}Library{% endblock %}
+
+{% block content %}
+<div class="list-box">
+  {% if rows %}
+  <table class="report-table">
+    <thead>
+      <tr><th>Player</th><th>Best score</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr><td>{{ row.username }}</td><td>{{ row.score }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="list-empty">No scores yet.</p>
+  {% endif %}
+</div>
+<div class="row" data-align="end">
+  <a class="button" href="{{ url_for('players.show_profile') }}">Profile</a>
+</div>
+{% endblock %}

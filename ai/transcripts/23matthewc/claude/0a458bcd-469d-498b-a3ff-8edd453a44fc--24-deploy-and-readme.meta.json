@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-16T12:11:33+00:00",
+  "branches": [
+    "24-deploy-and-readme"
+  ],
+  "tool": "claude",
+  "session_id": "0a458bcd-469d-498b-a3ff-8edd453a44fc",
+  "git_user_name": "23matthewc",
+  "git_user_email": "m.chen.matthew@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-nocnoc",
+  "last_saved": "2026-12-16T12:37:44+00:00",
+  "last_event": "Stop",
+  "source_file": "0a458bcd-469d-498b-a3ff-8edd453a44fc.jsonl",
+  "source_sha256": "7e598feb1e1f34a3fa9eb543ae3b28949d73077b9c9f2a826a7f1759c27b6579",
+  "copy": {
+    "records": 720,
+    "skipped": 158,
+    "shortened": 34,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 15
+}

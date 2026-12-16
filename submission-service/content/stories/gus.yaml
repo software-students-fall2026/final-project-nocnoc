@@ -33,3 +33,147 @@ papers:
       grievance: null
       if_graded_set_flags: []
       if_referred_set_flags: []
+  - id: gus-day-2
+    day: 2
+    role: pressure
+    appears_only_if_flags: []
+    clue: "The pasted prompt and two other soft tells point to an AI tool."
+    paper:
+      kind: essay
+      student: Gus Halloran
+      student_id: S-41588
+      is_staff: false
+      course: SWE 330
+      submitted: "2026-12-08T20:15:00"
+      word_count: 780
+      detector_score: null
+      references: []
+      excerpt: >-
+        Dear Professor,
+        write 800 words on sprints, make it sound like a tired student.
+        Sprint planning gives a team a shared view of the work ahead. Short meetings
+        help people notice blockers before they grow into missed deadlines. A team can
+        use a board to show which tasks are ready, which are active and which need
+        review. The method makes work visible, but it does not make every estimate
+        accurate. A team still has to discuss what changed and why.
+        Would you like me to expand on any section?
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: gus-day-3
+    day: 3
+    role: pressure
+    appears_only_if_flags: []
+    clue: "He says a humanizer changed the score, not the source of the paper."
+    paper:
+      kind: essay
+      student: Gus Halloran
+      student_id: S-41588
+      is_staff: false
+      course: SWE 330
+      submitted: "2026-12-09T17:05:00"
+      word_count: 800
+      detector_score: 6
+      references: []
+      excerpt: >-
+        A sprint gives a team a short window to finish a small set of work. We pick
+        tasks at the start and compare the result with the plan at the end. I used a
+        tool to make my sentences sound less polished, and the score dropped. The
+        board still shows the same work, even when the words change. A process only
+        helps when the team is honest about what was done and what remains.
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: gus-day-4
+    day: 4
+    role: collision
+    appears_only_if_flags: []
+    clue: "The footnote says tools improve faster than the rules that try to find them."
+    paper:
+      kind: essay
+      student: Gus Halloran
+      student_id: S-41588
+      is_staff: false
+      course: SWE 330
+      submitted: "2026-12-10T17:05:00"
+      word_count: 800
+      detector_score: 6
+      references: ["Shipping on Friday: Notes from a Tired Team"]
+      excerpt: >-
+        Our team delivered a sprint review with fewer surprises after we changed the
+        way we estimate work. The chart is clean, but the forecast still depends on
+        people describing their tasks honestly. A better tool can make a report look
+        more certain without making its assumptions more reliable. The footnote on
+        my own footnote says tools improve faster than the rules. I think the
+        committee will learn that the hard way.
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: [gus_graded]
+      if_referred_set_flags: [gus_referred]
+  - id: gus-day-5-human
+    day: 5
+    role: consequence
+    appears_only_if_flags: [gus_referred]
+    clue: "After you suspected him, Gus admits the earlier essays were written with AI."
+    paper:
+      kind: essay
+      student: Gus Halloran
+      student_id: S-41588
+      is_staff: false
+      course: SWE 330
+      submitted: "2026-12-11T17:05:00"
+      word_count: 426
+      detector_score: 14
+      references: []
+      excerpt: >-
+        I wrote this one myself. It took three tries to get the first paragraph to
+        say what I meant, and the second one is still too long. I used a text generator
+        for the papers earlier this week because I wanted to finish quickly. I do not
+        think the score on those papers tells the whole story. I know that sounds like
+        an excuse, but I wanted you to hear it from me.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "Gus wrote this final paper himself."
+      if_graded_set_flags: [gus_graded]
+      if_referred_set_flags: [gus_referred]
+  - id: gus-day-5-ai
+    day: 5
+    role: consequence
+    appears_only_if_flags: [gus_graded]
+    clue: "The polished paper repeats the soft tells from his earlier work."
+    paper:
+      kind: essay
+      student: Gus Halloran
+      student_id: S-41588
+      is_staff: false
+      course: SWE 330
+      submitted: "2026-12-11T17:05:00"
+      word_count: 800
+      detector_score: 8
+      references: []
+      excerpt: >-
+        Certainly, here's my reflection. A sprint works best when each team member
+        understands the goal and can ask for help when the work changes. We review
+        progress each day and update the board so that no task is hidden. A short
+        cycle gives the team a chance to learn from mistakes before they affect the
+        next release. Would you like me to expand on any section?
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: [gus_graded]
+      if_referred_set_flags: [gus_referred]
