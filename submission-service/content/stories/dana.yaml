@@ -62,3 +62,93 @@ papers:
       grievance: "The portal was down at 11:50 PM. The student has a screenshot of the error."
       if_graded_set_flags: []
       if_referred_set_flags: []
+  - id: dana-day-2
+    day: 2
+    role: collision
+    appears_only_if_flags: []
+    clue: null
+    paper:
+      kind: essay
+      student: Dana Okafor
+      student_id: S-41377
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-08T04:03:00"
+      word_count: 796
+      detector_score: null
+      references: []
+      excerpt: >-
+        Indexes are essential data structures that significantly improve query
+        performance in relational databases. By maintaining a sorted reference to the
+        values in one or more columns, an index allows the database engine to locate
+        rows efficiently without scanning the entire table. However, indexes also
+        introduce trade-offs, as every insert, update and delete must keep them
+        current. Choosing the right columns to index therefore requires balancing read
+        speed against write cost. I hope this helps!
+
+        (got off at 3, sorry, couldn't think anymore)
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: referred, reason: ai_phrase}
+      grievance: null
+      if_graded_set_flags: [dana_graded, saved_dana]
+      if_referred_set_flags: [dana_referred]
+  - id: dana-day-3-withdrawal
+    day: 3
+    role: consequence
+    appears_only_if_flags: [dana_referred]
+    clue: null
+    paper:
+      kind: withdrawal
+      student: Dana Okafor
+      student_id: S-41377
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-09T19:12:00"
+      word_count: 74
+      detector_score: 4
+      references: []
+      excerpt: >-
+        Request to withdraw from all courses, effective immediately. Reason for
+        withdrawal: I can't keep both the job and school, and the job pays rent. The
+        warehouse offered me full-time days, and I said yes this afternoon before I
+        could change my mind. Thank you for the databases class. I liked the part
+        about keys. I am sorry about the last paper. I was very tired and I knew
+        better.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "She is leaving school to work full-time. The form was hers to file."
+      if_graded_set_flags: []
+      if_referred_set_flags: []
+  - id: dana-day-3-essay
+    day: 3
+    role: consequence
+    appears_only_if_flags: [dana_graded]
+    clue: null
+    paper:
+      kind: essay
+      student: Dana Okafor
+      student_id: S-41377
+      is_staff: false
+      course: DBS 210
+      submitted: "2026-12-09T23:47:00"
+      word_count: 431
+      detector_score: 9
+      references: []
+      excerpt: >-
+        Transactions are about all or nothing. If I move a pallet from one bay to
+        another, the system has to take it out of bay 4 and put it in bay 9, and if
+        the power goes out in the middle, it can't do only half. Either both happen
+        or neither does. That is atomic, I think. I had to read the chapter twice.
+        This one is shorter than it should be because I wrote it myself, start to
+        finish, after my shift. It's not great but it's mine.
+    answer_key:
+      really_ai_written: false
+      deserves_referral: false
+      policy_says: {decision: graded, reason: null}
+      grievance: "She wrote this one herself, after her shift. It's short because it's honest."
+      if_graded_set_flags: []
+      if_referred_set_flags: []

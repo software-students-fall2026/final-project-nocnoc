@@ -188,5 +188,4 @@ A story that needs a new flag adds it here, following the patterns above.
 
 ## Not covered yet
 
-- The epilogue lines shown with every ending, which depend on the run's flags.
 - The library catalog the player needs from Day 4 to check `references`.

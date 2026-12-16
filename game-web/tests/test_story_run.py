@@ -21,6 +21,15 @@ from tests.run_helpers import (
 )
 
 MAIL_ROOM_DOWN = "Mail room unavailable."
+ENDED_RUN = {
+    "seed": 1,
+    "stage": "ended",
+    "day": 5,
+    "ending": "tenured",
+    "flags": [],
+    "points_earned": 0,
+    "students_wrongly_referred": 0,
+}
 
 
 @pytest.fixture(name="run_at_memo")
@@ -81,7 +90,11 @@ def test_starting_again_replaces_the_run_and_leaves_the_stats(
     assert find_player(app)["stats"] == stats
 
 
-@pytest.mark.parametrize("old_run", [None, {"seed": 1}], ids=["first", "replacing"])
+@pytest.mark.parametrize(
+    "old_run",
+    [None, {"seed": 1, "stage": "shift"}, ENDED_RUN],
+    ids=["first", "replacing", "ended"],
+)
 def test_a_slow_start_does_not_replace_a_newer_run(
     app, client, sign_in, submission_service, old_run
 ):

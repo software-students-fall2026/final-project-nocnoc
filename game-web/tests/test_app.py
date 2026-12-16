@@ -45,11 +45,35 @@ def test_missing_setting_stops_the_app(monkeypatch, missing):
         create_app()
 
 
-def test_app_sees_the_address_the_proxy_received(app, client):
+def test_app_trusts_the_proxy_scheme_but_not_its_host(app, client):
     def show_address():
         return request.url_root
 
     app.add_url_rule("/address", view_func=show_address)
     headers = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "homework.example"}
 
-    assert client.get("/address", headers=headers).text == "https://homework.example/"
+    assert client.get("/address", headers=headers).text == "https://localhost/"
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/", "/health", "/static/game.css", "/favicon.ico", "/no-such-page"],
+    ids=["page", "health", "static_file", "favicon", "error_page"],
+)
+def test_every_response_carries_the_security_headers(client, path):
+    headers = client.get(path).headers
+
+    assert headers["Strict-Transport-Security"] == "max-age=31536000"
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["Referrer-Policy"] == "same-origin"
+    assert headers["Content-Security-Policy"] == (
+        "default-src 'self'; form-action 'self'; base-uri 'self'; "
+        "frame-ancestors 'none'"
+    )
+
+
+def test_favicon_is_served_so_browsers_get_no_404(client):
+    response = client.get("/favicon.ico")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/svg+xml"

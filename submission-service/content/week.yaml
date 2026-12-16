@@ -29,3 +29,97 @@ days:
     generated_papers:
       - roster_typo
       - policy_gets_right
+  - day: 2
+    memo: |-
+      From the Office of the Dean.
+      AI policy v1 is now in force. Refer any paper that contains one of these phrases:
+
+      - "I hope this helps!"
+      - "As an AI language model"
+      - "Delve into"
+      - "It is important to note that"
+      - "In today's fast-paced world"
+    rules_in_force:
+      - staff_exempt
+      - my_courses
+      - on_time
+      - on_roster
+      - word_limit
+      - ai_phrase
+    generated_papers:               # filler until the Mei, Gus, Kai and Lena papers (#28) and the AI slots (#26)
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+  - day: 3
+    memo: |-
+      From the Office of the Dean.
+      AI policy v1.1: every paper now shows an AI likelihood. Refer any paper at 80% or above. The detector is 98% accurate.*
+      Forms now reach your mailbox. Approve withdrawals and scholarship-loss notices. Deny an appeal with an AI likelihood of 80% or more.
+
+      * Accuracy figure supplied by the vendor.
+    rules_in_force:
+      - staff_exempt
+      - my_courses
+      - on_time
+      - on_roster
+      - word_limit
+      - ai_phrase
+      - detector
+      - form_rule
+    generated_papers:
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+  - day: 4
+    memo: |-
+      From the Office of the Dean.
+      Every reference must now be a real book from the course library. Refer any paper that cites one that is not.
+
+      * A new AI model was released overnight. AI policy unchanged pending committee review.
+    rules_in_force:
+      - staff_exempt
+      - my_courses
+      - on_time
+      - on_roster
+      - word_limit
+      - ai_phrase
+      - detector
+      - real_citations
+      - form_rule
+    generated_papers:
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+  - day: 5
+    memo: |-
+      From the Office of the Dean.
+      Grades are due at 5 PM today. There is no new rule.
+
+      * The AI policy committee will meet next semester.
+    rules_in_force:
+      - staff_exempt
+      - my_courses
+      - on_time
+      - on_roster
+      - word_limit
+      - ai_phrase
+      - detector
+      - real_citations
+      - form_rule
+    generated_papers:
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
+      - policy_gets_right
