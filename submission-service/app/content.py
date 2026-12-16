@@ -102,6 +102,19 @@ class Student(ContentModel):
 class RosterContent(ContentModel):
     roster: list[Student]
 
+    @field_validator("roster")
+    @classmethod
+    def require_unique_students(cls, value):
+        names = [student.name for student in value]
+        if len(names) != len(set(names)):
+            raise ValueError("roster names must be unique")
+
+        student_ids = [student.student_id for student in value]
+        if len(student_ids) != len(set(student_ids)):
+            raise ValueError("roster student IDs must be unique")
+
+        return value
+
 
 class PhrasesContent(ContentModel):
     phrases: list[str]
@@ -109,6 +122,13 @@ class PhrasesContent(ContentModel):
 
 class FragmentsContent(ContentModel):
     fragments: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
+
+    @field_validator("fragments")
+    @classmethod
+    def require_unique_fragments(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("fragments must be unique")
+        return value
 
 
 class Paper(ContentModel):

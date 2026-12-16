@@ -187,6 +187,33 @@ def test_course_rejects_duplicate_assignment_days(tmp_path):
         load_content(tmp_path)
 
 
+@pytest.mark.parametrize(
+    "second_student, message",
+    [
+        ("{name: Mei Chen, student_id: S-41239}", "roster names must be unique"),
+        ("{name: Tom Reyes, student_id: S-41402}", "roster student IDs must be unique"),
+    ],
+    ids=["same_name", "same_student_id"],
+)
+def test_roster_rejects_a_repeated_student(tmp_path, second_student, message):
+    roster_yaml = (
+        f"roster:\n  - {{name: Mei Chen, student_id: S-41402}}\n  - {second_student}\n"
+    )
+    write_content(tmp_path, "roster.yaml", roster_yaml)
+
+    with pytest.raises(ValidationError, match=message):
+        load_content(tmp_path)
+
+
+def test_fragments_reject_a_repeated_sentence(tmp_path):
+    sentence = "I read the chapter twice."
+    fragments_yaml = f"fragments:\n  - {sentence}\n  - {sentence}\n"
+    write_content(tmp_path, "fragments.yaml", fragments_yaml)
+
+    with pytest.raises(ValidationError, match="fragments must be unique"):
+        load_content(tmp_path)
+
+
 def test_loader_validates_story_files(tmp_path):
     write_content(
         tmp_path,
