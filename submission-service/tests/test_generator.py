@@ -348,6 +348,34 @@ def test_roster_typo_paper_is_referred_for_a_swapped_id(content, seed):
     assert_innocent_essay(shown_to_player, 1)
 
 
+@pytest.mark.parametrize("day", [0, 1])
+@pytest.mark.parametrize("seed", SEEDS)
+def test_no_student_hands_in_two_papers_on_a_day(content, day, seed):
+    students = list_students(generate_batch(day, seed, [], content))
+
+    assert len(set(students)) == len(students)
+
+
+def test_roster_typo_gets_the_only_mistypable_student_when_listed_second(content):
+    # Priya is the one mistypable ID, and there is one student for each paper.
+    roster = {
+        "Dana Okafor": "S-41377",
+        "Priya Nandakumar": "S-41293",
+        "Omar Haddad": "S-41244",
+        "Tom Reyes": "S-41455",
+    }
+    tight = with_only_day(
+        with_roster(content, roster), 1, ["policy_gets_right", "roster_typo"]
+    )
+    check_content(tight)
+
+    for seed in SEEDS:
+        batch = generate_batch(1, seed, [], tight)
+        [paper] = find_papers(batch, ROSTER_TYPO_GRIEVANCE)
+        assert paper["shown_to_player"]["student"] == "Priya Nandakumar"
+        assert sorted(list_students(batch)) == sorted(set(roster) - {"Dana Okafor"})
+
+
 def test_generated_papers_avoid_a_course_with_no_assignment_that_day(content):
     courses = set()
     for seed in SEEDS:
@@ -455,16 +483,35 @@ def test_course_with_a_word_limit_just_over_the_minimum_passes_the_check(content
     assert check_content(with_courses(content, [exact, *others])) is None
 
 
-def test_roster_with_only_story_students_fails_the_check(content):
-    story_roster = {"Dana Okafor": "S-41377"}
-    message = "^Day 0: no roster student is outside the stories$"
+def test_roster_with_too_few_students_outside_the_stories_fails_the_check(content):
+    roster = {"Dana Okafor": "S-41377", "Priya Nandakumar": "S-41293"}
+    message = (
+        r"^Day 0: not enough roster students outside the stories \(1 of 2 needed\)$"
+    )
 
     with pytest.raises(ValueError, match=message):
-        check_content(with_roster(content, story_roster))
+        check_content(with_roster(content, roster))
+
+
+def test_skippable_story_paper_counts_toward_the_students_needed(content):
+    roster = {
+        "Dana Okafor": "S-41377",
+        "Priya Nandakumar": "S-41293",
+        "Omar Haddad": "S-41244",
+    }
+    message = (
+        r"^Day 1: not enough roster students outside the stories \(2 of 3 needed\)$"
+    )
+
+    with pytest.raises(ValueError, match=message):
+        check_content(with_roster(content, roster))
 
 
 def test_roster_typo_day_with_no_mistypable_id_fails_the_check(content):
-    message = "^Day 1: no student ID that roster_typo can mistype$"
+    message = (
+        r"^Day 1: not enough student IDs that roster_typo can mistype "
+        r"\(0 of 1 needed\)$"
+    )
 
     with pytest.raises(ValueError, match=message):
         check_content(with_roster(content, NO_MISTYPABLE_ROSTER))

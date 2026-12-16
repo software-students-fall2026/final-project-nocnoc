@@ -63,11 +63,8 @@ def list_fill_problems(week_day, content):
 
     problems = list_course_problems(content, week_day.day)
     problems += list_fragment_problems(content["fragments"].fragments, paper_count)
-    if not list_background_students(content):
-        problems.append("no roster student is outside the stories")
-    is_typo_day = ROSTER_TYPO_SLOT in week_day.generated_papers
-    if is_typo_day and not list_mistypable_students(content):
-        problems.append("no student ID that roster_typo can mistype")
+    problems += list_student_problems(content, paper_count)
+    problems += list_typo_problems(week_day, content)
 
     return problems
 
@@ -85,6 +82,30 @@ def list_course_problems(content, day):
             )
 
     return problems
+
+
+def list_student_problems(content, paper_count):
+    """No student hands in two papers on one day, so each paper needs its own."""
+    student_count = len(list_background_students(content))
+    if student_count >= paper_count:
+        return []
+
+    return [
+        "not enough roster students outside the stories "
+        f"({student_count} of {paper_count} needed)"
+    ]
+
+
+def list_typo_problems(week_day, content):
+    typo_count = week_day.generated_papers.count(ROSTER_TYPO_SLOT)
+    mistypable_count = len(list_mistypable_students(content))
+    if mistypable_count >= typo_count:
+        return []
+
+    return [
+        "not enough student IDs that roster_typo can mistype "
+        f"({mistypable_count} of {typo_count} needed)"
+    ]
 
 
 def list_fragment_problems(fragments, paper_count):
@@ -150,15 +171,17 @@ def build_generated_papers(slots, week_day, content, rng):
         return []
 
     excerpts = deal_excerpts(content["fragments"].fragments, len(slots), rng)
+    students = deal_students(slots, content, rng)
     papers = []
-    for slot, excerpt in zip(slots, excerpts):
-        papers.append(build_generated_paper(slot, excerpt, week_day, content, rng))
+    for slot, student, excerpt in zip(slots, students, excerpts):
+        writer = {"student": student, "excerpt": excerpt}
+        papers.append(build_generated_paper(slot, writer, week_day, content, rng))
 
     return papers
 
 
-def build_generated_paper(slot, excerpt, week_day, content, rng):
-    shown_to_player = build_shown_to_player(slot, excerpt, content, week_day.day, rng)
+def build_generated_paper(slot, writer, week_day, content, rng):
+    shown_to_player = build_shown_to_player(slot, writer, content, week_day.day, rng)
     answer_key = build_answer_key(slot, shown_to_player, week_day, content)
 
     return {"shown_to_player": shown_to_player, "answer_key": answer_key}
@@ -179,8 +202,8 @@ def build_answer_key(slot, shown_to_player, week_day, content):
     }
 
 
-def build_shown_to_player(slot, excerpt, content, day, rng):
-    student = pick_student(slot, content, rng)
+def build_shown_to_player(slot, writer, content, day, rng):
+    student = writer["student"]
     course = rng.choice(list_open_courses(content, day))
 
     return {
@@ -192,16 +215,29 @@ def build_shown_to_player(slot, excerpt, content, day, rng):
         "submitted": pick_submitted(course, day, rng),
         "word_count": pick_word_count(course, rng),
         "detector_score": None,
-        "excerpt": excerpt,
+        "excerpt": writer["excerpt"],
         "references": [],
     }
 
 
-def pick_student(slot, content, rng):
-    if slot == ROSTER_TYPO_SLOT:
-        return rng.choice(list_mistypable_students(content))
+def deal_students(slots, content, rng):
+    """Shuffle once and deal, roster_typo first, so no student hands in two papers."""
+    students = list_background_students(content)
+    deck = rng.sample(students, len(students))
+    mistypable = [student for student in deck if can_mistype(student.student_id)]
+    typo_students = mistypable[: slots.count(ROSTER_TYPO_SLOT)]
+    other_students = [student for student in deck if student not in typo_students]
+    typo_deck = iter(typo_students)
+    other_deck = iter(other_students)
 
-    return rng.choice(list_background_students(content))
+    dealt = []
+    for slot in slots:
+        if slot == ROSTER_TYPO_SLOT:
+            dealt.append(next(typo_deck))
+        else:
+            dealt.append(next(other_deck))
+
+    return dealt
 
 
 def list_mistypable_students(content):

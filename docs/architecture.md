@@ -345,7 +345,7 @@ Each entry in `generated_papers` names a slot: `policy_gets_right`, a clean huma
 
 The player's stamp carries no reason. Suspecting AI is not a rule: the player refers a paper the policy grades, which goes against the policy.
 
-A form is checked by `form_rule` alone, in place of the other rules: approve withdrawals and loss notices, deny an appeal at 80% or more.
+A form is checked by `form_rule` alone, in place of the other rules: approve withdrawals and scholarship-loss notices, deny an appeal at 80% or more.
 
 ### Generating papers
 
@@ -353,13 +353,13 @@ A form is checked by `form_rule` alone, in place of the other rules: approve wit
 
 1. Take the story papers for the day whose `appears_only_if_flags` are all in `flags`.
 2. Take the `generated_papers` list for the day from `week.yaml`, and add a `policy_gets_right` paper for any story paper that was skipped.
-3. Build each generated paper. The fragments are shuffled once per batch and dealt out, so no two papers share a sentence: each excerpt takes fragments until it reaches 60 words, skipping any that would take it past 100. Its student is never one who appears on a story paper, its course has an assignment that day, and it is submitted before that deadline.
+3. Build each generated paper. The fragments are shuffled once per batch and dealt out, so no two papers share a sentence: each excerpt takes fragments until it reaches 60 words, skipping any that would take it past 100. The roster students who appear on no story paper are shuffled once per batch and dealt out the same way, `roster_typo` papers first, so no student hands in two papers on one day. Its course has an assignment that day, and it is submitted before that deadline.
 4. Set `really_ai_written`, then `detector_score` (null for generated papers until the detector is built), then work out `policy_says` with the rules, then set `deserves_referral`.
 5. Shuffle with the seed and give each paper a random-looking id.
 
 The rules read the content as plain data, with the courses dumped by `model_dump(mode="json")`, because `on_time` parses deadlines from strings. The line the player reads for each rule is `RULE_TEXTS` in `rules.py`.
 
-At startup, `check_content` stops the service, naming the day, when the content cannot fill a day that needs generated papers: a missing content file, a fragment over 40 words, fewer than 100 fragment words for each generated paper the day can have, no course with an assignment that day, a word limit of 300 or less, no roster student outside the stories, or, on a `roster_typo` day, no such student with an S-412xx ID whose last two digits differ.
+At startup, `check_content` stops the service, naming the day, when the content cannot fill a day that needs generated papers: a missing content file, a fragment over 40 words, fewer than 100 fragment words for each generated paper the day can have, no course with an assignment that day, a word limit of 300 or less, fewer roster students outside the stories than generated papers the day can have, or fewer of them with an S-412xx ID whose last two digits differ than the day's `roster_typo` papers.
 
 ### The detector
 
