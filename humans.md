@@ -21,13 +21,13 @@ This file is for you. You supervise your own agents and are responsible for what
    ```
 
 4. Turn on the hooks in each agent tool you use:
-   - **Claude Code:** trust the folder. Type `/hooks` and check that the transcript hook is listed, and the guard hook once issue #9 is merged. Never set `disableAllHooks`.
+   - **Claude Code:** trust the folder. Type `/hooks` and check that the transcript hook and the guard hook are listed. Never set `disableAllHooks`.
    - **Codex:** trust the project. Type `/hooks` and approve every hook, again after each change.
    - **Copilot in VS Code:** trust the folder, use agent mode, and leave `chat.useHooks` on.
 5. On Windows, use Git Bash.
 6. Log in with `gh auth login`, add the project scope with `gh auth refresh -s project`, then `gh repo set-default software-students-fall2026/final-project-nocnoc`, so `gh` targets our repo and not `nyu-software-engineering/final-project`.
-7. Make a virtualenv and install the tools: `pip install black pylint pytest pytest-cov`. Install Docker. Run tests with `pytest`.
-8. Copy `.env.example` to `.env` and fill it in yourself. Never show it to an agent.
+7. Install Docker, Python 3.14 and Node.js 24. Make one virtualenv at the repo root and run `pip install -r game-web/requirements-dev.txt`, then `pip install -r submission-service/requirements-dev.txt`, as CI does. The two services pin different pydantic versions, so one `pip install` with both files fails. One virtualenv with both brings pytest, black, pylint and every package, so `pylint game-web submission-service` passes from the root. The README's Tests section makes one virtualenv in each service instead, which is enough to run one service's tests.
+8. Run the game locally with `.env.example` as it is, as in [Run it locally](README.md#run-it-locally). If you keep your own `.env`, never show it to an agent.
 
 Skip setup and your sessions are not recorded. They earn no credit.
 
@@ -37,7 +37,7 @@ Skip setup and your sessions are not recorded. They earn no credit.
 - Write Supervision and Human verification. Your agent opens the pull request only after you say yes to the whole description.
 - Merge a pull request. Never your own, except the review transcripts pull request (R6).
 - Approve a pull request, only when the work is right. Never your own or your own agents'.
-- Create or change secrets, deploy keys, the domain, the Droplet, branch protection or repository settings.
+- Create or change secrets, deploy keys, the AWS project and its stack, branch protection or repository settings. How the game is deployed and redeployed is in [docs/deployment.md](docs/deployment.md).
 - Approve a Codex hook change.
 
 ## Each issue

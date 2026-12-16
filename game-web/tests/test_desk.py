@@ -1,3 +1,5 @@
+"""Tests for the desk: the inbox, the printer, stamps, notices and panels."""
+
 import html
 import re
 
@@ -21,24 +23,29 @@ SHOWN = {paper["id"]: paper["shown_to_player"] for paper in BATCH["papers"]}
 
 
 def open_desk(client, **query):
+    """Open the desk with HTML entities decoded, so text reads plainly."""
     return html.unescape(client.get("/run", query_string=query).text)
 
 
 def print_paper(client, student):
+    """Open the desk with the named student's paper in the printer."""
     return open_desk(client, paper=PAPER_IDS[student])
 
 
 def read_printout(page):
+    """Return the printed paper's markup, or None if nothing prints."""
     found = re.search(r"<article[^>]*data-paper.*?</article>", page, re.DOTALL)
     return found and found.group()
 
 
 def read_panel(page, title):
+    """Cut the panel with this title out of the page."""
     start = page.index(f'<span class="title-text">{title}')
     return re.split("</section>|</details>", page[start:])[0]
 
 
 def read_notice(page):
+    """Return the dean's notice on the page, or None if there is none."""
     found = re.search(f"{NOTICE}.*?</div>", page)
     return found and found.group().removesuffix("</div>")
 
@@ -221,10 +228,10 @@ def test_filing_cabinet_keeps_earlier_days(
     app, client, run_at_shift, submission_service
 ):
     stamp_every_paper(client)
-    change_run(app, {"stage": "shop", "patience": 3})
+    change_run(app, {"stage": "report", "patience": 3})
     submission_service.post(BATCH_URL, json={**BATCH, "memo": "AI policy v1."})
     answer_with_rulebook(submission_service, 2)
-    advance(client, 1, "shop")
+    advance(client, 1, "report")
     advance(client, 2, "memo")
 
     cabinet = read_panel(open_desk(client), "Filing cabinet")

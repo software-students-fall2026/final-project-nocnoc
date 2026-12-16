@@ -1,3 +1,5 @@
+"""Tests for the shift timer, automatic stamps, patience and the clocks."""
+
 import re
 from datetime import timedelta
 
@@ -23,18 +25,22 @@ AUTOMATIC = {"decision": "graded", "is_automatic": True}
 
 
 def set_time_left(app, **time_left):
+    """Move the end of the shift so this much time is left."""
     change_run(app, {"shift_ends_at": utc_now() + timedelta(**time_left)})
 
 
 def open_run(client):
+    """Open the run page, following redirects, and return its HTML."""
     return client.get("/run", follow_redirects=True).text
 
 
 def read_stamps(app):
+    """List the stamp on each of today's papers, in their order."""
     return [paper["your_stamp"] for paper in find_run(app)["papers_today"]]
 
 
 def read_clocks(page):
+    """Return each clock on the page as its seconds left and the time it shows."""
     return re.findall(
         r'data-seconds-left="(\d+)"[^>]*><span data-clock-face>([\d:]+)<', page
     )
@@ -95,7 +101,7 @@ def test_time_up_grades_the_rest_and_shows_the_report(app, client, run_at_shift)
         AUTOMATIC,
     ]
     assert run["stage"] == "report"
-    assert run["policy_score"] == run["points_earned"] == 10
+    assert run["policy_score"] == 10
     assert run["flags"] == []
     assert run["patience"] == 3
     assert run["truth_ledger"] == -2 - 1 + 1 + 1 - 1

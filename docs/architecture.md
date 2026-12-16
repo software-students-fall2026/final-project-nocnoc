@@ -16,7 +16,7 @@ flowchart LR
 
 | Container | What it is | Public | Job |
 | --- | --- | --- | --- |
-| game-web | Flask, gunicorn | Only through the load balancer | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, packs, Lounges |
+| game-web | Flask, gunicorn | Only through the load balancer | Pages, sign-in, story runs, scoring, endings, stats, leaderboard, packs, Lounges |
 | submission-service | Flask, gunicorn | No | Builds the rulebook and the papers for a day |
 | MongoDB | Official `mongo` image | No | Stores players, story runs, packs and Lounges |
 
@@ -53,7 +53,7 @@ Every change that the player chooses to make is a `POST`. Before any `POST`, `PU
 
 An error page, such as 403, 404, 405, 413 or a crash (500), is `templates/error.html`: the game window with plain words in a `.message-box` and a link back to the game, never Flask's own page.
 
-A small `login_required` decorator checks the session against the players collection. Every page and endpoint needs sign-in, except `/login`, `/register`, `/health` and static files. Every database query uses the `username` from the session, never a name from the URL or a form, except the sign-in and register forms themselves.
+A small `login_required` decorator checks the session against the players collection. Every page and endpoint needs sign-in, except `/login`, `/register`, `/health`, `/favicon.ico` and static files. Every database query uses the `username` from the session, never a name from the URL or a form, except the sign-in and register forms themselves.
 
 There is no dev config: Chrome and Firefox accept the `Secure` cookie on `http://localhost`, and Safari does not, so sign in locally with Chrome or Firefox.
 
@@ -110,9 +110,9 @@ player:
 | --- | --- | --- |
 | Register | #19 | The player is created with every field, as in [Building on sign-in](#building-on-sign-in). Signing in changes nothing. |
 | Choose a character | #37 | `character` is set from null to `name`, `avatar` and `title`. |
-| Start a story | #21 | `story_run` is created. An unfinished run is replaced and adds nothing to the stats. |
-| Finish a story | #32 | One `update_one`, filtered on the run's stage being `ended`: `stories_finished` +1, `endings_reached.<ending>` +1, `best_score` set to the higher of old and `points_earned`, `students_saved` plus the run's `saved_*` flags, `students_wrongly_referred` plus the run's count, and `story_run` becomes null. Filtering on the stage means a double click counts once. |
-| Reset story | #34 | `story_run` becomes null. Stats stay as they are. |
+| Start a story | #21 | `story_run` is created. A run that has reached its ending is finished first, as below. Any other run is replaced and adds nothing to the stats. |
+| Finish a story | #32 | One `update_one`, filtered on the run's stage being `ended`: `stories_finished` +1, `endings_reached.<ending>` +1, `best_score` set to the higher of old and the run's `policy_score`, `students_saved` plus the run's `saved_*` flags, `students_wrongly_referred` plus the run's count, and `story_run` becomes null. Filtering on the stage means a double click counts once. Just before it, the leaderboard's index on `stats.best_score` descending and `username` ascending is created, as the players index is created just before a player is saved. |
+| Reset story | #34 | A run that has reached its ending is finished, as above, so its ending counts. Any other run: `story_run` becomes null and the stats stay as they are. |
 | A Lounge finishes | #41 | `lounge_guesses.correct` and `lounge_guesses.total` go up. A host does not guess, so a host cannot pad them. |
 
 The profile (#34) and the leaderboard (#36) only read these fields.
@@ -125,17 +125,14 @@ One player has at most one story run. It lives inside the player document, so on
 story_run:
   seed: 8841203957                # random per run, server only
   run_id: 3f9a1c0be27d4e58        # random per run, says nothing about the seed; the Reset question sends it
-  stage: shift                    # memo, shift, report, shop or ended
+  stage: shift                    # memo, shift, report or ended
   day: 3
   memo: "..."                     # today's memo, saved when the day starts
-  policy_score: 70                # what you can spend
-  points_earned: 110              # what you have earned; never goes down
+  policy_score: 110               # what the Dean measures; never goes down
   patience: 2
   truth_ledger: -1
   students_wrongly_referred: 1
-  baskets_bought: 0
   flags: [saved_dana, mei_graded] # things the player's choices have set
-  upgrades: [highlighter]
   rulebook: ["Staff papers are not reviewed."]   # today's rules as text, saved when the shift starts
   shift_ends_at: 2026-12-11T15:04:00Z
   papers_today:
@@ -147,7 +144,7 @@ story_run:
         is_staff: false
         course: DBS 210
         submitted: 2026-12-09T16:12:00
-        word_count: 588
+        word_count: 644
         detector_score: 91
         excerpt: "..."
         references: []
@@ -173,8 +170,7 @@ stateDiagram-v2
   [*] --> memo
   memo --> shift: advance (fetch the day's papers)
   shift --> report: all papers stamped, time is up, or Patience is 0
-  report --> shop: advance
-  shop --> memo: advance (next day)
+  report --> memo: advance (fetch the next day's memo)
   report --> ended: Day 5, Patience is 0, or the Dean is referred
 ```
 
@@ -182,7 +178,7 @@ When a request arrives after `shift_ends_at`, game-web first stamps each unstamp
 
 The memo and the papers come in one response, but the memo is shown first. Starting a day fetches the batch and saves only its memo. Advancing from the memo fetches the same batch again and saves its papers. The same request always gives the same response, so the two match. Advancing from the memo also fetches the day's rulebook and saves its text, so the desk needs only the database.
 
-Every change to a run is one conditional `update_one`. The filter holds the expected stage and, for a stamp, `your_stamp: null` on that paper. A double click or a second tab matches nothing the second time, so it cannot score a stamp twice, buy twice on one balance, or finish a story twice. The button that leaves a stage sends the day and stage it was shown on, and `POST /run/advance` ignores it once the run has moved on. So a double click on the report card does not skip the shop, and an old tab cannot skip a memo.
+Every change to a run is one conditional `update_one`. The filter holds the expected stage and, for a stamp, `your_stamp: null` on that paper. A double click or a second tab matches nothing the second time, so it cannot score a stamp twice or finish a story twice. The button that leaves a stage sends the day and stage it was shown on, and `POST /run/advance` ignores it once the run has moved on. So a double click on the report card starts only one day, and an old tab cannot skip a memo. A run saved at a stage the game no longer has goes back to its report card the next time it is read.
 
 `GET /run` shows the page for the run's stage. When the shift is over, it moves the run to `report` first, so a shift ends in one place however it ended.
 
@@ -202,7 +198,7 @@ Flags named `saved_<name>` count as saved students. The flag `referred_dean` end
 
 ### Endings
 
-`endings.py` holds one function that checks the four endings in order, using `referred_dean`, `patience`, `truth_ledger` and the `saved_*` flags. It also holds the four epilogue lines, one for Dana, Mei, Lena and Kai, and Gus, each picked by that story's `<name>_referred` flag. The report card leads to the ending instead of the shop on Day 5, at Patience 0, or once the Dean is referred, and the run stores the ending's name. The ending screen's Finish button sends `POST /run/finish`.
+`endings.py` holds one function that checks the four endings in order, using `referred_dean`, `patience`, `truth_ledger` and the `saved_*` flags. It also writes the epilogue lines, one for Dana, Mei, Lena and Kai, and Gus. Dana's, Mei's and Gus's are picked by that story's `<name>_referred` flag. Lena and Kai's are picked by `lena_referred`, `kai_referred` and `saved_lena`. A line appears only when the run reached the day of that student's choice: Day 2 for Dana, Day 3 for Mei and for Lena and Kai, Day 4 for Gus. The report card leads to the ending instead of the next day on Day 5, at Patience 0, or once the Dean is referred, and the run stores the ending's name. The ending screen's Finish button sends `POST /run/finish`.
 
 ### A pack
 
@@ -301,7 +297,7 @@ Stateless. Reads the files in `content/` at startup and checks them with pydanti
 | --- | --- |
 | `GET /api/rulebook/<day>` | The rules in force that day, as text for the player |
 | `POST /api/batches` with `{day, flags, seed}` | The day's memo and papers, with answer keys |
-| `GET /health` | `{"status": "ok"}` |
+| `GET /health` | `{"status":"ok"}` |
 
 The exact request and response shapes, and the names of rules, reasons, kinds and flags, are in [contracts.md](contracts.md).
 
@@ -380,7 +376,7 @@ A form is checked by `form_rule` alone, in place of the other rules: approve wit
 1. Take the story papers for the day whose `appears_only_if_flags` are all in `flags`.
 2. Take the `generated_papers` list for the day from `week.yaml`, and add a `policy_gets_right` paper for any story paper that was skipped.
 3. Build each generated paper. The fragments are shuffled once per run, with their own `random.Random(f"{seed}:fragments")`, and each day is dealt from the part left after every earlier day's most possible papers, so no two papers in a run share a sentence: each excerpt takes fragments until it reaches 60 words, skipping any that would take it past 100. The roster students who appear on no story paper are shuffled once per batch and dealt out the same way, `roster_typo` papers first, so no student hands in two papers on one day. Its course has an assignment that day, and it is submitted before that deadline.
-4. Set `really_ai_written`, then `detector_score` (null for generated papers until the detector is built), then work out `policy_says` with the rules, then set `deserves_referral`.
+4. Set `really_ai_written`, then `detector_score` (null on a day without the `detector` rule), then work out `policy_says` with the rules, then set `deserves_referral`.
 5. Shuffle with the seed and give each paper a random-looking id.
 
 The rules read the content as plain data, with the courses dumped by `model_dump(mode="json")`, because `on_time` parses deadlines from strings. The line the player reads for each rule is `RULE_TEXTS` in `rules.py`.
@@ -389,17 +385,15 @@ At startup, `check_content` stops the service, naming the day, when the content 
 
 ### The detector
 
-`detector_score` is a number from 0 to 100. It comes from whether the paper is AI written, which generation of AI wrote it, and a hidden formality value from 0 to 1.
+`detector_score` is a number from 0 to 100, or null on a day without the `detector` rule (Days 0 to 2) and on Lena's scholarship-loss notice. There is no separate detector module: `pick_detector_score` in `generator.py` scores a generated paper, using a formality value from 0 to 1 drawn with the seed and never stored.
 
 | Paper | Score |
 | --- | --- |
-| Human | `5 + 80 * formality`, plus small seeded noise |
-| AI generation 1 (Days 2 and 3) | About 85, plus noise. Uses the listed phrases. |
-| AI generation 2 (Days 4 and 5) | 3 to 30 inclusive, sampled directly with no added noise. Uses only soft tells. |
+| Generated human | `5 + 80 * formality`, plus or minus up to 3, kept within 0 to 100. A `policy_gets_right` paper is capped at 79. |
+| Generated AI, `generation_2_ai` (Days 4 and 5) | 3 to 30, with no noise. It has no listed phrase, only one to three soft tells. |
+| Story paper | Hand-set in its story file, such as Mei's 91 and Gus's 6 |
 
-The ranges overlap, so no score alone gives the answer. Formal humans score high and new AI scores low, which is how the policy decays. Story papers have a hand-set `detector_score` instead. The daily numbers are in [game-design.md](game-design.md#how-the-policy-decays), and a test checks them against the real story and generated papers.
-
-Generated `policy_gets_right` papers are capped below 80, so this clean-human slot never becomes a false flag without a clue. Other generated humans keep the full formality formula, preserving overlap with generation 2 AI scores.
+No AI paper is generated before Day 4: the earlier ones are story papers. The ranges overlap, so no score alone gives the answer. Every `policy_gets_right` paper scores below 80, and the only other generated human, `roster_typo`, comes on Day 1, before the detector. So the detector flags only story papers: Mei and Lena on Day 3, and Mei's appeal on Day 4. The daily numbers are in [game-design.md](game-design.md#how-the-policy-decays), and `submission-service/tests/test_daily_numbers.py` checks them against the real story and generated papers.
 
 ### A story file
 
@@ -421,7 +415,7 @@ papers:
       is_staff: false
       course: DBS 210
       submitted: 2026-12-09T16:12:00
-      word_count: 588
+      word_count: 644
       detector_score: 91
       references: []
       excerpt: |
@@ -434,14 +428,14 @@ papers:
       grievance: "Formal English is not a crime. It's her third language."
       if_graded_set_flags: [saved_mei, mei_graded]
       if_referred_set_flags: [mei_referred]
-  - id: mei-day-4
+  - id: mei-day-4-appeal
     day: 4
     role: consequence
     appears_only_if_flags: [mei_referred]    # her appeal
     # clue, paper with kind: appeal, and answer_key as above
 ```
 
-To add a story, add one YAML file. No Python changes.
+To add a story's papers, add one YAML file, put its students on the roster, and take as many generated papers off those days in `week.yaml`, so each day keeps its total. No Python changes, except an epilogue line for the ending screen, which goes in `endings.py`.
 
 ## 5. Front end
 
@@ -489,7 +483,6 @@ game-web/
     desk.py                what the desk shows: inbox, printout, pile, cabinet, notice
     labels.py              the stamps' and reasons' names, as the player reads them
     endings.py             pick the ending and its epilogue lines
-    shop.py                items and buying
     leaderboard.py
     mailroom_client.py     calls submission-service
     packs.py               writing, uploading, listing, downloading and deleting packs
@@ -498,13 +491,15 @@ game-web/
     base.html              the monitor, its one window and the taskbar every page shares
     parts.html             macros for windows, messages and the Lounge's cards and buttons
     run_macros.html        macros for the story's pages
+    ...                    one template for each page, and the small pieces htmx swaps
   static/
     game.css               the whole look, see How the look is built in game-design.md
     game.js                the error box, the clocks, the typewriter, the printing and the desk
     htmx.min.js
-    icons/                 16x16 pixel icons, one SVG each
+    example-pack.json      the example pack file Peer Review links to
+    icons/                 small pixel icons, one SVG each
     fonts/                 the paper and LED fonts, each with its license
-  tests/
+  tests/                   pytest tests, the JavaScript test test_game_js.mjs, and fixtures/
   Dockerfile
   .dockerignore            what stays out of the image
   requirements.txt         what the service needs to run
@@ -516,10 +511,9 @@ submission-service/
     routes.py
     content.py             pydantic models; reads and checks content/
     rules.py               one function per rule name
-    generator.py
-    detector.py
+    generator.py           builds a day's batch, generated papers and their detector scores
   content/                 see section 4
-  tests/
+  tests/                   pytest tests and fixtures/
   Dockerfile
   .dockerignore            what stays out of the image
   requirements.txt         what the service needs to run
@@ -528,13 +522,20 @@ submission-service/
 docker-compose.yml          local only
 mongo-init/                 creates the local app user
 infra/aws.yml               the AWS template: every part of production
-.env.example
+infra/create-stack.sh       creates or updates the stack, see deployment.md
+.env.example                dummy values that run the game locally as they are
+pyproject.toml              black, pylint and pytest settings
 .github/workflows/game-web.yml
 .github/workflows/submission-service.yml
-CLAUDE.md, AGENTS.md, .github/copilot-instructions.md   agent instructions, added in a later step
-docs/
+.github/CODEOWNERS, .github/pull_request_template.md, .github/ISSUE_TEMPLATE/
+.githooks/commit-msg        rejects multi-line commit messages
+.guard/, tests/             the guard hook, the setup check and their tests
+CLAUDE.md, AGENTS.md, .github/copilot-instructions.md   agent instructions
+humans.md                   for teammates who supervise agents
+docs/                       these docs, and screenshots in docs/look/
 ai/decisions.md
 ai/report.md
+ai/transcripts/             saved agent sessions, never edited
 ```
 
 The instructor's files are never edited or removed: `.automations/`, `.claude/settings.json`, `.cursor/hooks.json`, `.codex/hooks.json`, `.github/hooks/`, `.github/workflows/event-logger.yml`.
@@ -544,9 +545,9 @@ The instructor's files are never edited or removed: `.automations/`, `.claude/se
 | Person | Owns |
 | --- | --- |
 | A | submission-service: rules, generator, detector, content loader, routes |
-| B | game-web story: sign-in, players and stats, story run, scoring, endings, shop, leaderboard |
+| B | game-web story: sign-in, players and stats, story run, scoring, endings, leaderboard |
 | C | Templates, stylesheet, sprites, and writing the story files, memos, near-misses and epilogues |
-| D (Matthew) | Dockerfiles, the compose file, the AWS template and account, both workflows, README |
+| D (Matthew) | Dockerfiles, the compose file, the AWS template, both workflows, README |
 | E | Lounges and uploads |
 
 1. Agree the response shape of `POST /api/batches`. Everyone codes against it.

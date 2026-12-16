@@ -4,7 +4,7 @@ The game runs on AWS, built from one template, `infra/aws.yml`. Every merge to `
 
 The live server is kept for about two weeks, for the class and the hand-in, and then deleted. Data in it is not protected: a schema change starts a fresh database (see [A new database](#a-new-database)).
 
-Matthew (@23matthewc) owns the AWS account, the template, both workflows and the README. [Setup, for Matthew](#setup-for-matthew) is written for Matthew. The rest is reference for everyone.
+The game runs in Rishi's AWS project `nocnoc-homework-please` (account `339373027300`). Anyone with write access to this repository can redeploy it, and anyone with full access to the project can rebuild it: see [Redeploy](#redeploy). Matthew (@23matthewc) wrote the template and both workflows, and built the first stack by hand in his own account, as [Setup, for Matthew](#setup-for-matthew) describes. That account no longer serves the game.
 
 ## Why AWS
 
@@ -111,7 +111,7 @@ submission-service reads none. gunicorn's settings are in the Dockerfiles, not t
 
 ### The four places
 
-1. **GitHub**, in the repository's Settings, Secrets and variables, Actions. Entered by Matthew. Only the workflows read them, and GitHub masks them in logs.
+1. **GitHub**, in the repository's Settings, Secrets and variables, Actions. The Docker Hub secrets were entered by Matthew, and `infra/create-stack.sh` sets the two variables. Only the workflows read them, and GitHub masks them in logs.
 
     | Kind | Name | Value |
     | --- | --- | --- |
@@ -120,7 +120,7 @@ submission-service reads none. gunicorn's settings are in the Dockerfiles, not t
     | Variable | `AWS_REGION` | `us-east-2` |
     | Variable | `AWS_DEPLOY_ROLE_ARN` | The role the workflows sign in as, from the template's outputs. An identifier, not a password. |
 
-2. **AWS Parameter Store**, in Systems Manager, `us-east-2`. The six `/nocnoc/prod/` values above, each a `SecureString` encrypted with AWS's free default key. Entered by Matthew in the console. ECS hands game-web its two when a copy starts. The MongoDB machine reads its four at first boot. Each has a role that can read only its own values. The workflows' role cannot read them directly. It could still register a container that loads them, so anyone who can merge a workflow change can reach them: that is why `.github/` and `infra/` need a code owner's approval.
+2. **AWS Parameter Store**, in Systems Manager, `us-east-2`. The six `/nocnoc/prod/` values above, each a `SecureString` encrypted with AWS's free default key. `infra/create-stack.sh` makes them once, with random passwords and secret key and fixed user names, and never prints them. ECS hands game-web its two when a copy starts. The MongoDB machine reads its four at first boot. Each has a role that can read only its own values. The workflows' role cannot read them directly. It could still register a container that loads them, so anyone who can merge a workflow change can reach them: that is why `.github/` needs a code owner's approval. A change to `infra/` does nothing until a person with full AWS access runs the template.
 3. **The template**, `infra/aws.yml`, committed: `SUBMISSION_URL`, the sizes, the copy counts and the image names. Nothing secret.
 4. **Your own computer**: `.env.example`, committed, holds dummy values that work locally as they are. A person may keep their own `.env`, which is never committed and which agents never read. Production secrets never exist on anyone's laptop.
 
@@ -139,17 +139,22 @@ game-web's rollback counts 4xx, and normal play makes some: a wrong password is 
 
 Every deploy is pinned to a commit. To go back, re-run the deploy job of an older commit's workflow run, or revert the pull request.
 
-The template takes the image tag as a setting, `ImageTag`, default `latest`. Running the template again redeploys whatever `ImageTag` says, so before any stack update, set it to the SHA now live, shown in the last green deploy. Otherwise an update after a rollback puts the broken version back.
+The template takes the image tag as a setting, `ImageTag`, default `latest`, one tag for both services. Running the template again redeploys the images whenever `ImageTag` differs from the stack's last value. The workflows deploy straight to ECS without touching the stack, so the stack's own `ImageTag` falls behind. `infra/create-stack.sh` therefore reads the commit both services run now and passes that, so an update never undoes a deploy or a rollback. When the two services run different commits, because a merge changed only one of them, it stops and asks for a commit that has both images.
+
+## Redeploy
+
+- **The app, by anyone with write access to this repository.** In the Actions tab, pick `game-web` or `submission-service`, then Run workflow on `main`. It tests, builds, pushes and deploys `main`'s newest commit, as a merge does. Re-running an older run's deploy job goes back to that commit.
+- **Everything, by anyone with full access to the AWS project.** Sign in with `aws login --region us-east-2`, picking `nocnoc-homework-please`, then run `bash infra/create-stack.sh`. It makes the six Parameter Store values if they are missing, creates or updates the `nocnoc` stack from `infra/aws.yml`, and points the GitHub variables at it. A first creation takes about 20 minutes. A first creation uses the newest commit that has both images on Docker Hub, and an update keeps the commit both services run now. To choose, pass a commit SHA that has both images, then press Run workflow for each service to bring both up to `main`. An update keeps the stack's network, so the MongoDB machine and its data stay.
 
 ## The two workflows
 
-One workflow per custom subsystem: `.github/workflows/game-web.yml` and `.github/workflows/submission-service.yml`. Each runs on push and pull request to `main` when the change touches its service's folder, its own workflow file or `pyproject.toml`, and on a pushed tag `v*`.
+One workflow per custom subsystem: `.github/workflows/game-web.yml` and `.github/workflows/submission-service.yml`. Each runs on push and pull request to `main` when the change touches its service's folder, its own workflow file or `pyproject.toml`, on a pushed tag `v*`, and when someone with write access presses Run workflow.
 
 | Job | When | What |
 | --- | --- | --- |
 | test | Every run | `black --check`, `pylint`, then `pytest --cov=app --cov-fail-under=100` |
-| build and push | A push to `main`, after test | Build the image and push it to Docker Hub as `latest` and the commit SHA |
-| deploy | A push to `main`, after push | Sign in with OIDC (`permissions: id-token: write` on this job only) and update the service to the SHA image |
+| build and push | A push to `main` or Run workflow on `main`, after test | Build the image and push it to Docker Hub as `latest` and the commit SHA |
+| deploy | A push to `main` or Run workflow on `main`, after push | Sign in with OIDC (`permissions: id-token: write` on this job only) and update the service to the SHA image |
 | release | A pushed `v*` tag | Copy that commit's SHA image to the version tag, for example `0.2.0`. It waits for the push job on `main` to build it. A commit that did not change the service has no image of its own, so the tag goes on `latest`: tag only `main`'s newest commit |
 
 The deploy job has its own `concurrency` group for its service, `deploy-game-web` or `deploy-submission-service`, so one service never cancels the other's deploy.
@@ -205,10 +210,7 @@ The compose file writes no value. Each one is `${NAME:?}`, filled from the env f
 
 The MongoDB volume keeps the users it was first started with. After switching env files, run `docker compose down -v` once, or sign-in fails.
 
-1. Run `docker compose --env-file .env.example up --build`. To use your own values, copy `.env.example` to `.env` and run `docker compose up --build`.
-2. Check `curl -fsS http://localhost:8000/health` answers `{"status": "ok"}`.
-3. Open `http://localhost:8000` in Chrome or Firefox and make an account. Safari refuses the `Secure` session cookie on plain `http://localhost`.
-4. `docker compose down` stops it. `docker compose down -v` also deletes the local database.
+The steps are in the README's [Run it locally](../README.md#run-it-locally).
 
 Local accounts live only in your local MongoDB.
 
@@ -220,7 +222,7 @@ Agents may build and run the whole system locally, with the dummy values in `.en
 - Run the whole system with `docker compose --env-file .env.example up --build -d`, check `/health` with `curl`, and drive pages with `curl` or the browser. Read output with `docker compose logs <service>` and `docker compose ps`. Stop with `docker compose down -v`.
 - Never read `.env`, and never run `docker compose config`, `docker inspect`, `env` or `printenv`. They print values.
 - Never put a real secret in `.env.example`. Its values are dummies, such as `SECRET_KEY=local-only-not-a-secret`.
-- Never run the AWS CLI, open the AWS console, run the template or touch Parameter Store. Only Matthew, or Rishi as the second admin, does, by hand.
+- Never run the AWS CLI, open the AWS console, run the template or touch Parameter Store. Only a person with full access to the AWS project does, by hand or with `infra/create-stack.sh`.
 - Never push a tag.
 - Say in your report what you ran locally and what only the live server can show, such as HTTPS, the load balancer and autoscaling.
 
@@ -272,7 +274,7 @@ In Systems Manager, Parameter Store, create six parameters of type `SecureString
 
 In CloudFormation, Create stack, upload `infra/aws.yml`, and name the stack `nocnoc`. Fill in your Docker Hub username, pick the default VPC and all of its subnets in zones that offer `t4g.small` (`aws ec2 describe-instance-type-offerings --location-type availability-zone-id --filters Name=instance-type,Values=t4g.small` lists them), and leave `ImageTag` at `latest` and the copy counts at 1. Before the first upload, put the current Amazon Linux 2023 arm64 AMI ID for `us-east-2` in the template's `MongoAmi` mapping, from the public parameter `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64`. Tick that it may create IAM roles. The template makes:
 
-- the GitHub OIDC provider and the deploy role, trusted only when the token's audience is `sts.amazonaws.com` and its subject is `repo:software-students-fall2026/final-project-nocnoc:ref:refs/heads/main`. Its `iam:PassRole` is limited to the two services' own roles, each only to `ecs-tasks.amazonaws.com` (with an `iam:PassedToService` condition). Adding `environment:` to a deploy job changes the token's subject and breaks this trust, so do not.
+- the GitHub OIDC provider and the deploy role, trusted only when the token's audience is `sts.amazonaws.com` and its subject is `repo:software-students-fall2026@330174451/final-project-nocnoc@1487733609:ref:refs/heads/main`. The numbers are the organization's and the repository's GitHub IDs: the repository uses GitHub's immutable subjects, which `gh api repos/software-students-fall2026/final-project-nocnoc/actions/oidc/customization/sub` shows as its `sub_claim_prefix`. A subject with the plain names never matches, and every deploy fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. Its `iam:PassRole` is limited to the two services' own roles, each only to `ecs-tasks.amazonaws.com` (with an `iam:PassedToService` condition). Adding `environment:` to a deploy job changes the token's subject and breaks this trust, so do not.
 - the Cloud Map namespace `nocnoc.local` and its names `mongo` and `submission-service`
 - the security groups in [Security](#security)
 - the MongoDB machine, from an Amazon Linux AMI whose ID is written in the template. Never use AWS's "latest AMI" parameter: it changes over time, and a stack update would then replace the machine and delete the database. Its first-boot script enables Docker at boot, reads its four values from Parameter Store into a temporary env file, starts `mongo:8.0` with a named volume and `--restart unless-stopped`, creates the app user, deletes the file, and then signals CloudFormation (`cfn-signal`, with a `CreationPolicy` on the machine). The script never uses `set -x`, which would write the values to the boot log.
@@ -293,7 +295,7 @@ Add the variable `AWS_DEPLOY_ROLE_ARN`, from the stack's Outputs, next to the va
 
 ### Demo day
 
-An hour before a class plays, update the stack (Update, Use existing template) with `GameWebMinCopies` 3 and `SubmissionMinCopies` 2, and `ImageTag` set to the SHA now live. Set the copy counts back to 1 afterwards. Merge nothing to `main` while the class plays.
+An hour before a class plays, update the stack (Update, Use existing template) with `GameWebMinCopies` 3 and `SubmissionMinCopies` 2, and `ImageTag` set to the commit both services run now, shown in the last green deploy of each. If they differ, see [Redeploy](#redeploy). Set the copy counts back to 1 afterwards. Merge nothing to `main` while the class plays.
 
 ### Dropping an old database
 

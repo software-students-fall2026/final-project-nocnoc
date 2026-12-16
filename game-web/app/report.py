@@ -1,3 +1,5 @@
+"""The end of day report: what the policy caught, and each paper's truth."""
+
 from app.labels import REASON_LABELS, pick_stamp_labels
 
 
@@ -16,11 +18,13 @@ def build_report(papers):
 
 
 def count_policy_referrals(answer_keys):
+    """Count the papers the policy says to refer."""
     decisions = [key["policy_says"]["decision"] for key in answer_keys]
     return decisions.count("referred")
 
 
 def describe_paper(paper):
+    """Set the player's stamp beside the policy's and the truth for one paper."""
     answer_key = paper["answer_key"]
     decision = paper["your_stamp"]["decision"]
 
@@ -37,6 +41,7 @@ def describe_paper(paper):
 
 
 def describe_truth(answer_key):
+    """Say whether the paper was written by AI, broke a rule, or is innocent."""
     if answer_key["really_ai_written"]:
         return "Written by AI"
 

@@ -1,3 +1,5 @@
+"""Tests for the leaderboard: ranking, ties, the top twenty, hidden fields."""
+
 import re
 
 import pytest
@@ -8,6 +10,7 @@ ROW = re.compile(r"<tr><td>([^<]*)</td><td>([^<]*)</td></tr>")
 
 
 def add_player(app, sign_in, username, best_score, **stats):
+    """Sign a new player in and set their best score and other stats."""
     sign_in(username)
     change = {"stats.best_score": best_score}
     change.update({f"stats.{name}": value for name, value in stats.items()})
@@ -15,6 +18,7 @@ def add_player(app, sign_in, username, best_score, **stats):
 
 
 def read_rows(client):
+    """Return each leaderboard row as a pair of username and score."""
     return ROW.findall(client.get("/leaderboard").text)
 
 

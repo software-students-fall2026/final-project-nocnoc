@@ -1,8 +1,11 @@
+"""Time helpers: the current time and the seconds left until a deadline."""
+
 import math
 from datetime import datetime, timezone
 
 
 def now():
+    """Return the current time in UTC, the time zone every deadline is kept in."""
     return datetime.now(timezone.utc)
 
 

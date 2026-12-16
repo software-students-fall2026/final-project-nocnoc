@@ -1,3 +1,5 @@
+"""Shared fixtures: the app, its client, and a small content folder for days 0 and 1."""
+
 import pytest
 import yaml
 
@@ -117,16 +119,19 @@ CONTENT_FILES = {
 
 @pytest.fixture(name="app")
 def make_app():
+    """Build the app in testing mode, with the real content."""
     return create_app({"TESTING": True})
 
 
 @pytest.fixture(name="client")
 def make_client(app):
+    """Return a test client for the app with the real content."""
     return app.test_client()
 
 
 @pytest.fixture(name="content_dir")
 def make_content_dir(tmp_path):
+    """Write the small test content files into a temporary folder."""
     for name, text in CONTENT_FILES.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -137,11 +142,13 @@ def make_content_dir(tmp_path):
 
 @pytest.fixture(name="content")
 def make_content(content_dir):
+    """Load the small test content from its folder."""
     return load_content(content_dir)
 
 
 @pytest.fixture(name="content_client")
 def make_content_client(content_dir, monkeypatch):
+    """Return a test client for an app that loads the small test content."""
     monkeypatch.setattr("app.content.CONTENT_DIRECTORY", content_dir)
 
     return create_app({"TESTING": True}).test_client()

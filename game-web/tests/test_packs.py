@@ -1,8 +1,11 @@
+"""Tests for text packs: the form, uploads, limits, slots and downloads."""
+
 import codecs
 import json
 from datetime import timedelta
 
 import pytest
+from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError
 
 from app.lounges import NO_SUCH_PACK
@@ -13,6 +16,7 @@ from app.packs import (
     NO_FILE,
     NOT_A_JSON_FILE,
     TOO_MANY_PACKS,
+    explain_bad_pack,
     name_pack_file,
 )
 from tests.lounge_helpers import (
@@ -42,6 +46,7 @@ def write_pack(client, pack):
 
 
 def stored_packs(app):
+    """List the stored packs without the database id and the slot."""
     return list(packs_in_database(app).find({}, {"_id": 0, "slot": 0}))
 
 
@@ -278,6 +283,26 @@ def test_a_file_that_is_not_a_pack_names_the_problem(
     assert response.status_code == 400
     assert f'<div class="message-box" role="alert">{problem}</div>' in response.text
     assert not stored_packs(app)
+
+
+def test_legacy_ai_field_reports_the_missing_answer_for_the_same_text():
+    error = ValidationError.from_exception_data(
+        "Pack",
+        [
+            {
+                "type": "extra_forbidden",
+                "loc": ("texts", 0, "is_ai"),
+                "input": False,
+            },
+            {
+                "type": "missing",
+                "loc": ("texts", 0, "answer"),
+                "input": None,
+            },
+        ],
+    )
+
+    assert explain_bad_pack(error) == TEXT_1_ANSWER_RULE
 
 
 def test_a_file_may_write_the_answer_and_pace_in_capitals(app, client, sign_in):

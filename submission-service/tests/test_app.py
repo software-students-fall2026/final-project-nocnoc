@@ -1,3 +1,6 @@
+"""Tests for the health check."""
+
+
 def test_health_is_ok(client):
     response = client.get("/health")
 

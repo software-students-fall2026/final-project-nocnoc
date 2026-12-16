@@ -1,3 +1,5 @@
+"""Tests for endings, epilogues, the ending screen and finishing a run."""
+
 import html
 import json
 
@@ -13,6 +15,7 @@ from tests.run_helpers import (
     change_run,
     find_player,
     find_run,
+    players_in_database,
     stamp_every_paper,
 )
 
@@ -32,7 +35,7 @@ ENDED_RUN = {
     "stage": "ended",
     "day": 5,
     "ending": "tenured",
-    "points_earned": 120,
+    "policy_score": 120,
     "students_wrongly_referred": 2,
     "flags": ["saved_dana", "mei_graded", "saved_mei"],
 }
@@ -46,14 +49,17 @@ STATS_BEFORE = {
 
 
 def build_run(flags=None, patience=1, truth_ledger=1):
+    """Build the fields an ending is chosen from; by default not fired and truthful."""
     return {"flags": flags or [], "patience": patience, "truth_ledger": truth_ledger}
 
 
 def finish(client):
+    """Ask to finish the run, as the ending screen's button does."""
     return client.post("/run/finish")
 
 
 def set_stats(app, stats):
+    """Set fields of Mei's stored player straight in the database."""
     players = app.config["MONGO_CLIENT"]["homework"]["players"]
     players.update_one({"username": "mei-chen"}, {"$set": stats})
 
@@ -80,17 +86,17 @@ def test_any_saved_flag_counts_as_a_saved_student():
 
 
 def test_epilogues_without_referrals_keep_every_student():
-    assert write_epilogues([]) == KEPT_LINES
+    assert write_epilogues([], 5) == KEPT_LINES
 
 
 def test_epilogues_after_every_referral():
     flags = ["dana_referred", "mei_referred", "lena_referred", "gus_referred"]
 
-    assert write_epilogues(flags) == REFERRED_LINES
+    assert write_epilogues(flags, 5) == REFERRED_LINES
 
 
 def test_referring_both_loses_lena_her_scholarship_and_catches_kai():
-    lena_and_kai = write_epilogues(["lena_referred", "kai_referred"])[2]
+    lena_and_kai = write_epilogues(["lena_referred", "kai_referred"], 5)[2]
 
     assert lena_and_kai == (
         "Lena lost her scholarship, and a hearing found Kai used AI on her work."
@@ -98,7 +104,7 @@ def test_referring_both_loses_lena_her_scholarship_and_catches_kai():
 
 
 def test_suspecting_kai_brings_a_hearing():
-    lena_and_kai = write_epilogues(["kai_referred"])[2]
+    lena_and_kai = write_epilogues(["kai_referred"], 5)[2]
 
     assert lena_and_kai == (
         "A hearing found Kai used AI on Lena's work. Lena kept her scholarship."
@@ -106,13 +112,15 @@ def test_suspecting_kai_brings_a_hearing():
 
 
 def test_denial_of_lenas_scholarship_notice_saves_her():
-    lena_and_kai = write_epilogues(["lena_referred", "saved_lena"])[2]
+    lena_and_kai = write_epilogues(["lena_referred", "saved_lena"], 5)[2]
 
     assert lena_and_kai == "Lena kept her scholarship. Kai was never caught."
 
 
 def test_saving_lena_and_suspecting_kai_keeps_the_hearing_epilogue():
-    lena_and_kai = write_epilogues(["lena_referred", "kai_referred", "saved_lena"])[2]
+    flags = ["lena_referred", "kai_referred", "saved_lena"]
+
+    lena_and_kai = write_epilogues(flags, 5)[2]
 
     assert lena_and_kai == (
         "A hearing found Kai used AI on Lena's work. Lena kept her scholarship."
@@ -120,11 +128,32 @@ def test_saving_lena_and_suspecting_kai_keeps_the_hearing_epilogue():
 
 
 def test_grading_lena_alone_lets_kai_confess():
-    lena_and_kai = write_epilogues(["lena_graded"])[2]
+    # The flags the Day 3 content sets when both are graded.
+    flags = ["saved_lena", "lena_graded", "kai_graded"]
+
+    lena_and_kai = write_epilogues(flags, 5)[2]
 
     assert lena_and_kai == (
         "Kai confessed to polishing Lena's paragraph with AI. Lena stayed."
     )
+
+
+def test_grading_lena_and_suspecting_kai_brings_the_hearing():
+    flags = ["saved_lena", "lena_graded", "kai_referred"]
+
+    lena_and_kai = write_epilogues(flags, 5)[2]
+
+    assert lena_and_kai == (
+        "A hearing found Kai used AI on Lena's work. Lena kept her scholarship."
+    )
+
+
+@pytest.mark.parametrize(
+    "day, lines",
+    [(1, []), (2, KEPT_LINES[:1]), (3, KEPT_LINES[:3]), (4, KEPT_LINES)],
+)
+def test_epilogues_only_cover_students_the_run_reached(day, lines):
+    assert write_epilogues([], day) == lines
 
 
 @pytest.mark.parametrize(
@@ -156,12 +185,14 @@ def test_the_report_leads_to_the_ending_when_the_run_is_over(
 
 
 @pytest.mark.usefixtures("run_at_shift")
-def test_a_report_before_the_end_still_leads_to_the_shop(app, client):
+def test_a_report_before_the_end_leads_to_the_next_day(app, client, submission_service):
     change_run(app, {"day": 4, "stage": "report"})
+    submission_service.post(BATCH_URL, json=BATCH)
 
     advance(client, 4, "report")
 
-    assert find_run(app)["stage"] == "shop"
+    assert find_run(app)["stage"] == "memo"
+    assert find_run(app)["day"] == 5
 
 
 def test_the_ending_screen_shows_the_ending_and_four_epilogues(
@@ -178,6 +209,16 @@ def test_the_ending_screen_shows_the_ending_and_four_epilogues(
         assert line in page
     for secret in (str(run_at_shift["seed"]), "saved_mei", "dana_referred"):
         assert secret not in page
+
+
+@pytest.mark.usefixtures("run_at_shift")
+def test_an_ending_before_any_choice_shows_no_epilogue_box(app, client):
+    change_run(app, {**ENDED_RUN, "day": 1, "ending": "fired"})
+
+    page = client.get("/run").text
+
+    assert "<h2>Fired</h2>" in page
+    assert "list-box" not in page
 
 
 @pytest.mark.usefixtures("run_at_shift")
@@ -198,6 +239,18 @@ def test_finishing_adds_to_the_stats_and_clears_the_run(app, client):
         "students_wrongly_referred": 6,
         "lounge_guesses": {"correct": 0, "total": 0},
     }
+
+
+@pytest.mark.usefixtures("run_at_shift")
+def test_finishing_makes_the_leaderboard_index(app, client):
+    change_run(app, ENDED_RUN)
+
+    finish(client)
+
+    keys = [
+        index["key"] for index in players_in_database(app).index_information().values()
+    ]
+    assert [("stats.best_score", -1), ("username", 1)] in keys
 
 
 @pytest.mark.usefixtures("run_at_shift")
@@ -304,13 +357,13 @@ def test_a_slow_second_finish_counts_nothing(app, client):
 def test_a_slow_request_does_not_end_a_run_that_moved_on(app):
     change_run(app, {"stage": "report", "patience": 0})
     stale = find_run(app)
-    change_run(app, {"stage": "shop"})
+    change_run(app, {"stage": "memo", "day": 2})
 
     with app.test_request_context():
         session["username"] = "mei-chen"
         leave_report(stale)
 
-    assert find_run(app) == {**stale, "stage": "shop"}
+    assert find_run(app) == {**stale, "stage": "memo", "day": 2}
 
 
 @pytest.mark.parametrize(
@@ -327,4 +380,4 @@ def test_the_report_offers_the_ending_before_the_last_day(app, client, changes):
     page = client.get("/run").text
 
     assert ">Ending</button>" in page
-    assert ">Shop</button>" not in page
+    assert ">Next day</button>" not in page

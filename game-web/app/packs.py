@@ -1,3 +1,5 @@
+"""Text packs for Peer Review: write, upload, list, download and delete them."""
+
 import codecs
 import io
 import json
@@ -91,6 +93,8 @@ def ignore_case(word):
 
 
 class PackText(BaseModel):
+    """One text in a pack, and who wrote it: human, mixed or AI."""
+
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
     text: str = Field(
@@ -100,6 +104,8 @@ class PackText(BaseModel):
 
 
 class Pack(BaseModel):
+    """A pack as a player writes or uploads it: a name, a pace and its texts."""
+
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
     name: Annotated[
@@ -113,6 +119,7 @@ class Pack(BaseModel):
 
 
 def packs_collection():
+    """Return the packs collection of the app's database."""
     return current_app.config["MONGO_CLIENT"][DATABASE]["packs"]
 
 
@@ -157,6 +164,7 @@ def explain_bad_pack(error):
 
 
 def keep_written_pack(written, username):
+    """Check and save a pack from the form, or return why it was refused."""
     try:
         pack = Pack.model_validate(written)
     except ValidationError as error:
@@ -166,6 +174,7 @@ def keep_written_pack(written, username):
 
 
 def keep_pack_file(upload, username):
+    """Check and save an uploaded pack file, or return why it was refused."""
     if upload is None or not upload.filename:
         return NO_FILE
     if not upload.filename.lower().endswith(".json"):
@@ -229,6 +238,7 @@ def find_pack(pack_id, username):
 
 
 def find_my_pack(pack_id, username):
+    """Return the player's own pack with this id, or stop with 404."""
     pack = find_pack(pack_id, username)
     if pack is None:
         abort(404)
@@ -245,6 +255,7 @@ def list_packs(username):
 
 
 def describe_pack(pack):
+    """Describe a pack for the player's list, with the time until it is deleted."""
     time_left = pack["delete_after"].replace(tzinfo=timezone.utc) - now()
 
     return {
@@ -257,6 +268,7 @@ def describe_pack(pack):
 
 
 def count_texts(text_count):
+    """Say how many texts there are, in the singular for one."""
     if text_count == 1:
         return "1 text"
 
@@ -264,6 +276,7 @@ def count_texts(text_count):
 
 
 def describe_time_left(time_left):
+    """Say how many whole hours are left, or that less than one is."""
     hours_left = int(time_left / ONE_HOUR)
     if hours_left == 0:
         return "under an hour left"
@@ -288,6 +301,7 @@ def name_pack_file(name):
 
 
 def render_new_pack(written, status=200, **messages):
+    """Render the pack form with what was written and any message."""
     page = render_template("pack_new.html", pack=written, **FORM_CHOICES, **messages)
 
     return page, status
@@ -296,12 +310,14 @@ def render_new_pack(written, status=200, **messages):
 @blueprint.get("/packs/new")
 @login_required
 def show_new_pack():
+    """Show an empty pack form with one blank row."""
     return render_new_pack(EMPTY_PACK)
 
 
 @blueprint.get("/packs/row")
 @login_required
 def add_row():
+    """Return one blank text row for htmx to add to the pack form."""
     return render_template("pack_row.html", row=EMPTY_ROW, **FORM_CHOICES)
 
 
@@ -315,6 +331,7 @@ def remove_row():
 @blueprint.post("/packs")
 @login_required
 def write_pack():
+    """Save a pack from the form, or show the form again with the problem."""
     request.max_content_length = MAX_PACK_REQUEST_BYTES
     written = read_pack_form(request.form)
     problem = keep_written_pack(written, session["username"])
@@ -327,6 +344,7 @@ def write_pack():
 @blueprint.get("/packs/<pack_id>/download")
 @login_required
 def download_pack(pack_id):
+    """Send the player's own pack as a JSON file they can upload again."""
     pack = find_my_pack(pack_id, session["username"])
     file = io.BytesIO(write_pack_file(pack))
     file_name = name_pack_file(pack["name"])
@@ -339,6 +357,7 @@ def download_pack(pack_id):
 @blueprint.post("/packs/<pack_id>/delete")
 @login_required
 def delete_pack(pack_id):
+    """Delete the pack if it is the player's own, then go back to Peer Review."""
     mine = {"_id": read_pack_id(pack_id), "author_username": session["username"]}
     packs_collection().delete_one(mine)
 

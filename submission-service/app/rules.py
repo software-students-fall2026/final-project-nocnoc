@@ -1,3 +1,5 @@
+"""The grading policy: one check per rule, and the rulebook the player reads."""
+
 from datetime import datetime
 
 from .content import RULE_NAMES, find_day
@@ -40,6 +42,7 @@ def work_out_policy(paper, rules_in_force, context):
 
 
 def decide(reason):
+    """Turn a referral reason into what the policy says; no reason means graded."""
     if reason is None:
         return {"decision": "graded", "reason": None}
 
@@ -47,6 +50,7 @@ def decide(reason):
 
 
 def check_my_courses(paper, context):
+    """Return not_my_course if the paper is for a course the player does not teach."""
     if paper["course"] not in context["courses"]:
         return "not_my_course"
     return None
@@ -73,18 +77,21 @@ def check_on_time(paper, context):
 
 
 def check_on_roster(paper, context):
+    """Return not_on_roster if the name and student ID do not match the roster."""
     if context["roster"].get(paper["student"]) != paper["student_id"]:
         return "not_on_roster"
     return None
 
 
 def check_word_limit(paper, context):
+    """Return over_limit if the paper is over its course's word limit."""
     if paper["word_count"] > context["courses"][paper["course"]]["word_limit"]:
         return "over_limit"
     return None
 
 
 def check_ai_phrase(paper, context):
+    """Return ai_phrase if the excerpt uses a listed phrase, in any letter case."""
     excerpt = paper["excerpt"].lower()
     if any(phrase.lower() in excerpt for phrase in context["phrases"]):
         return "ai_phrase"
@@ -92,6 +99,7 @@ def check_ai_phrase(paper, context):
 
 
 def check_detector(paper, _context):
+    """Return detector for a score at or over the threshold; no score passes."""
     score = paper["detector_score"]
     if score is not None and score >= DETECTOR_THRESHOLD:
         return "detector"
@@ -99,6 +107,7 @@ def check_detector(paper, _context):
 
 
 def check_real_citations(paper, context):
+    """Return fake_citation if the paper cites a book not in its course library."""
     library = context["courses"][paper["course"]]["library"]
     if any(reference not in library for reference in paper["references"]):
         return "fake_citation"

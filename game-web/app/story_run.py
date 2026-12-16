@@ -1,3 +1,5 @@
+"""Story runs: the memo, shift, report and ending pages, and the run's stages."""
+
 import secrets
 from datetime import timedelta
 
@@ -14,6 +16,7 @@ from flask import (
 from app.clock import count_seconds_left, now
 from app.desk import build_desk, describe_violation, file_day, find_paper
 from app.endings import ENDINGS, choose_ending, count_saved_students, write_epilogues
+from app.leaderboard import RANKING
 from app.login import login_required, players_collection
 from app.mailroom_client import fetch_batch, fetch_rulebook
 from app.report import build_report
@@ -21,7 +24,7 @@ from app.scoring import patience_change, policy_points, truth_change
 
 FIRST_DAY = 0
 LAST_DAY = 5
-PATIENCE_AT_START = 3
+PATIENCE_AT_START = 5
 SHIFT_LENGTH = timedelta(minutes=2)
 DECISIONS = {"graded", "referred"}
 AUTOMATIC_STAMP = {"decision": "graded", "is_automatic": True}
@@ -33,13 +36,10 @@ NEW_RUN = {
     "stage": "memo",
     "day": FIRST_DAY,
     "policy_score": 0,
-    "points_earned": 0,
     "patience": PATIENCE_AT_START,
     "truth_ledger": 0,
     "students_wrongly_referred": 0,
-    "baskets_bought": 0,
     "flags": [],
-    "upgrades": [],
     "rulebook": [],
     "shift_ends_at": None,
     "papers_today": [],
@@ -51,11 +51,23 @@ blueprint = Blueprint("story_run", __name__)
 
 
 def find_run():
+    """Return the player's run, or None; a run left in the old shop gets its report."""
     player = players_collection().find_one(
         {"username": session["username"]}, {"story_run": 1}
     )
+    run = player["story_run"]
+    if run is not None and run["stage"] == "shop":
+        return leave_the_cut_shop(run)
 
-    return player["story_run"]
+    return run
+
+
+def leave_the_cut_shop(run):
+    """A run saved before the shop was cut goes back to its report."""
+    report = {"$set": {"story_run.stage": "report"}}
+    players_collection().update_one(match_stage(run, "shop"), report)
+
+    return {**run, "stage": "report"}
 
 
 def match_run(run):
@@ -95,6 +107,7 @@ def start_run():
 
 
 def begin_shift(run):
+    """Lay out the day's papers and rules, timed on every day but the first."""
     batch = fetch_batch(run["day"], run["flags"], run["seed"])
     papers = [{**paper, "your_stamp": None} for paper in batch["papers"]]
     rules = fetch_rulebook(run["day"])["rules"]
@@ -128,6 +141,7 @@ def stamp_paper(run, paper, stamp):
 
 
 def score_stamp(stamp, answer_key):
+    """Return what a stamp adds to the score, patience, truth and wrong referrals."""
     policy_says = answer_key["policy_says"]
     deserves_referral = answer_key["deserves_referral"]
     points = policy_points(stamp, policy_says)
@@ -135,7 +149,6 @@ def score_stamp(stamp, answer_key):
 
     return {
         "story_run.policy_score": points,
-        "story_run.points_earned": points,
         "story_run.patience": patience_change(stamp, policy_says),
         "story_run.truth_ledger": truth_change(stamp["decision"], deserves_referral),
         "story_run.students_wrongly_referred": int(is_wrong_referral),
@@ -143,6 +156,7 @@ def score_stamp(stamp, answer_key):
 
 
 def is_shift_over(run):
+    """Check whether every paper is stamped, patience is gone or time is up."""
     is_done = all(paper["your_stamp"] for paper in run["papers_today"])
 
     is_time_up = count_seconds_left(run["shift_ends_at"]) == 0
@@ -160,16 +174,17 @@ def end_shift(run):
 
 
 def leave_report(run):
+    """Go from the report to the ending if the run is over, else to the next day."""
     if is_run_over(run):
         ending = {"story_run.stage": "ended", "story_run.ending": choose_ending(run)}
         players_collection().update_one(match_stage(run, "report"), {"$set": ending})
         return
 
-    shop = {"$set": {"story_run.stage": "shop"}}
-    players_collection().update_one(match_stage(run, "report"), shop)
+    begin_next_day(run)
 
 
 def is_run_over(run):
+    """Check if the run ends: last day, no patience, or the Dean's paper referred."""
     if run["day"] == LAST_DAY:
         return True
 
@@ -186,13 +201,15 @@ def finish_run(run):
     }
     change = {
         "$inc": stats,
-        "$max": {"stats.best_score": run["points_earned"]},
+        "$max": {"stats.best_score": run["policy_score"]},
         "$set": {"story_run": None},
     }
+    players_collection().create_index(RANKING)
     players_collection().update_one(match_stage(run, "ended"), change)
 
 
 def begin_next_day(run):
+    """Start the next day at its memo, filing today's papers in the cabinet."""
     day = run["day"] + 1
     batch = fetch_batch(day, run["flags"], run["seed"])
 
@@ -206,19 +223,22 @@ def begin_next_day(run):
         "$set": morning,
         "$push": {"story_run.filing_cabinet": file_day(run)},
     }
-    players_collection().update_one(match_stage(run, "shop"), change)
+    players_collection().update_one(match_stage(run, "report"), change)
 
 
 def show_memo(run):
+    """Render the morning memo for the run's day."""
     return render_template("memo.html", day=run["day"], memo=run["memo"])
 
 
 def show_shift(run):
+    """Render the desk, with the paper opened and the one just stamped."""
     desk = build_desk(run, request.args.get("paper"), request.args.get("stamped"))
     return render_template("shift.html", **desk)
 
 
 def show_report(run):
+    """Render the day's report, with a notice if the last stamp defied policy."""
     return render_template(
         "report.html",
         day=run["day"],
@@ -231,18 +251,13 @@ def show_report(run):
     )
 
 
-def show_shop(run):
-    return render_template(
-        "shop.html", day=run["day"], policy_score=run["policy_score"]
-    )
-
-
 def show_ending(run):
+    """Render the ending, with an epilogue for each student whose choice came up."""
     return render_template(
         "ending.html",
         day=run["day"],
         ending=ENDINGS[run["ending"]],
-        epilogues=write_epilogues(run["flags"]),
+        epilogues=write_epilogues(run["flags"], run["day"]),
     )
 
 
@@ -250,15 +265,15 @@ PAGES = {
     "memo": show_memo,
     "shift": show_shift,
     "report": show_report,
-    "shop": show_shop,
     "ended": show_ending,
 }
-NEXT_STEPS = {"memo": begin_shift, "report": leave_report, "shop": begin_next_day}
+NEXT_STEPS = {"memo": begin_shift, "report": leave_report}
 
 
 @blueprint.get("/run")
 @login_required
 def show_run():
+    """Show the page for the run's stage, ending the shift first once it is over."""
     run = find_run()
     if run is None:
         return redirect(url_for("players.show_home"))
@@ -275,6 +290,7 @@ def show_run():
 @blueprint.post("/run/start")
 @login_required
 def start():
+    """Start a new story in place of the player's run, and show its memo."""
     start_run()
     return redirect(url_for("story_run.show_run"))
 
@@ -282,6 +298,7 @@ def start():
 @blueprint.post("/run/stamp")
 @login_required
 def stamp_one_paper():
+    """Stamp the chosen paper while the shift runs; an unknown decision gets 400."""
     decision = request.form.get("decision")
     if decision not in DECISIONS:
         abort(400)
@@ -302,6 +319,7 @@ def stamp_one_paper():
 @blueprint.post("/run/advance")
 @login_required
 def advance():
+    """Move the run to its next stage if the form came from the current page."""
     run = find_run()
     if run is not None and is_page_current(run) and run["stage"] in NEXT_STEPS:
         NEXT_STEPS[run["stage"]](run)
@@ -312,6 +330,7 @@ def advance():
 @blueprint.post("/run/finish")
 @login_required
 def finish():
+    """Add the ended run to the player's stats and go home."""
     run = find_run()
     if run is not None and run["stage"] == "ended":
         finish_run(run)

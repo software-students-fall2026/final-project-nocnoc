@@ -1,3 +1,5 @@
+"""Tests for scoring a stamp: policy points, patience and the truth ledger."""
+
 import pytest
 
 from app.scoring import patience_change, policy_points, truth_change

@@ -1,9 +1,13 @@
+"""Tests for the shared fixtures, including the inline attribute check."""
+
 import pytest
 import requests
 from flask import session
 
 
 def add_page(app, html):
+    """Serve this HTML at /page, so a test can render it."""
+
     def show_page():
         return html
 

@@ -2,7 +2,7 @@
 
 The shapes game-web and submission-service share. Both are built against this file. A change here needs a teammate's approval, like any other change, and a matching change to both fixtures.
 
-The fixture `tests/fixtures/batch_day1.json` is the same file in both services. It is a full `POST /api/batches` response for Day 1. Its paper text is a placeholder, shorter than a real excerpt, until the Day 1 papers are written.
+The fixture `tests/fixtures/batch_day1.json` is the same file in both services. It is a full `POST /api/batches` response for Day 1. Its paper text is shorter than a real excerpt.
 
 ## Conventions
 
@@ -53,7 +53,7 @@ An invalid request gets status 400. A day from 0 to 5 that the content does not 
         "policy_says": {"decision": "graded", "reason": null},
         "deserves_referral": false,
         "really_ai_written": false,
-        "grievance": null,
+        "grievance": "Formal English is not a crime. It's her third language.",
         "if_graded_set_flags": [],
         "if_referred_set_flags": []
       }
@@ -85,8 +85,8 @@ An invalid request gets status 400. A day from 0 to 5 that the content does not 
 | `course` | string | Course code, such as `DBS 210` |
 | `submitted` | string | In-game time, ISO 8601 with seconds and no offset |
 | `word_count` | integer | Length of the whole paper, not of the excerpt |
-| `detector_score` | integer 0 to 100, or `null` | The AI likelihood. `null` before Day 3, when there is no detector yet. |
-| `excerpt` | string | The 60 to 100 words the desk shows |
+| `detector_score` | integer 0 to 100, or `null` | The AI likelihood. `null` before Day 3, when there is no detector yet, and on Lena's scholarship-loss notice. |
+| `excerpt` | string | The words the desk shows: 60 to 100 for an essay. A form may be shorter. |
 | `references` | list of strings | Cited titles, checked against the course library from Day 4. Usually `[]`. |
 
 #### `answer_key`
@@ -169,7 +169,7 @@ A flag is a lowercase string the player's stamps add to the run.
 | --- | --- | --- |
 | `<name>_graded` | The player grades or approves that student's paper that has a consequence | submission-service, to pick later papers |
 | `<name>_referred` | The player refers or denies that student's paper that has a consequence | submission-service, to pick later papers |
-| `saved_<name>` | The player's choice kept that student enrolled | game-web, counted as a saved student |
+| `saved_<name>` | The player's stamp kept that student enrolled: grading Dana's Day 2, Mei's Day 3 or Lena's Day 3 paper, or denying Lena's Day 4 scholarship-loss notice. Approving Mei's appeal does not set it. | game-web, counted as a saved student |
 | `referred_dean` | The player refers the Dean's paper | game-web, ends the run as Whistleblower |
 
 Every paper with a consequence sets a flag on both stamps. The one exception is the Dean's paper: referring it ends the run, and grading it changes nothing later, so it sets only `referred_dean` and its name stays as the endings already use it.
@@ -186,6 +186,6 @@ The flags the stories use:
 
 A story that needs a new flag adds it here, following the patterns above.
 
-## Not covered yet
+## Not sent to game-web
 
-- The library catalog the player needs from Day 4 to check `references`.
+The course list, deadlines, word limits, roster and library stay in submission-service. The rules use them to work out `policy_says`, and no endpoint returns them, so the player never sees them. The player reads only the papers, the memos and the rulebook's lines.

@@ -1,3 +1,5 @@
+"""Tests that a day 1 batch and rulebook match the fixture both services share."""
+
 from datetime import datetime
 import json
 from pathlib import Path
@@ -103,6 +105,7 @@ REASON_TYPES = {"graded": NONE, "referred": str}
 
 
 def find_papers(batch, student):
+    """Return the papers in the batch from this student."""
     papers = []
     for paper in batch["papers"]:
         if paper["shown_to_player"]["student"] == student:
@@ -112,10 +115,12 @@ def find_papers(batch, student):
 
 
 def find_fixture_paper(student):
+    """Return the fixture's first paper from this student."""
     return find_papers(BATCH_DAY1, student)[0]
 
 
 def make_week_yaml():
+    """Build week.yaml for day 1 from the fixture memo and the contract rulebook."""
     day = {
         "day": 1,
         "memo": BATCH_DAY1["memo"],
@@ -127,6 +132,7 @@ def make_week_yaml():
 
 
 def make_story_yaml(story, student, role):
+    """Build a story file whose one paper is the student's paper in the fixture."""
     fixture_paper = find_fixture_paper(student)
     story_paper = {
         "id": f"{story}-day-1",
@@ -143,11 +149,13 @@ def make_story_yaml(story, student, role):
 
 
 def without_id(paper):
+    """Return the paper without its id, so it can be compared with the fixture's."""
     return {key: value for key, value in paper.items() if key != "id"}
 
 
 @pytest.fixture(name="day1_content_dir")
 def make_day1_content_dir(tmp_path):
+    """Write day 1 content built from the fixture into a temporary folder."""
     content_files = {
         "week.yaml": make_week_yaml(),
         "courses.yaml": COURSES_YAML,
@@ -168,6 +176,7 @@ def make_day1_content_dir(tmp_path):
 
 @pytest.fixture(name="day1_client")
 def make_day1_client(day1_content_dir, monkeypatch):
+    """Return a test client for an app that loads the day 1 content."""
     monkeypatch.setattr("app.content.CONTENT_DIRECTORY", day1_content_dir)
 
     return create_app({"TESTING": True}).test_client()
@@ -175,6 +184,7 @@ def make_day1_client(day1_content_dir, monkeypatch):
 
 @pytest.fixture(name="batch")
 def make_batch(day1_client):
+    """Return the batch the day 1 app gives for the contract's request."""
     return day1_client.post("/api/batches", json=BATCH_REQUEST).json
 
 

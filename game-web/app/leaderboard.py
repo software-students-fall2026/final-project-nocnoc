@@ -1,3 +1,5 @@
+"""The leaderboard page: the players with the best scores."""
+
 from flask import Blueprint, render_template
 from pymongo import ASCENDING, DESCENDING
 
@@ -13,6 +15,7 @@ blueprint = Blueprint("leaderboard", __name__)
 @blueprint.get("/leaderboard")
 @login_required
 def show_leaderboard():
+    """Show the top players, highest best score first."""
     return render_template("leaderboard.html", rows=find_top_players())
 
 
@@ -32,4 +35,5 @@ def find_top_players():
 
 
 def describe_row(player):
+    """Turn a stored player into the name and score of one row."""
     return {"username": player["username"], "score": player["stats"]["best_score"]}

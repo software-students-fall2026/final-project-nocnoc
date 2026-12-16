@@ -1,3 +1,5 @@
+"""Peer Review Lounges: open, join, guess, reveal and score a pack together."""
+
 import math
 import re
 import secrets
@@ -82,6 +84,7 @@ blueprint = Blueprint("lounges", __name__)
 
 
 def lounges_collection():
+    """Return the lounges collection of the app's database."""
     return current_app.config["MONGO_CLIENT"][DATABASE]["lounges"]
 
 
@@ -96,10 +99,12 @@ def being_guessed(code, number):
 
 
 def make_codes():
+    """Make a few random codes to try, in case one is taken."""
     return [make_code() for _ in range(CODE_TRIES)]
 
 
 def make_code():
+    """Make one random Lounge code of digits."""
     return "".join(secrets.choice(CODE_DIGITS) for _ in range(CODE_LENGTH))
 
 
@@ -120,6 +125,10 @@ def new_lounge(code, host_username, pack):
 
 
 def create_lounge(host_username, pack, codes):
+    """Close the host's other Lounges and open one under the first free code.
+
+    Return the code, or stop with 503 if every code tried was taken.
+    """
     lounges = lounges_collection()
     lounges.create_index("code", unique=True)
     lounges.create_index("delete_after", expireAfterSeconds=0)
@@ -137,6 +146,7 @@ def create_lounge(host_username, pack, codes):
 
 
 def close_lounges(which):
+    """Close the open Lounges that match, by making them due for deletion now."""
     still_open_ones = {**which, "delete_after": {"$gt": now()}}
     lounges_collection().update_many(still_open_ones, {"$set": {"delete_after": now()}})
 
@@ -156,12 +166,14 @@ def find_my_lounge(username):
 
 
 def is_hosting(username):
+    """Check whether the player hosts a Lounge that is still on."""
     lounge = find_my_lounge(username)
 
     return lounge is not None and lounge["host_username"] == username
 
 
 def describe_my_lounge(username):
+    """Describe the Lounge the player is in and whether they host it, or None."""
     lounge = find_my_lounge(username)
     if lounge is None:
         return None
@@ -197,24 +209,29 @@ def read_texts(code, which):
 
 
 def read_text(code, number):
+    """Read only the text with this number from the Lounge."""
     one_text = {"$slice": [number - 1, 1]}
 
     return read_texts(code, one_text)[0]["text"]
 
 
 def guest_names(lounge):
+    """List the usernames of the Lounge's guests, without the host."""
     return [guest["username"] for guest in lounge["players"]]
 
 
 def is_member(lounge, username):
+    """Check whether the player hosts the Lounge or sits in it."""
     return username == lounge["host_username"] or username in guest_names(lounge)
 
 
 def find_lounge_for(code, username):
+    """Return the open Lounge with this code if the player is in it, else 404."""
     return check_member(find_lounge(code), username)
 
 
 def check_member(lounge, username):
+    """Return the Lounge if the player is in it, else stop with Lounge closed."""
     if lounge is None or not is_member(lounge, username):
         say_lounge_closed()
 
@@ -222,6 +239,7 @@ def check_member(lounge, username):
 
 
 def say_lounge_closed():
+    """Stop with a 404 page that says the Lounge is closed."""
     page = render_template("error.html", message=LOUNGE_CLOSED)
     abort(make_response(page, 404))
 
@@ -246,6 +264,7 @@ def offer_to_join(lounge, username):
 
 
 def explain_cannot_host(pack, username):
+    """Return why the player cannot open a Lounge with this pack, or None."""
     if pack is None:
         return NO_SUCH_PACK
     if is_hosting(username):
@@ -255,6 +274,7 @@ def explain_cannot_host(pack, username):
 
 
 def draw_lounge(lounge, username):
+    """Render the Lounge page for a member, revealing the answer if time is up."""
     lounge = reveal_when_time_is_up(check_member(lounge, username))
     keep_host_present(lounge, username)
 
@@ -262,6 +282,7 @@ def draw_lounge(lounge, username):
 
 
 def ask_before_going(lounge, username):
+    """Ask the host before closing the Lounge, or a guest before leaving it."""
     if username == lounge["host_username"]:
         return ask_to_close(lounge)
 
@@ -303,12 +324,14 @@ def leave_lounge(lounge, username):
 
 
 def remove_guest(code, username):
+    """Take a guest's seat away while the Lounge is open and not finished."""
     seated = {**still_open(code), "phase": {"$ne": "finished"}}
     change = {"$pull": {"players": {"username": username}}, "$inc": {"version": 1}}
     lounges_collection().update_one(seated, change)
 
 
 def join_lounge(code, username):
+    """Seat the player in the Lounge with this code, or return the problem."""
     lounge = find_lounge(code) if CODE.fullmatch(code) else None
     if lounge is None or lounge["phase"] == "finished":
         return NO_SUCH_LOUNGE
@@ -322,6 +345,7 @@ def join_lounge(code, username):
 
 
 def add_guest(code, username):
+    """Seat the player if the Lounge is open and has room; return whether it did."""
     has_room = {
         **still_open(code),
         "phase": {"$ne": "finished"},
@@ -346,6 +370,7 @@ def explain_failed_join(code, username):
 
 
 def keep_host_present(lounge, username):
+    """Keep a playing Lounge open while the host is here, at most one write a minute."""
     if username != lounge["host_username"]:
         return
 
@@ -356,10 +381,12 @@ def keep_host_present(lounge, username):
 
 
 def list_answers(texts):
+    """List the answer of each text, in order."""
     return [text["answer"] for text in texts]
 
 
 def count_revealed(lounge):
+    """Count the texts whose answers have been shown so far."""
     if lounge["phase"] == "lobby":
         return 0
     if lounge["phase"] == "guessing":
@@ -369,6 +396,7 @@ def count_revealed(lounge):
 
 
 def count_correct(guesses, answers):
+    """Count a guest's guesses that match these answers, text by text."""
     correct = 0
     for number, answer in enumerate(answers, start=1):
         if guesses.get(str(number)) == answer:
@@ -399,6 +427,7 @@ def show_face(phase, guess, username):
 
 
 def build_cards(lounge, username):
+    """Build a card for each guest: score so far, state, words and face."""
     answers = list_answers(lounge["texts"])
     revealed_answers = answers[: count_revealed(lounge)]
     number = lounge["text_number"]
@@ -454,6 +483,7 @@ def show_code(code):
 
 
 def describe_lounge(lounge):
+    """Describe a Lounge for its pages: code, pack, pace, phase and texts."""
     return {
         "code": lounge["code"],
         "code_shown": show_code(lounge["code"]),
@@ -472,6 +502,7 @@ def describe_lounge(lounge):
 
 
 def show_clock(lounge):
+    """Return the seconds left and in all while a text is guessed, else nothing."""
     if lounge["phase"] != "guessing":
         return {}
 
@@ -495,6 +526,7 @@ def show_my_guess(lounge, username):
 
 
 def show_answer(lounge):
+    """Return the text's answer once it is revealed, else nothing."""
     if lounge["phase"] != "revealed":
         return {}
 
@@ -567,6 +599,7 @@ def answer_poll(lounge, username, shown):
 
 
 def next_step(phase, text_number, text_count):
+    """Return the next phase and text number; the last reveal leads to finished."""
     if phase == "lobby":
         return "guessing", text_number
     if phase == "guessing":
@@ -588,6 +621,7 @@ def read_seen_step():
 
 
 def advance_from(lounge, seen_step):
+    """Advance the Lounge only if it is still at the step the host saw."""
     if seen_step == (lounge["phase"], lounge["text_number"]):
         advance_lounge(lounge)
 
@@ -620,6 +654,7 @@ def advance_lounge(lounge):
 
 
 def start_clock(lounge, number):
+    """Start the guessing clock for this text, timed by its length and the pace."""
     letter_count = len(read_text(lounge["code"], number))
     seconds = count_guessing_seconds(lounge["pace"], letter_count)
     started_at = now()
@@ -636,6 +671,7 @@ def count_guessing_seconds(pace, letter_count):
 
 
 def add_guess_stats(lounge):
+    """Add each guest's right guesses and guesses made to their stats."""
     answers = list_answers(lounge["texts"])
     for guest in lounge["players"]:
         added = {
@@ -648,6 +684,7 @@ def add_guess_stats(lounge):
 
 
 def read_time_change():
+    """Read the time button and text number from the form; anything else gets 400."""
     change = request.form.get("change")
     text_number = request.form.get("text_number", "")
     if change not in TIME_CHANGES or not TEXT_NUMBER.fullmatch(text_number):
@@ -684,12 +721,14 @@ def leave_little_time(lounge):
 
 
 def move_deadline(lounge, when, ends_at):
+    """Set a new end time for the text being guessed, if the filter still matches."""
     text_up = being_guessed(lounge["code"], lounge["text_number"])
     change = {"$set": {"guessing_ends_at": ends_at}, "$inc": {"version": 1}}
     lounges_collection().update_one({**text_up, **when}, change)
 
 
 def read_guess(lounge, username):
+    """Read a guest's pick and text number; the host gets 403, a bad form 400."""
     choice = request.form.get("guess")
     text_number = request.form.get("text_number", "")
     if username == lounge["host_username"]:
@@ -749,6 +788,7 @@ def reveal_when_time_is_up(lounge):
 
 
 def find_hosted_lounge(code):
+    """Return the Lounge with this code if the player hosts it; a guest gets 403."""
     lounge = find_lounge_for(code, session["username"])
     if lounge["host_username"] != session["username"]:
         abort(403)
@@ -759,12 +799,14 @@ def find_hosted_lounge(code):
 @blueprint.get("/lounges")
 @login_required
 def show_lounges():
+    """Show the Peer Review page: the player's packs and their Lounge."""
     return render_faculty_lounge()
 
 
 @blueprint.post("/lounges")
 @login_required
 def open_lounge():
+    """Open a Lounge with the chosen pack, or show Peer Review with the problem."""
     pack = find_pack(request.form.get("pack", ""), session["username"])
     problem = explain_cannot_host(pack, session["username"])
     if problem:
@@ -778,6 +820,7 @@ def open_lounge():
 @blueprint.post("/lounges/join")
 @login_required
 def join():
+    """Join the Lounge whose code was typed, ignoring anything but digits."""
     code = re.sub("[^0-9]", "", request.form.get("code", ""))
     problem = join_lounge(code, session["username"])
     if problem:
@@ -801,6 +844,7 @@ def upload_pack():
 @blueprint.get("/lounges/<code>")
 @login_required
 def show_lounge(code):
+    """Ask a player to join the Lounge, or show it if they are in it."""
     lounge = find_lounge(code)
 
     return offer_to_join(lounge, session["username"]) or draw_lounge(
@@ -811,6 +855,7 @@ def show_lounge(code):
 @blueprint.get("/lounges/<code>/view")
 @login_required
 def show_lounge_view(code):
+    """Answer a poll with what changed; a closed Lounge stops the polling."""
     lounge = find_lounge(code)
     if lounge is None or not is_member(lounge, session["username"]):
         return (
@@ -826,6 +871,7 @@ def show_lounge_view(code):
 @blueprint.post("/lounges/<code>/advance")
 @login_required
 def advance(code):
+    """Move the host's Lounge on one step, if it is where their page was."""
     lounge = find_hosted_lounge(code)
     advance_from(lounge, read_seen_step())
 
@@ -835,6 +881,7 @@ def advance(code):
 @blueprint.post("/lounges/<code>/time")
 @login_required
 def give_or_take_time(code):
+    """Add or take away guessing time in the host's Lounge."""
     lounge = find_hosted_lounge(code)
     change_time(lounge, *read_time_change())
 
@@ -844,6 +891,7 @@ def give_or_take_time(code):
 @blueprint.get("/lounges/<code>/leave")
 @login_required
 def ask_before_leaving(code):
+    """Ask before the host closes the Lounge or a guest leaves it."""
     lounge = find_lounge_for(code, session["username"])
 
     question = ask_before_going(lounge, session["username"])
@@ -853,6 +901,7 @@ def ask_before_leaving(code):
 @blueprint.post("/lounges/<code>/leave")
 @login_required
 def leave(code):
+    """Give up the guest's seat and go back to Peer Review."""
     leave_lounge(find_lounge_for(code, session["username"]), session["username"])
 
     return redirect(url_for("lounges.show_lounges"))
@@ -861,6 +910,7 @@ def leave(code):
 @blueprint.post("/lounges/<code>/close")
 @login_required
 def close(code):
+    """Close the host's Lounge for everyone and go back to Peer Review."""
     find_hosted_lounge(code)
     close_lounges({"code": code})
 
@@ -870,6 +920,7 @@ def close(code):
 @blueprint.post("/lounges/<code>/guess")
 @login_required
 def make_guess(code):
+    """Record a guest's pick for the text on screen, then show the Lounge."""
     lounge = find_lounge_for(code, session["username"])
     choice, text_number = read_guess(lounge, session["username"])
     record_guess(lounge, session["username"], choice, text_number)

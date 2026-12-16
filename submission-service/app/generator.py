@@ -1,3 +1,5 @@
+"""The generator that builds a day's batch of papers, the same every time for a seed."""
+
 import random
 from datetime import timedelta
 
@@ -62,6 +64,7 @@ def check_content(content):
 
 
 def list_fill_problems(week_day, content):
+    """Return why the content cannot fill the day, or an empty list if it can."""
     paper_count = count_possible_generated_papers(week_day, content)
     if not paper_count:
         return []
@@ -80,6 +83,7 @@ def list_fill_problems(week_day, content):
 
 
 def list_course_problems(content, day):
+    """Report a day with no open course, or a word limit too low for a paper."""
     open_courses = list_open_courses(content, day)
     if not open_courses:
         return ["no course has an assignment"]
@@ -107,6 +111,7 @@ def list_student_problems(content, paper_count):
 
 
 def list_typo_problems(week_day, content):
+    """Check there is a mistypable student ID for each roster_typo paper."""
     typo_count = week_day.generated_papers.count(ROSTER_TYPO_SLOT)
     mistypable_count = len(list_mistypable_students(content))
     if mistypable_count >= typo_count:
@@ -155,6 +160,7 @@ def count_possible_generated_papers(week_day, content):
 
 
 def build_rules_context(content, day):
+    """Gather the courses, roster and phrases the rules check against, as plain data."""
     course_list = content["courses"].courses
     courses = {course.code: course.model_dump(mode="json") for course in course_list}
     roster = {student.name: student.student_id for student in content["roster"].roster}
@@ -168,6 +174,7 @@ def build_rules_context(content, day):
 
 
 def list_story_papers(content):
+    """Gather the papers of every story into one list."""
     story_papers = []
     for story in content.get("stories", {}).values():
         story_papers.extend(story.papers)
@@ -176,10 +183,12 @@ def list_story_papers(content):
 
 
 def can_appear(story_paper, flags):
+    """Check the run has set every flag the story paper waits for."""
     return all(flag in flags for flag in story_paper.appears_only_if_flags)
 
 
 def show_story_paper(story_paper):
+    """Keep only the paper and its answer key, hiding the clue and story fields."""
     return {
         "shown_to_player": story_paper.paper.model_dump(mode="json"),
         "answer_key": story_paper.answer_key.model_dump(mode="json"),
@@ -187,6 +196,7 @@ def show_story_paper(story_paper):
 
 
 def build_generated_papers(slots, week_day, content, seed, rng):
+    """Build a paper for each slot, each with its own student and excerpt."""
     if not slots:
         return []
 
@@ -202,6 +212,7 @@ def build_generated_papers(slots, week_day, content, seed, rng):
 
 
 def build_generated_paper(slot, writer, week_day, content, rng):
+    """Pair what the player sees with the answer key the rules work out for it."""
     shown_to_player = build_shown_to_player(slot, writer, content, week_day, rng)
     answer_key = build_answer_key(slot, shown_to_player, week_day, content)
 
@@ -225,6 +236,7 @@ def build_answer_key(slot, shown_to_player, week_day, content):
 
 
 def build_shown_to_player(slot, writer, content, week_day, rng):
+    """Make up an on-time essay for the slot, with soft tells if an AI wrote it."""
     student = writer["student"]
     day = week_day.day
     course = rng.choice(list_open_courses(content, day))
@@ -298,6 +310,7 @@ def deal_students(slots, content, rng):
 
 
 def list_mistypable_students(content):
+    """Return the students outside the stories whose ID roster_typo can mistype."""
     students = list_background_students(content)
 
     return [student for student in students if can_mistype(student.student_id)]
@@ -313,12 +326,14 @@ def list_background_students(content):
 
 
 def can_mistype(student_id):
+    """Check the ID is an S-412xx one whose last two digits differ, so a swap shows."""
     is_in_typo_range = student_id.startswith(TYPO_STUDENT_ID_PREFIX)
 
     return is_in_typo_range and student_id[-2] != student_id[-1]
 
 
 def show_student_id(slot, student_id):
+    """Swap the last two digits of the ID on a roster_typo paper."""
     if slot != ROSTER_TYPO_SLOT:
         return student_id
 
@@ -326,12 +341,14 @@ def show_student_id(slot, student_id):
 
 
 def list_open_courses(content, day):
+    """Return the courses with an assignment on the day."""
     courses = content["courses"].courses
 
     return [course for course in courses if find_assignment(course, day) is not None]
 
 
 def find_assignment(course, day):
+    """Return the course's assignment for the day, or None if it has none."""
     for assignment in course.assignments:
         if assignment.day == day:
             return assignment
@@ -340,6 +357,7 @@ def find_assignment(course, day):
 
 
 def pick_submitted(course, day, rng):
+    """Pick a submission time before the day's deadline, so the paper is on time."""
     deadline = find_assignment(course, day).deadline
     minutes_early = rng.randint(
         EARLIEST_MINUTES_BEFORE_DEADLINE, LATEST_MINUTES_BEFORE_DEADLINE
@@ -358,6 +376,7 @@ def find_unused_fragments(week_day, content, seed):
 
 
 def deal_excerpts(deck, count):
+    """Write excerpts one after another, and return them with the fragments left."""
     excerpts = []
     for _ in range(count):
         excerpt, deck = write_excerpt(deck)
@@ -390,6 +409,7 @@ def write_excerpt(deck):
 
 
 def label_papers(papers, rng):
+    """Shuffle the papers and give each a random-looking id."""
     shuffled = rng.sample(papers, len(papers))
     numbers = rng.sample(range(PAPER_ID_COUNT), len(papers))
     paper_ids = [f"p{number:05x}" for number in numbers]

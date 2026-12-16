@@ -1,6 +1,8 @@
 name: submission-service
 
 on:
+  # Anyone with write access can redeploy main from the Actions tab.
+  workflow_dispatch:
   push:
     branches: [main]
     tags: ["v*"]
@@ -48,7 +50,7 @@ jobs:
       - run: pytest --cov=app --cov-fail-under=100
 
   push:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [combined-lint, test]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -69,7 +71,7 @@ jobs:
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/submission-service:${{ github.sha }}
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: push
     runs-on: ubuntu-latest
     timeout-minutes: 30

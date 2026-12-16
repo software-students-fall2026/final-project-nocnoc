@@ -17,6 +17,10 @@ extend-exclude = '^/(\.automations|ai|\.github)/'
 [tool.pylint.main]
 max-line-length = 88
 
+[tool.pylint.basic]
+# docs/code-style.md: every module, class and function has a docstring, except a test,
+# whose name says what it checks.
+no-docstring-rgx = "^(_|test_)"
+
 [tool.pylint.messages_control]
-# docs/code-style.md: names do the explaining, so no required docstrings
-disable = ["missing-module-docstring", "missing-class-docstring", "missing-function-docstring", "too-few-public-methods"]
+disable = ["too-few-public-methods"]

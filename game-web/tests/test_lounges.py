@@ -1,3 +1,5 @@
+"""Tests for opening, joining, finding and polling peer review lounges."""
+
 from datetime import timedelta
 
 import mongomock

@@ -1,3 +1,5 @@
+"""The words on the stamps and the reasons the policy gives."""
+
 ESSAY_STAMPS = {"graded": "GRADED", "referred": "REFERRED"}
 FORM_STAMPS = {"graded": "APPROVE", "referred": "DENY"}
 REASON_LABELS = {
@@ -12,4 +14,5 @@ REASON_LABELS = {
 
 
 def pick_stamp_labels(kind):
+    """Return GRADED and REFERRED for an essay, APPROVE and DENY for a form."""
     return ESSAY_STAMPS if kind == "essay" else FORM_STAMPS

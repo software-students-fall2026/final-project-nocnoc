@@ -1,3 +1,5 @@
+"""Tests for playing a lounge: steps, guesses, the reveal, time and scores."""
+
 import re
 from datetime import timedelta
 
@@ -388,6 +390,7 @@ HTMX = {"HX-Request": "true"}
 
 
 def htmx_guess(client, code, choice, text_number):
+    """Guess as the page's htmx does, and return the final response."""
     data = {"guess": choice, "text_number": text_number}
     return client.post(
         f"/lounges/{code}/guess", data=data, headers=HTMX, follow_redirects=True
@@ -596,10 +599,12 @@ def test_nothing_reopens_a_lounge_that_just_closed(app, client, lounge_with_two_
 
 
 def run_out_the_clock(app, code):
+    """Move the end of guessing a second into the past."""
     set_lounge(app, code, guessing_ends_at=utc_now() - timedelta(seconds=1))
 
 
 def seconds_given(app, code):
+    """Return how many seconds the current text was given for guessing."""
     lounge = stored_lounge(app, code)
     time_given = lounge["guessing_ends_at"] - lounge["guessing_started_at"]
 
@@ -797,12 +802,14 @@ def test_a_guest_sees_three_stamps(client, sign_in, lounge_with_two_guests):
 
 
 def change_time(client, code, change, text_number=1):
+    """Press the host's more or less time button for this text."""
     data = {"change": change, "text_number": text_number}
 
     return client.post(f"/lounges/{code}/time", data=data)
 
 
 def seconds_left(app, code):
+    """Return the seconds left for guessing the current text."""
     left = stored_lounge(app, code)["guessing_ends_at"] - utc_now()
 
     return left.total_seconds()

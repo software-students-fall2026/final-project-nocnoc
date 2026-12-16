@@ -1,3 +1,5 @@
+"""Tests for the shared layout: the window, htmx, the script and the CSS."""
+
 import json
 import re
 from pathlib import Path
@@ -35,6 +37,8 @@ LOOKED_UP_ID = re.compile(r'getElementById\("([^"]+)"\)')
 
 @pytest.fixture(name="page")
 def render_base_page(app, client):
+    """Return base.html rendered on its own, with no page inside."""
+
     # No real page renders base.html on its own until sign-in exists.
     def show_base_page():
         return render_template("base.html")
