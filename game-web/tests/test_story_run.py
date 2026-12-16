@@ -278,7 +278,7 @@ def test_home_offers_to_continue_an_unfinished_story(client, run_at_memo):
     page = client.get("/").text
 
     assert run_at_memo["ending"] is None
-    assert '<a class="button menu-item" href="/run" data-default="true">' in page
+    assert '<a class="button menu-item" href="/map" data-default="true">' in page
     assert "Replaces your story" in page
 
 

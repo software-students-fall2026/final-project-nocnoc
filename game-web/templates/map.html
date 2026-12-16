@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Campus - Homework, Please{% endblock %}
+{% block place %}Campus{% endblock %}
+
+{% block desktop %}
+<main class="desktop" data-layout="map">
+  <h1 class="screen-name">Campus</h1>
+  <ul class="desktop-icons">
+    {% for place in places %}
+    <li>
+      <a class="desktop-icon" href="{{ place.href }}">
+        <img src="{{ url_for('static', filename='icons/' ~ place.icon) }}" alt="">
+        <span>{{ place.name }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</main>
+{% endblock %}
