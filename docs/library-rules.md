@@ -82,7 +82,7 @@ Never guess a function name or an import path. Check the installed version and t
 
 ## pytest, black, pylint
 
-- Never use `--cov=.` or `--cov=tests`. Do `pytest --cov=app --cov-fail-under=80`.
+- Never use `--cov=.` or `--cov=tests`. Do `pytest --cov=app --cov-fail-under=100`.
 - Never write to the real `content/` folder in a test. Use `tmp_path` and `monkeypatch`.
 - Never add `# pylint: disable` without a reason on the same line.
 - Black and pylint both use line length 88, set in `pyproject.toml`.

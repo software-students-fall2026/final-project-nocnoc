@@ -26,7 +26,7 @@ Builds one day's memo and papers. The same request always gives the same respons
 | `flags` | list of strings | The run's flags at the start of the day |
 | `seed` | integer | The run's seed. It never leaves the server side. |
 
-An invalid request gets status 400.
+An invalid request gets status 400. A day from 0 to 5 that the content does not cover yet gets status 404.
 
 ### Response
 
@@ -104,7 +104,7 @@ An automatic stamp at the end of a shift sets no flags.
 
 ## `GET /api/rulebook/<day>`
 
-The rules in force on a day, as the player reads them, in the order they run. A day outside 0 to 5 gets status 404.
+The rules in force on a day, as the player reads them, in the order they run. A day outside 0 to 5, or one the content does not cover yet, gets status 404.
 
 ```json
 {

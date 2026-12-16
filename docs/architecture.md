@@ -300,26 +300,29 @@ submission-service/content/
 
 ```yaml
 days:
-  - day: 3
-    memo: |
-      AI policy v1.1. Every paper now shows an AI likelihood.
-      Refer at 80% or above. 98% accurate.*
+  - day: 1
+    memo: |-
+      From the Office of the Dean.
+      Every paper must now come from a student on your roster and stay within the course word limit.
+
+      * The submission portal had brief maintenance at 11:50 PM.
+      * The registrar apologizes for ID errors in the S-412xx range.
     rules_in_force:
       - staff_exempt
       - my_courses
       - on_time
       - on_roster
       - word_limit
-      - ai_phrase
-      - detector
     generated_papers:               # the story papers for the day fill the rest of the mailbox
-      - policy_gets_wrong
+      - roster_typo
       - policy_gets_right
 ```
 
 The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers plus generated papers equal the day's total for every flag combination.
 
-`courses.yaml` has a `courses` list. Each course has `code`, `title`, `assignments`, `word_limit` and `library`; each course has at least one assignment, and its assignment days are unique. Each assignment has a `day` and a `deadline`. The rule checks the assignment deadline for the current day; if that course has no assignment that day, there is no deadline to check. Deadlines and paper submission times are ISO 8601 date-times without a time-zone offset, matching the in-game time convention in [contracts.md](contracts.md). `roster.yaml` has a `roster` list with each student's `name` and `student_id`. `phrases.yaml` has a `phrases` list of strings. `fragments.yaml` has a non-empty `fragments` list of non-empty sentence strings; it does not define categories or template variables.
+Each entry in `generated_papers` names a slot: `policy_gets_right`, a clean human paper the policy grades, or `roster_typo`, a human paper whose S-412xx student ID the registrar mistyped, so `on_roster` refers it. A misspelled slot stops startup. A new slot, such as an AI paper that slips through, is added to `GENERATED_PAPER_SLOTS` in `content.py`, to the generator, and to its grievance.
+
+`courses.yaml` has a `courses` list. Each course has `code`, `title`, `assignments`, `word_limit` and `library`; each course has at least one assignment, and its assignment days are unique. Each assignment has a `day` and a `deadline`. The rule checks the assignment deadline for the current day; if that course has no assignment that day, there is no deadline to check. Deadlines and paper submission times are ISO 8601 date-times without a time-zone offset, matching the in-game time convention in [contracts.md](contracts.md). `roster.yaml` has a `roster` list with each student's `name` and `student_id`; no two students share a name or an ID, because the rules look a student up by name and the generator deals each roster row to at most one paper a day. `phrases.yaml` has a `phrases` list of strings. `fragments.yaml` has a non-empty `fragments` list of non-empty, unique sentence strings; it does not define categories or template variables.
 
 `week.yaml` validates each `rules_in_force` entry against the rule names in [contracts.md](contracts.md), so a misspelling fails startup rather than silently disabling a rule.
 
@@ -342,17 +345,21 @@ The days' totals are 3, 5, 6, 7, 8 and 8 papers. A test checks that story papers
 
 The player's stamp carries no reason. Suspecting AI is not a rule: the player refers a paper the policy grades, which goes against the policy.
 
-A form is checked by `form_rule` alone, in place of the other rules: approve withdrawals and loss notices, deny an appeal at 80% or more.
+A form is checked by `form_rule` alone, in place of the other rules: approve withdrawals and scholarship-loss notices, deny an appeal at 80% or more.
 
 ### Generating papers
 
-`generate_batch(day, seed, flags)` returns the day's papers. It is a pure function: the same arguments always give the same batch, so nothing is stored.
+`generate_batch(day, seed, flags, content)` returns the day's memo and papers, or `None` for a day `week.yaml` does not cover, which the routes answer with 404. It is a pure function: the same arguments always give the same batch, so nothing is stored. Every choice comes from one `random.Random(f"{seed}:{day}")`, which gives the same sequence in every gunicorn worker.
 
 1. Take the story papers for the day whose `appears_only_if_flags` are all in `flags`.
-2. Take the `generated_papers` list for the day from `week.yaml`, and add plain papers for any story paper that was skipped.
-3. Build each generated paper from the fragments, rendered with Jinja. The text, course, student, submit time and references come from one seeded random generator.
-4. Set `really_ai_written`, then `detector_score`, then work out `policy_says` with the rules, then set `deserves_referral`.
+2. Take the `generated_papers` list for the day from `week.yaml`, and add a `policy_gets_right` paper for any story paper that was skipped.
+3. Build each generated paper. The fragments are shuffled once per run, with their own `random.Random(f"{seed}:fragments")`, and each day is dealt from the part left after every earlier day's most possible papers, so no two papers in a run share a sentence: each excerpt takes fragments until it reaches 60 words, skipping any that would take it past 100. The roster students who appear on no story paper are shuffled once per batch and dealt out the same way, `roster_typo` papers first, so no student hands in two papers on one day. Its course has an assignment that day, and it is submitted before that deadline.
+4. Set `really_ai_written`, then `detector_score` (null for generated papers until the detector is built), then work out `policy_says` with the rules, then set `deserves_referral`.
 5. Shuffle with the seed and give each paper a random-looking id.
+
+The rules read the content as plain data, with the courses dumped by `model_dump(mode="json")`, because `on_time` parses deadlines from strings. The line the player reads for each rule is `RULE_TEXTS` in `rules.py`.
+
+At startup, `check_content` stops the service, naming the day, when the content cannot fill a day that needs generated papers: a missing content file, a fragment over 40 words, fewer than 100 fragment words for each generated paper the day and every earlier day can have, no course with an assignment that day, a word limit of 300 or less, fewer roster students outside the stories than generated papers the day can have, or fewer of them with an S-412xx ID whose last two digits differ than the day's `roster_typo` papers.
 
 ### The detector
 
@@ -470,11 +477,10 @@ submission-service/
   app/
     __init__.py
     routes.py
-    schemas.py             pydantic models
+    content.py             pydantic models; reads and checks content/
     rules.py               one function per rule name
     generator.py
     detector.py
-    content_loader.py      reads and checks content/
   content/                 see section 4
   tests/
   Dockerfile
