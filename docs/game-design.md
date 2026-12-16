@@ -52,14 +52,14 @@ What the report card shows, with the story papers included.
 | --- | --- | --- |
 | 0 | 0 of 0 | 0 |
 | 1 | 0 of 1 | 2 |
-| 2 | 2 of 3 | 0 |
-| 3 | 1 of 3 | 3 |
-| 4 | 1 of 4 | 1 (2 if you referred Mei) |
-| 5 | 1 of 3 or 1 of 4 | 3 |
+| 2 | 1 of 2 | 0 |
+| 3 | 0 of 2 | 2 |
+| 4 | 0 of 3 | 0 (1 if you referred Mei) |
+| 5 | 0 of 3 or 0 of 4 | 0 |
 
-Day 5 depends on Gus: if you suspected him, his last paper is human. On Day 3 the detector starts hitting students who simply write formally. On Day 4 a new AI model arrives and the policy barely notices.
+Day 5 depends on Gus: if you suspected him, his last paper is human. On Day 3 the detector flags two innocent students: Mei, who writes formally, and Lena, whose paper includes Kai's AI-polished paragraph. On Day 4 a new AI model arrives and the policy does not catch it. If you referred Mei, her appeal is also wrongly referred.
 
-Every report card shows the real numbers: "AI caught: 1 of 4" and "Innocent flagged: 2". Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
+Every report card shows the real numbers. On Day 3, it says "AI caught: 0 of 2" and "Innocent flagged: 2". Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
 
 ### Reading papers
 

@@ -323,7 +323,7 @@ def test_every_flag_combination_fills_the_day(day, total):
 
 @pytest.mark.parametrize(
     "day, expected_caught, expected_innocents",
-    [(0, 0, 0), (1, 0, 2), (2, 2, 0), (3, 1, 3), (4, 1, 1), (5, 1, 3)],
+    [(0, 0, 0), (1, 0, 2), (2, 1, 0), (3, 0, 2), (4, 0, 0), (5, 0, 0)],
 )
 def test_policy_decay_matches_the_design_for_every_flag_combination(
     day, expected_caught, expected_innocents
@@ -344,10 +344,10 @@ def test_policy_decay_matches_the_design_for_every_flag_combination(
         if day == 5:
             expected_ai_papers = 4 if "gus_graded" in flags else 3
         else:
-            expected_ai_papers = {0: 0, 1: 1, 2: 3, 3: 3, 4: 4}[day]
+            expected_ai_papers = {0: 0, 1: 1, 2: 2, 3: 2, 4: 3}[day]
         expected_flagged_innocents = expected_innocents
         if day == 4 and "mei_referred" in flags:
-            expected_flagged_innocents = 2
+            expected_flagged_innocents = 1
         assert len(ai_papers) == expected_ai_papers, flags
         assert ai_caught == expected_caught, flags
         assert innocents_flagged == expected_flagged_innocents, flags
