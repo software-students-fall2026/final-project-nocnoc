@@ -160,11 +160,11 @@ The deploy job has its own `concurrency` group for its service, `deploy-game-web
 
 ### Badges
 
-The top of `README.md` shows one badge per workflow:
+The top of `README.md` shows one badge per workflow, each linking to its runs, then one Docker Hub badge per image:
 
 ```markdown
-![game-web](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/game-web.yml/badge.svg)
-![submission-service](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml/badge.svg)
+[![game-web](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/game-web.yml/badge.svg)](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/game-web.yml)
+[![submission-service](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml/badge.svg)](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml)
 ```
 
 ## Versions
