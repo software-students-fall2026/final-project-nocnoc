@@ -130,7 +130,11 @@ def read_pack_form(form):
 
 def explain_bad_pack(error):
     """Name the first problem by where it is, such as Text 3, so it can be found."""
-    where = error.errors()[0]["loc"]
+    errors = error.errors()
+    first = next(
+        (item for item in errors if item["type"] != "extra_forbidden"), errors[0]
+    )
+    where = first["loc"]
     if where[:1] == ("texts",) and len(where) > 1:
         return f"Text {where[1] + 1}: {TEXT_RULES.get(where[-1], TEXT_SHAPE)}"
     if where:
