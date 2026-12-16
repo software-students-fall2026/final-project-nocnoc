@@ -16,6 +16,7 @@ PUBLIC_ENDPOINTS = {
     "login.show_register",
     "login.register",
     "check_health",
+    "send_favicon",
     "static",
 }
 
@@ -242,9 +243,12 @@ def test_session_cookie_is_locked_down_and_lasts_7_days(client):
     expires = parsedate_to_datetime(cookie.split("Expires=")[1].split(";")[0])
     days_left = (expires - datetime.now(timezone.utc)) / timedelta(days=1)
 
+    assert cookie.startswith("__Host-session=")
     assert "Secure" in cookie
     assert "HttpOnly" in cookie
     assert "SameSite=Lax" in cookie
+    assert "Domain=" not in cookie
+    assert "Path=/;" in cookie
     assert 6.99 < days_left <= 7
 
 

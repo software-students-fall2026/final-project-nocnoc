@@ -3,8 +3,16 @@ name: submission-service tests
 on:
   push:
     branches: [main]
+    paths:
+      - "submission-service/**"
+      - ".github/workflows/submission-service.yml"
+      - "pyproject.toml"
   pull_request:
     branches: [main]
+    paths:
+      - "submission-service/**"
+      - ".github/workflows/submission-service.yml"
+      - "pyproject.toml"
 
 permissions:
   contents: read
