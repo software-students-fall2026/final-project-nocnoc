@@ -7,12 +7,12 @@ from pymongo.errors import PyMongoError
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app import leaderboard, login, lounges, players, shop, story_run
+from app import leaderboard, login, lounges, packs, players, shop, story_run
 
 MONGO_TIMEOUT_MS = 2000
 # Our forms are a few short fields. Anything bigger is refused before it is read.
 MAX_FORM_BYTES = 16 * 1024
-AREAS = (login, players, story_run, shop, leaderboard, lounges)
+AREAS = (login, players, story_run, shop, leaderboard, lounges, packs)
 COOKIE_SETTINGS = {
     "SESSION_COOKIE_SECURE": True,
     "SESSION_COOKIE_HTTPONLY": True,
@@ -20,13 +20,13 @@ COOKIE_SETTINGS = {
     "PERMANENT_SESSION_LIFETIME": timedelta(days=7),
 }
 ERROR_MESSAGES = {
-    403: "Whoa! We stopped that to keep you safe.",
-    404: "This page is not here. Maybe it went home for the day.",
-    405: "That button does not work like that.",
-    413: "That is way too much to send at once.",
-    502: "The mail room is not answering. Wait a moment and try again!",
+    403: "Request blocked.",
+    404: "Page not found.",
+    405: "Not allowed.",
+    413: "Too much to send.",
+    502: "Mail room unavailable.",
 }
-OTHER_ERROR = "Oops, something went wrong. Try again!"
+OTHER_ERROR = "Something went wrong."
 
 
 def create_app(config=None):

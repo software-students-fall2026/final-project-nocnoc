@@ -21,13 +21,10 @@ PASSWORD_LENGTHS = range(8, 129)
 # Checked for an unknown username, so that answer takes as long as a wrong password.
 DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
 
-WRONG_SIGN_IN = "The front desk does not know that name and password. Try again!"
-BAD_USERNAME = (
-    "Your name tag needs 3 to 20 letters or numbers. "
-    "You can use - and _ too, but no spaces."
-)
-BAD_PASSWORD = "Your password needs 8 to 128 letters, numbers or symbols."
-USERNAME_TAKEN = "Another teacher already has that name. Pick a different one!"
+WRONG_SIGN_IN = "Wrong username or password."
+BAD_USERNAME = "Username: 3 to 20 letters, numbers, - or _."
+BAD_PASSWORD = "Password: 8 to 128 characters."
+USERNAME_TAKEN = "Username taken."
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 TRUSTED_FETCH_SITES = {"same-origin", "none"}
 

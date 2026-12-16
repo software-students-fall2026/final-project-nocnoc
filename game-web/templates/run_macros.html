@@ -2,7 +2,9 @@
 <form method="post" action="{{ url_for('story_run.advance') }}">
   <input type="hidden" name="day" value="{{ day }}">
   <input type="hidden" name="stage" value="{{ stage }}">
-  <p><button type="submit">{{ label }}</button></p>
+  <div class="row" data-align="end">
+    <button type="submit" data-default="true">{{ label }}</button>
+  </div>
 </form>
 {% endmacro %}
 
@@ -29,10 +31,10 @@
 
 {% macro violation_notice(notice) %}
 {% if notice %}
-<div class="message-box" role="alert">Notice from the Dean: you broke the policy on {{ notice.student }}. It says {{ notice.policy_stamp }}{% if notice.policy_reason %}: {{ notice.policy_reason }}{% endif %}. Patience -{{ notice.patience_cost }}.</div>
+<div class="message-box" role="alert">Dean: {{ notice.student }} should be {{ notice.policy_stamp }}{% if notice.policy_reason %} ({{ notice.policy_reason }}){% endif %}. Patience -{{ notice.patience_cost }}.</div>
 {% endif %}
 {% endmacro %}
 
 {% macro shift_clock(seconds_left, stamped_id) %}
-<span class="clock" role="timer" aria-label="Time left" data-seconds-left="{{ seconds_left }}" data-when-time-is-up="{{ url_for('story_run.show_run', stamped=stamped_id) }}">{{ "%d:%02d" | format(seconds_left // 60, seconds_left % 60) }}</span>
+<span class="clock" role="timer" aria-label="Time left" data-seconds-left="{{ seconds_left }}" data-when-time-is-up="{{ url_for('story_run.show_run', stamped=stamped_id) }}"><span data-clock-face>{{ "%d:%02d" | format(seconds_left // 60, seconds_left % 60) }}</span></span>
 {% endmacro %}

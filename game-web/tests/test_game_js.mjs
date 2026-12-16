@@ -42,6 +42,30 @@ class FakeElement {
   }
 }
 
+// A countdown as the Lounge page draws it: the digits and a progress bar inside.
+class FakeClock {
+  constructor(secondsLeft, { whenTimeIsUp } = {}) {
+    this.dataset = { secondsLeft: String(secondsLeft) };
+    this.parts = {
+      "[data-clock-face]": { textContent: "" },
+      progress: { value: secondsLeft },
+    };
+    if (whenTimeIsUp !== undefined) {
+      // A shift clock: the digits only, and the page to open when time is up.
+      this.dataset.whenTimeIsUp = whenTimeIsUp;
+      this.parts.progress = null;
+    }
+  }
+
+  querySelector(selector) {
+    return this.parts[selector];
+  }
+
+  shows() {
+    return [this.parts["[data-clock-face]"].textContent, this.parts.progress?.value];
+  }
+}
+
 // A desk with one printout, its mat with two stamps, and the view buttons.
 class FakeDesk {
   constructor({ hasPaper = true } = {}) {
@@ -141,25 +165,37 @@ function loadGameScript({
   reduceMotion = false,
   typewriterElements = [],
   printElements = [],
+  clocks = [],
 } = {}) {
   const document = new FakeDocument();
   document.typewriterElements.push(...typewriterElements);
   document.printElements.push(...printElements);
+  document.clocks.push(...clocks);
   const timers = [];
   const intervals = [];
+  const cleared = [];
   const visits = [];
   const window = {
     location: { assign: (address) => visits.push(address) },
     matchMedia: () => ({ matches: reduceMotion }),
     setTimeout: (callback) => timers.push(callback),
+    // The id of an interval is its place in the list, counted from 1.
     setInterval: (callback, delay) => intervals.push({ callback, delay }),
+    clearInterval: (id) => cleared.push(id),
   };
   globalThis.document = document;
   globalThis.window = window;
   delete require.cache[require.resolve(GAME_SCRIPT)];
   require(GAME_SCRIPT);
 
-  return { document, timers, intervals, visits };
+  return { document, timers, intervals, cleared, visits };
+}
+
+// Fakes the wall clock for one test, so a test can jump ahead in time.
+function fakeTheTime(t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+
+  return (ms) => t.mock.timers.tick(ms);
 }
 
 function countRealTimers() {
@@ -174,13 +210,13 @@ function advanceTimers(timers) {
   }
 }
 
-test("response errors show their HTTP status", () => {
+test("response errors show one plain message", () => {
   const { document } = loadGameScript();
 
   document.dispatch("htmx:responseError", { detail: { xhr: { status: 502 } } });
 
   assert.equal(document.errorBox.hidden, false);
-  assert.equal(document.errorBox.textContent, "Something went wrong (502). Try again.");
+  assert.equal(document.errorBox.textContent, "Something went wrong.");
 });
 
 test("send errors show the connection message", () => {
@@ -191,7 +227,7 @@ test("send errors show the connection message", () => {
   assert.equal(document.errorBox.hidden, false);
   assert.equal(
     document.errorBox.textContent,
-    "Could not reach the server. Check your connection and try again.",
+    "No connection.",
   );
 });
 
@@ -386,68 +422,131 @@ test("reduced motion disables print keyframes in CSS", async () => {
   );
 });
 
-test("the countdown drops by one each second and stops at zero", () => {
-  const clock = new FakeElement("2");
-  clock.dataset.secondsLeft = "2";
-  const { document, intervals, visits } = loadGameScript();
-  document.clocks.push(clock);
+test("the countdown shows minutes and seconds from the server's time", (t) => {
+  fakeTheTime(t);
+  const clock = new FakeClock(75);
 
-  assert.equal(intervals.length, 1);
-  assert.equal(intervals[0].delay, 1000);
-  const tick = intervals[0].callback;
-  tick();
-  assert.equal(clock.textContent, 1);
-  tick();
-  tick();
-  assert.equal(clock.textContent, 0);
-  assert.equal(clock.dataset.secondsLeft, 0);
-  assert.deepEqual(visits, []);
+  loadGameScript({ clocks: [clock] });
+
+  assert.deepEqual(clock.shows(), ["1:15", 75]);
 });
 
-function startShiftClocks(...secondsLeft) {
-  const { document, intervals, visits } = loadGameScript();
-  for (const seconds of secondsLeft) {
-    const clock = new FakeElement("");
-    clock.dataset.secondsLeft = String(seconds);
-    clock.dataset.whenTimeIsUp = "/run?stamped=p1";
-    document.clocks.push(clock);
-  }
+test("a clock counts to its deadline, so a paused tab catches up", (t) => {
+  const waitMs = fakeTheTime(t);
+  const clock = new FakeClock(30);
+  const { intervals } = loadGameScript({ clocks: [clock] });
+  assert.equal(intervals.length, 1);
+  assert.equal(intervals[0].delay, 250);
 
-  return { document, visits, tick: intervals[0].callback };
+  waitMs(12_500);
+  intervals[0].callback();
+
+  assert.deepEqual(clock.shows(), ["0:18", 18]);
+});
+
+test("the countdown never goes below zero and then stops its timer", (t) => {
+  const waitMs = fakeTheTime(t);
+  const clock = new FakeClock(2);
+  const { intervals, cleared } = loadGameScript({ clocks: [clock] });
+
+  waitMs(5_000);
+  intervals[0].callback();
+
+  assert.deepEqual(clock.shows(), ["0:00", 0]);
+  assert.deepEqual(cleared, [1]);
+});
+
+test("the timer runs only while a clock with time left is on screen", (t) => {
+  fakeTheTime(t);
+  const { document, intervals } = loadGameScript();
+  assert.equal(intervals.length, 0);
+
+  document.clocks.push(new FakeClock(0));
+  document.dispatch("htmx:afterSwap");
+  assert.equal(intervals.length, 0);
+
+  document.clocks.push(new FakeClock(5));
+  document.dispatch("htmx:afterSwap");
+  document.dispatch("htmx:afterSwap");
+  assert.equal(intervals.length, 1);
+});
+
+test("a redrawn clock counts from the server's new time", (t) => {
+  const waitMs = fakeTheTime(t);
+  const { document, intervals } = loadGameScript({ clocks: [new FakeClock(30)] });
+  waitMs(10_000);
+  const redrawn = new FakeClock(25);
+
+  document.clocks.splice(0, 1, redrawn);
+  document.dispatch("htmx:afterSwap");
+  intervals[0].callback();
+
+  assert.deepEqual(redrawn.shows(), ["0:25", 25]);
+});
+
+test("a clock that runs out lets a later clock start a new timer", (t) => {
+  const waitMs = fakeTheTime(t);
+  const { document, intervals, cleared } = loadGameScript({
+    clocks: [new FakeClock(1)],
+  });
+  waitMs(1_000);
+  intervals[0].callback();
+
+  document.clocks.splice(0, 1, new FakeClock(20));
+  document.dispatch("htmx:afterSwap");
+
+  assert.deepEqual(cleared, [1]);
+  assert.equal(intervals.length, 2);
+});
+
+function startShiftClocks(t, ...secondsLeft) {
+  const waitMs = fakeTheTime(t);
+  const clocks = secondsLeft.map(
+    (seconds) => new FakeClock(seconds, { whenTimeIsUp: "/run?stamped=p1" }),
+  );
+  const { document, intervals, cleared, visits } = loadGameScript({ clocks });
+
+  return { document, clocks, cleared, visits, waitMs, tick: intervals[0].callback };
 }
 
-test("the shift clock shows minutes and seconds", () => {
-  const { document, tick } = startShiftClocks(66, 60, 1);
-
-  tick();
+test("the shift clock shows minutes and seconds and has no bar", (t) => {
+  const { clocks } = startShiftClocks(t, 66, 60, 1);
 
   assert.deepEqual(
-    document.clocks.map((clock) => clock.textContent),
-    ["1:05", "0:59", "0:00"],
+    clocks.map((clock) => clock.shows()),
+    [
+      ["1:06", undefined],
+      ["1:00", undefined],
+      ["0:01", undefined],
+    ],
   );
 });
 
-test("both clocks together ask for the report once, a second after 0", () => {
-  const { visits, tick } = startShiftClocks(1, 1);
+test("both shift clocks together ask for the report once, a second after 0", (t) => {
+  const { visits, cleared, waitMs, tick } = startShiftClocks(t, 1, 1);
 
+  waitMs(1_000);
   tick();
   assert.deepEqual(visits, []);
+  waitMs(1_000);
   tick();
   tick();
   assert.deepEqual(visits, ["/run?stamped=p1"]);
 });
 
-test("a page that arrives at 0 still asks for the report", () => {
-  const { visits, tick } = startShiftClocks(0);
+test("a shift page that arrives at 0 still asks for the report", (t) => {
+  const { visits, waitMs, tick } = startShiftClocks(t, 0);
 
+  waitMs(1_000);
   tick();
 
   assert.deepEqual(visits, ["/run?stamped=p1"]);
 });
 
-test("a stamp on its way is answered before the report opens", () => {
-  const { document, visits, tick } = startShiftClocks(0);
+test("a stamp on its way is answered before the report opens", (t) => {
+  const { document, visits, waitMs, tick } = startShiftClocks(t, 0);
   document.busyElement = new FakeElement();
+  waitMs(1_000);
   tick();
   assert.deepEqual(visits, []);
 

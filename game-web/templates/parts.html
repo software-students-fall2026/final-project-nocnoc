@@ -1,0 +1,48 @@
+{# Pieces of markup that more than one screen uses. #}
+
+{% macro message(text) %}
+{% if text %}
+<div class="message-box" role="alert">{{ text }}</div>
+{% endif %}
+{% endmacro %}
+
+{# One of several windows on a wide monitor. Its name places it on the desktop. #}
+{% macro window(title, name, close_url=none, close_label=none) %}
+<section class="window" data-window="{{ name }}" aria-labelledby="{{ name }}-title">
+  <h2 class="title-bar" id="{{ name }}-title">
+    <span class="title-text">{{ title }}</span>
+    {% if close_url %}
+    <a class="title-close" href="{{ close_url }}" aria-label="{{ close_label }}" title="{{ close_label }}">&times;</a>
+    {% endif %}
+  </h2>
+  <div class="window-body">{{ caller() }}</div>
+</section>
+{% endmacro %}
+
+{# A guest's card. The card-name, card-score and card-status words are what it says. #}
+{% macro guest_card(card) %}
+<li class="lounge-card" data-state="{{ card.state }}"{% if card.place %} data-place="{{ card.place }}"{% endif %}{% if card.is_me %} data-me="true"{% endif %}>
+  <span class="card-face" aria-hidden="true">{{ card.face }}</span>
+  <span class="card-words"><span class="card-name">{{ card.username }}</span> <span class="card-score">{{ card.score }}</span> <span class="card-status">{{ card.status }}</span></span>
+</li>
+{% endmacro %}
+
+{#
+  The host's buttons send the step they were shown, so a second click does nothing.
+  A button waiting for something has its own id, so a poll swaps it once it can go.
+#}
+{% macro step_button(code, phase, text_number, label, waiting=false) %}
+<form id="step-{{ phase }}-{{ text_number }}{{ '-waiting' if waiting }}" hx-preserve="true" method="post" action="{{ url_for('lounges.advance', code=code) }}">
+  <input type="hidden" name="phase" value="{{ phase }}">
+  <input type="hidden" name="text_number" value="{{ text_number }}">
+  <button type="submit" data-default="true"{% if waiting %} disabled{% endif %}>{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro time_button(code, change, text_number, label) %}
+<form id="time-{{ change }}-{{ text_number }}" hx-preserve="true" method="post" action="{{ url_for('lounges.give_or_take_time', code=code) }}">
+  <input type="hidden" name="change" value="{{ change }}">
+  <input type="hidden" name="text_number" value="{{ text_number }}">
+  <button type="submit">{{ label }}</button>
+</form>
+{% endmacro %}

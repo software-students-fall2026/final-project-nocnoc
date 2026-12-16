@@ -1,16 +1,18 @@
 {% extends "base.html" %}
 
-{% block window_title %}Homework, Please{% endblock %}
+{% block window_title %}Sign in{% endblock %}
 
 {% block content %}
-<h1>Homework, Please</h1>
-{% if error %}
-<div class="message-box" role="alert">{{ error }}</div>
-{% endif %}
-<form method="post" action="{{ url_for('login.sign_in') }}" novalidate>
-  <p><label>Username <input type="text" name="username" value="{{ username }}" autocomplete="username" maxlength="20" required></label></p>
-  <p><label>Password <input type="password" name="password" autocomplete="current-password" maxlength="128" required></label></p>
-  <p><button type="submit">Sign in</button></p>
+<p class="app-name">Homework, Please</p>
+{{ parts.message(error) }}
+<form class="form" method="post" action="{{ url_for('login.sign_in') }}" novalidate>
+  <label for="username">Username</label>
+  <input id="username" type="text" name="username" value="{{ username }}" autocomplete="username" maxlength="20" required>
+  <label for="password">Password</label>
+  <input id="password" type="password" name="password" autocomplete="current-password" maxlength="128" required>
+  <div class="row">
+    <button type="submit" data-default="true">Sign in</button>
+    <a class="button" href="{{ url_for('login.show_register') }}">Create account</a>
+  </div>
 </form>
-<p><a href="{{ url_for('login.show_register') }}">Create an account</a></p>
 {% endblock %}

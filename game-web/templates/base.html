@@ -1,23 +1,51 @@
+{% import "parts.html" as parts -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>
-  <title>{% block title %}Homework, Please{% endblock %}</title>
+  <title>{% block title %}{{ self.window_title() }} - Homework, Please{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='game.css') }}">
   <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='game.js') }}" defer></script>
 </head>
 <body>
   <div id="error-box" class="message-box" role="alert" hidden></div>
-  <div class="monitor">
-    <main class="window">
-      <header class="title-bar">{% block window_title %}Homework, Please{% endblock %}</header>
-      <div class="window-body">
-        {% block content %}{% endblock %}
-      </div>
-    </main>
+  {# Every page is the same monitor: a desktop of windows above a taskbar. #}
+  <div class="monitor" data-size="{% block monitor_size %}full{% endblock %}">
+    <div class="screen">
+      {% block desktop %}
+      <main class="desktop" data-layout="single">
+        <section class="window" data-window="main" aria-labelledby="main-title">
+          <h1 class="title-bar" id="main-title"><span class="title-text">{% block window_title %}{% endblock %}</span></h1>
+          <div class="window-body">
+            {% block content %}{% endblock %}
+          </div>
+        </section>
+      </main>
+      {% endblock %}
+      <footer class="taskbar">
+        {% block start %}
+        {% if session.username %}
+        <a class="button start-button" href="{{ url_for('players.show_home') }}">Home</a>
+        {% endif %}
+        {% endblock %}
+        <span class="taskbar-place">{% block place %}{% endblock %}</span>
+        <ul class="tray">
+          {% block tray %}
+          {% if session.username %}
+          <li>{{ session.username }}</li>
+          <li>
+            <form method="post" action="{{ url_for('login.sign_out') }}">
+              <button type="submit" class="tray-button">Sign out</button>
+            </form>
+          </li>
+          {% endif %}
+          {% endblock %}
+        </ul>
+      </footer>
+    </div>
   </div>
   {% block desk %}{% endblock %}
 </body>

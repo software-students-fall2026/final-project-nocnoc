@@ -55,19 +55,19 @@ def other_device(app, username):
 def test_title_page_has_the_sign_in_form_in_a_window(client):
     page = client.get("/login").text
 
-    assert '<main class="window">' in page
-    assert '<header class="title-bar">Homework, Please</header>' in page
-    assert '<form method="post" action="/login" novalidate>' in page
+    assert '<section class="window" data-window="main"' in page
+    assert '<span class="title-text">Sign in</span>' in page
+    assert '<form class="form" method="post" action="/login" novalidate>' in page
     assert 'name="username"' in page
-    assert '<input type="password" name="password"' in page
-    assert '<a href="/register">Create an account</a>' in page
+    assert '<input id="password" type="password" name="password"' in page
+    assert '<a class="button" href="/register">Create account</a>' in page
 
 
 def test_register_page_has_the_form_in_a_window(client):
     page = client.get("/register").text
 
-    assert '<header class="title-bar">Create an account</header>' in page
-    assert '<form method="post" action="/register" novalidate>' in page
+    assert '<span class="title-text">Create account</span>' in page
+    assert '<form class="form" method="post" action="/register" novalidate>' in page
     assert 'autocomplete="new-password"' in page
 
 
@@ -288,8 +288,8 @@ def test_signed_in_player_sees_their_name_in_a_window(client):
 
     page = client.get("/").text
 
-    assert '<main class="window">' in page
-    assert "<p>Signed in as mei-chen.</p>" in page
+    assert '<section class="window" data-window="main"' in page
+    assert "<li>mei-chen</li>" in page
     assert '<form method="post" action="/logout">' in page
 
 
@@ -400,7 +400,7 @@ def test_error_pages_keep_the_username_but_never_the_password(client):
 def test_errors_show_in_a_message_box_in_the_window(client, path, data):
     page = client.post(path, data={**data, "password": PASSWORD}).text
 
-    assert '<main class="window">' in page
+    assert '<section class="window" data-window="main"' in page
     assert re.search(r'<div class="message-box" role="alert">[^<]+</div>', page)
 
 
@@ -482,7 +482,7 @@ def test_error_pages_are_plain_words_in_the_game_window(client, sign_in, visit, 
     response = client.open(**visit)
 
     assert response.status_code == status
-    assert '<header class="title-bar">Oops!</header>' in response.text
+    assert '<span class="title-text">Error</span>' in response.text
     assert re.search(
         r'<div class="message-box" role="alert">[^<]+</div>', response.text
     )
@@ -498,5 +498,5 @@ def test_a_crash_shows_plain_words_in_the_game_window(app, client, sign_in):
     response = client.get("/")
 
     assert response.status_code == 500
-    assert '<header class="title-bar">Oops!</header>' in response.text
-    assert "Oops, something went wrong. Try again!" in response.text
+    assert '<span class="title-text">Error</span>' in response.text
+    assert "Something went wrong." in response.text

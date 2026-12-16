@@ -45,14 +45,24 @@ def render_base_page(app, client):
 
 
 def test_page_sits_in_a_window_and_loads_our_files(page):
-    assert '<div class="monitor">' in page
-    assert '<main class="window">' in page
-    assert '<header class="title-bar">Homework, Please</header>' in page
+    assert '<div class="monitor" data-size="full">' in page
+    assert '<main class="desktop" data-layout="single">' in page
+    assert '<h1 class="title-bar" id="main-title">' in page
+    assert '<footer class="taskbar">' in page
     assert '<div id="error-box" class="message-box" role="alert" hidden></div>' in page
     assert page.index("error-box") < page.index('class="monitor"')
     assert 'href="/static/game.css"' in page
     assert 'src="/static/htmx.min.js"' in page
     assert 'src="/static/game.js"' in page
+
+
+def test_every_page_but_the_shift_fills_the_browser(client, sign_in):
+    sign_in("mei-chen")
+
+    page = client.get("/lounges").text
+
+    assert '<div class="monitor" data-size="full">' in page
+    assert '<main class="desktop" data-layout="faculty-lounge">' in page
 
 
 def test_htmx_config_allows_no_eval_or_inline_styles(page):
@@ -104,3 +114,36 @@ def test_every_css_variable_used_is_defined():
 
     assert used
     assert used <= defined, used - defined
+
+
+def test_the_game_name_shows_once_on_the_sign_in_page(client):
+    page = client.get("/login").text
+    body = page.split("<body>")[1]
+
+    assert body.count("Homework, Please") == 1
+
+
+HOME_BUTTON = '<a class="button start-button" href="/">Home</a>'
+
+
+@pytest.mark.parametrize("path", ["/lounges", "/packs/new", "/no-such-page"])
+def test_every_signed_in_page_has_a_home_button(client, sign_in, path):
+    sign_in("mei-chen")
+
+    assert HOME_BUTTON in client.get(path).text
+
+
+def test_home_itself_and_signed_out_pages_have_no_home_button(client, sign_in):
+    signed_out = client.get("/login").text
+    sign_in("mei-chen")
+
+    assert HOME_BUTTON not in signed_out
+    assert HOME_BUTTON not in client.get("/").text
+
+
+def test_the_browser_tab_names_the_window(client, sign_in):
+    signed_out = client.get("/login").text
+    sign_in("mei-chen")
+
+    assert "<title>Sign in - Homework, Please</title>" in signed_out
+    assert "<title>Home - Homework, Please</title>" in client.get("/").text

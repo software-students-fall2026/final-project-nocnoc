@@ -16,7 +16,7 @@ from tests.run_helpers import (
     stamp_every_paper,
 )
 
-NOTICE = "Notice from the Dean: you broke the policy on"
+NOTICE = "Dean:"
 SHOWN = {paper["id"]: paper["shown_to_player"] for paper in BATCH["papers"]}
 
 
@@ -34,7 +34,7 @@ def read_printout(page):
 
 
 def read_panel(page, title):
-    start = page.index(f'<h2 class="title-bar">{title}')
+    start = page.index(f'<span class="title-text">{title}')
     return re.split("</section>|</details>", page[start:])[0]
 
 
@@ -47,7 +47,7 @@ def test_desk_starts_with_every_paper_in_the_inbox(client, run_at_shift):
     page = open_desk(client)
 
     inbox = read_panel(page, "Inbox (5)")
-    assert "<h1>Day 1</h1>" in page
+    assert '<h1 class="screen-name">Day 1</h1>' in page
     for paper in run_at_shift["papers_today"]:
         shown = paper["shown_to_player"]
         link = f'<a href="/run?paper={paper["id"]}"'
@@ -102,7 +102,7 @@ def test_only_a_paper_still_in_the_inbox_prints(client, run_at_shift, paper_id):
 
     assert len(run_at_shift["papers_today"]) == 5
     assert read_printout(page) is None
-    assert "Pick a paper from the inbox to print it." in page
+    assert "Pick a paper." in page
 
 
 def test_stamped_paper_moves_from_the_inbox_to_the_pile(client, run_at_shift):
@@ -124,8 +124,8 @@ def test_stamped_paper_moves_from_the_inbox_to_the_pile(client, run_at_shift):
 @pytest.mark.parametrize(
     "student, decision, notice",
     [
-        ("Dana Okafor", "graded", "Dana Okafor. It says REFERRED: Late."),
-        ("Mei Chen", "referred", "Mei Chen. It says GRADED."),
+        ("Dana Okafor", "graded", "Dana Okafor should be REFERRED (Late)."),
+        ("Mei Chen", "referred", "Mei Chen should be GRADED."),
         ("Dana Okafor", "referred", None),
         ("Mei Chen", "graded", None),
     ],
@@ -151,8 +151,8 @@ def test_last_stamp_still_brings_its_notice_on_the_report(client, run_at_shift):
 
     page = client.get(response.headers["Location"], follow_redirects=True).text
     assert last == "Tom Reyes" and run_at_shift["stage"] == "shift"
-    assert "Report card" in page
-    assert f"{NOTICE} Tom Reyes. It says REFERRED: Over limit." in page
+    assert '<span class="title-text">Report</span>' in page
+    assert f"{NOTICE} Tom Reyes should be REFERRED (Over limit)." in page
 
 
 def test_asking_about_an_unstamped_paper_tells_nothing(client, run_at_shift):
@@ -184,7 +184,7 @@ def test_approved_form_scores_as_graded(app, client, run_at_shift):
     stamp_every_paper(client)
     report = client.get("/run", follow_redirects=True).text
     assert find_run(app)["patience"] < run_at_shift["patience"]
-    assert "It says DENY: Late." in page
+    assert "should be DENY (Late)." in page
     assert 'data-decision="graded">APPROVE</strong>' in page
     assert 'data-decision="graded">APPROVE</strong>' in report
     assert 'data-decision="referred">DENY</strong>' in report
@@ -299,6 +299,15 @@ def test_printer_display_says_whether_a_page_is_out(client, run_at_shift):
     printed = print_paper(client, "Mei Chen")
 
     assert run_at_shift["day"] == 1
-    assert "Pick a paper from the inbox to print it." in waiting
-    assert "1 page. Drag it to the mat." in printed
-    assert "Pick a paper from the inbox" not in printed
+    assert "Pick a paper." in waiting
+    assert "Printed." in printed
+    assert "Pick a paper." not in printed
+
+
+def test_the_shift_has_no_home_button_so_no_one_leaves_the_clock_by_accident(
+    client, run_at_shift
+):
+    page = open_desk(client)
+
+    assert run_at_shift["stage"] == "shift"
+    assert 'class="button start-button"' not in page

@@ -1,0 +1,21 @@
+{# A question with one action and a way back, such as Join, Leave or Close. #}
+{% extends "base.html" %}
+
+{% block window_title %}{{ title }}{% endblock %}
+{% block place %}Peer Review{% endblock %}
+
+{% block content %}
+<p>{{ question }}</p>
+{% if detail %}
+<p class="note">{{ detail }}</p>
+{% endif %}
+<form class="row" data-align="end" method="post" action="{{ action }}">
+  {% if fields %}
+  {% for name, value in fields.items() %}
+  <input type="hidden" name="{{ name }}" value="{{ value }}">
+  {% endfor %}
+  {% endif %}
+  <button type="submit" data-default="true">{{ title }}</button>
+  <a class="button" href="{{ back }}">Back</a>
+</form>
+{% endblock %}

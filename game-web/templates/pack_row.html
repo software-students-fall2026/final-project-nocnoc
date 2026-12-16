@@ -1,0 +1,15 @@
+<li class="pack-row">
+  <label class="pack-row-text"><span class="pack-row-name">Text</span>
+    <textarea name="text" rows="5" maxlength="{{ max_text_characters }}" required>{{ row.text }}</textarea>
+  </label>
+  <div class="row">
+    <label>Answer
+      <select name="answer">
+        {% for value, label in answers.items() %}
+        <option value="{{ value }}"{% if value == row.answer %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="button" hx-delete="{{ url_for('packs.remove_row') }}" hx-target="closest .pack-row" hx-swap="outerHTML" hx-params="none">Remove</button>
+  </div>
+</li>

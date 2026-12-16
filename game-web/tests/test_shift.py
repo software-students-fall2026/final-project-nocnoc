@@ -164,7 +164,7 @@ def test_shift_goes_on_until_every_paper_is_stamped(app, client, run_at_shift):
 
     page = client.get("/run", follow_redirects=True).text
     assert find_run(app)["stage"] == "report"
-    assert "Report card" in page
+    assert '<span class="title-text">Report</span>' in page
 
 
 def test_day_1_report_counts_what_the_policy_did(client, run_at_shift):
@@ -173,8 +173,8 @@ def test_day_1_report_counts_what_the_policy_did(client, run_at_shift):
     page = client.get("/run", follow_redirects=True).text
 
     assert run_at_shift["day"] == 1
-    assert "The policy caught 0 of 1 AI papers today." in page
-    assert "It flagged 2 innocent students." in page
+    assert "AI caught: 0 of 1" in page
+    assert "Innocent flagged: 2" in page
 
 
 def open_report(client):
@@ -189,7 +189,7 @@ def test_report_shows_the_day_and_the_meters(app, client, run_at_shift):
     page = open_report(client)
 
     assert run_at_shift["day"] == 1
-    assert "<h1>Day 1</h1>" in page
+    assert '<span class="taskbar-place">Day 1</span>' in page
     assert "Policy score: 5\n" in page
     assert "Patience: 1\n" in page
     assert "Truth ledger: -4\n" in page
@@ -208,13 +208,12 @@ def test_report_ties_the_truth_to_each_student(
 ):
     stamp_every_paper(client, decision)
 
-    articles = open_report(client).split("<article")[1:]
+    tbody = open_report(client).split("<tbody>")[1]
+    rows = re.findall(r"<tr>(.*?)</tr>", tbody, re.DOTALL)
 
-    article = " ".join(next(text for text in articles if student in text).split())
-    assert len(articles) == len(run_at_shift["papers_today"])
-    assert f"<h2>{student}</h2>" in article
-    assert f"Your stamp: {lines[0]} The policy: {lines[1]}" in article
-    assert f"The truth: {lines[2]}" in article
+    papers = [" ".join(re.sub("<[^>]+>", " ", row).split()) for row in rows]
+    assert len(papers) == len(run_at_shift["papers_today"])
+    assert f"{student} {lines[0]} {lines[1]} {lines[2]}" in papers
 
 
 def test_report_shows_the_grievance_of_each_wronged_student(client, run_at_shift):
@@ -235,7 +234,7 @@ def test_report_counts_one_innocent_student_as_one(app, client, run_at_shift):
     stamp_every_paper(client)
 
     assert run_at_shift["papers_today"][1]["id"] == PAPER_IDS["Dana Okafor"]
-    assert "It flagged 1 innocent student." in open_report(client)
+    assert "Innocent flagged: 1" in open_report(client)
 
 
 def test_shop_comes_before_the_next_memo(app, client, run_at_shift):
@@ -249,7 +248,7 @@ def test_shop_comes_before_the_next_memo(app, client, run_at_shift):
     assert run_at_shift["stage"] == "shift"
     assert 'name="stage" value="report"' in report
     assert 'name="stage" value="shop"' in shop
-    assert "<h1>Day 1</h1>" in shop
+    assert '<span class="taskbar-place">Day 1</span>' in shop
     assert "Policy score: 5<" in shop
 
 

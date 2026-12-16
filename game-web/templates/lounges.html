@@ -1,24 +1,75 @@
 {% extends "base.html" %}
 
-{% block window_title %}Faculty lounge{% endblock %}
+{% block title %}Peer Review - Homework, Please{% endblock %}
+{% block place %}Peer Review{% endblock %}
 
-{% block content %}
-<h1>Peer Review</h1>
-<h2>Open a Lounge</h2>
-{% if error %}
-<div class="message-box" role="alert">{{ error }}</div>
-{% endif %}
-<form method="post" action="{{ url_for('lounges.upload_texts') }}" enctype="multipart/form-data" novalidate>
-  <p><label>Texts to guess (.json) <input type="file" name="texts" accept=".json,application/json" required></label></p>
-  <p><button type="submit">Open a Lounge</button></p>
-</form>
-<h2>Join a Lounge</h2>
-{% if join_error %}
-<div class="message-box" role="alert">{{ join_error }}</div>
-{% endif %}
-<form method="post" action="{{ url_for('lounges.join') }}" novalidate>
-  <p><label>Lounge code <input type="text" name="code" value="{{ code }}" inputmode="numeric" maxlength="9" autocomplete="off" required></label></p>
-  <p><button type="submit">Join</button></p>
-</form>
-<p><a href="{{ url_for('players.show_home') }}">Back to the game</a></p>
+{% block desktop %}
+<main class="desktop" data-layout="faculty-lounge">
+  <h1 class="screen-name">Peer Review</h1>
+  {% if my_lounge %}
+  {% call parts.window("Your Lounge", "mine") %}
+  <p><b>{{ my_lounge.code_shown }}</b> &middot; {{ my_lounge.pack_name }}</p>
+  {% if my_lounge.is_host %}
+  <p class="note">Close it to host another.</p>
+  {% endif %}
+  <div class="row" data-align="end">
+    <a class="button" href="{{ url_for('lounges.show_lounge', code=my_lounge.code) }}" data-default="true">Go back</a>
+  </div>
+  {% endcall %}
+  {% endif %}
+  {% call parts.window("Join", "join") %}
+  {{ parts.message(join_error) }}
+  <form class="form" method="post" action="{{ url_for('lounges.join') }}" novalidate>
+    <label for="code">Code</label>
+    <div class="row">
+      <input id="code" class="code-input" type="text" name="code" value="{{ code }}" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="0000 0000" required>
+      <button type="submit" data-default="true">Join</button>
+    </div>
+  </form>
+  {% endcall %}
+
+  {% call parts.window("New pack", "make") %}
+  {{ parts.message(upload_error) }}
+  <form class="form" method="post" action="{{ url_for('lounges.upload_pack') }}" enctype="multipart/form-data" novalidate>
+    <label for="pack-file">Pack file</label>
+    <input id="pack-file" type="file" name="pack" accept=".json,application/json" required>
+    <p class="note">A .json file like the <a href="{{ url_for('static', filename='example-pack.json') }}" download>example</a>.</p>
+    <div class="row">
+      <button type="submit">Upload</button>
+      <a class="button" href="{{ url_for('packs.show_new_pack') }}">Write one</a>
+    </div>
+  </form>
+  {% endcall %}
+
+  {% call parts.window("Packs", "directory") %}
+  {{ parts.message(error) }}
+  <div class="list-box">
+    {% if packs %}
+    <ul class="pack-list">
+      {% for pack in packs %}
+      <li class="pack">
+        <div class="pack-words">
+          <b class="pack-name">{{ pack.name }}</b>
+          <span class="pack-facts">{{ pack.size }} &middot; {{ pack.pace }} &middot; {{ pack.time_left }}</span>
+        </div>
+        <div class="row">
+          <form method="post" action="{{ url_for('lounges.open_lounge') }}">
+            <input type="hidden" name="pack" value="{{ pack.id }}">
+            <button type="submit" data-default="true"{% if hosting %} disabled{% endif %}>Host</button>
+          </form>
+          <a class="button" href="{{ url_for('packs.download_pack', pack_id=pack.id) }}" download>Download</a>
+          <form method="post" action="{{ url_for('packs.delete_pack', pack_id=pack.id) }}">
+            <button type="submit">Delete</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="list-empty">No packs yet.</p>
+    {% endif %}
+  </div>
+  <p class="status-bar"><span>{{ pack_count }} of {{ max_packs }}</span><span>Private. Kept for one day.</span></p>
+  {% endcall %}
+</main>
 {% endblock %}

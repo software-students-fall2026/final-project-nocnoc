@@ -8,11 +8,11 @@ function showError(message) {
 }
 
 function showResponseError(event) {
-  showError(`Something went wrong (${event.detail.xhr.status}). Try again.`);
+  showError("Something went wrong.");
 }
 
 function showSendError() {
-  showError("Could not reach the server. Check your connection and try again.");
+  showError("No connection.");
 }
 
 // Only a success clears the last error. Clearing before every request would make
@@ -32,34 +32,84 @@ document.addEventListener("htmx:sendError", showSendError);
 document.addEventListener("htmx:afterRequest", hideErrorAfterSuccess);
 
 // The server sends the seconds left with each redraw and reveals the answer itself,
-// so this count is only for show.
+// so this count is only for show. Each clock counts down to a deadline, so a tab the
+// browser paused shows the right time again as soon as it runs.
+const COUNTDOWN_TICK_MS = 250;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+// The server rounds the time up, so a shift clock waits one more second at 0.
+const REPORT_WAIT_MS = 1000;
+const countdownDeadlines = new WeakMap();
+let countdownTimer = null;
 let hasAskedForReport = false;
 
-function tickCountdowns() {
-  for (const clock of document.querySelectorAll("[data-seconds-left]")) {
-    const before = Number(clock.dataset.secondsLeft);
-    const left = Math.max(0, before - 1);
-    clock.dataset.secondsLeft = left;
-    clock.textContent = left;
-    if (clock.dataset.whenTimeIsUp !== undefined) {
-      showShiftTime(clock, before, left);
-    }
+function readDeadline(clock) {
+  if (!countdownDeadlines.has(clock)) {
+    const msLeft = Number(clock.dataset.secondsLeft) * MS_PER_SECOND;
+    countdownDeadlines.set(clock, Date.now() + msLeft);
   }
+
+  return countdownDeadlines.get(clock);
 }
 
-// The server rounds the time up, so the page waits one more second at 0. A stamp
-// still on its way goes first, or its notice would be lost.
-function showShiftTime(clock, before, left) {
-  const seconds = String(left % 60).padStart(2, "0");
-  clock.textContent = `${Math.floor(left / 60)}:${seconds}`;
+function formatClock(secondsLeft) {
+  const minutes = Math.floor(secondsLeft / SECONDS_PER_MINUTE);
+  const seconds = String(secondsLeft % SECONDS_PER_MINUTE).padStart(2, "0");
+
+  return `${minutes}:${seconds}`;
+}
+
+function showSecondsLeft(clock) {
+  const msLeft = Math.max(0, readDeadline(clock) - Date.now());
+  const secondsLeft = Math.ceil(msLeft / MS_PER_SECOND);
+  clock.querySelector("[data-clock-face]").textContent = formatClock(secondsLeft);
+  const bar = clock.querySelector("progress");
+  if (bar !== null) {
+    bar.value = secondsLeft;
+  }
+
+  return secondsLeft;
+}
+
+// A stamp still on its way goes first, or its notice would be lost.
+function askForReportWhenDue(clock) {
+  const isDue = Date.now() >= readDeadline(clock) + REPORT_WAIT_MS;
   const isBusy = document.querySelector(".htmx-request, .htmx-swapping") !== null;
-  if (before === 0 && !isBusy && !hasAskedForReport) {
+  if (isDue && !isBusy && !hasAskedForReport) {
     hasAskedForReport = true;
     window.location.assign(clock.dataset.whenTimeIsUp);
   }
+
+  return !hasAskedForReport;
 }
 
-window.setInterval(tickCountdowns, 1000);
+// A shift clock keeps the timer going until it has asked for the report.
+function tickClock(clock) {
+  const secondsLeft = showSecondsLeft(clock);
+  if (clock.dataset.whenTimeIsUp === undefined) {
+    return secondsLeft > 0;
+  }
+
+  return askForReportWhenDue(clock);
+}
+
+// The timer runs only while a clock on the screen still has something to do.
+function tickCountdowns() {
+  const clocks = [...document.querySelectorAll("[data-seconds-left]")];
+  const isCounting = clocks.map(tickClock).some(Boolean);
+  if (!isCounting) {
+    window.clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+
+  return isCounting;
+}
+
+function startCountdowns() {
+  if (tickCountdowns() && countdownTimer === null) {
+    countdownTimer = window.setInterval(tickCountdowns, COUNTDOWN_TICK_MS);
+  }
+}
 
 const TYPEWRITER_INTERVAL_MS = 25;
 // The same time as the print-feed animation in game.css.
@@ -287,6 +337,7 @@ function initializeEffects() {
   document.querySelectorAll("[data-typewriter]").forEach(initializeTypewriter);
   document.querySelectorAll("[data-print-animation]").forEach(initializePrint);
   document.querySelectorAll("[data-desk]").forEach(initializeDesk);
+  startCountdowns();
 }
 
 document.addEventListener("htmx:afterSwap", initializeEffects);

@@ -16,9 +16,9 @@ flowchart LR
 
 | Container | What it is | Public | Job |
 | --- | --- | --- | --- |
-| game-web | Flask, gunicorn | Only through the load balancer | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, Lounges |
+| game-web | Flask, gunicorn | Only through the load balancer | Pages, sign-in, story runs, scoring, shop, endings, stats, leaderboard, packs, Lounges |
 | submission-service | Flask, gunicorn | No | Builds the rulebook and the papers for a day |
-| MongoDB | Official `mongo` image | No | Stores players, story runs and Lounges |
+| MongoDB | Official `mongo` image | No | Stores players, story runs, packs and Lounges |
 
 - Only the load balancer is reachable from the internet. It ends HTTPS and forwards to game-web, which adds the security headers itself.
 - submission-service has no database. It reads its content from files at startup and keeps it in memory (a few KB).
@@ -43,13 +43,13 @@ Players make an account with a username and a password. There is no third-party 
 
 The players collection has a unique index on `username`, created just before a player is saved, so the app still starts and `/health` still answers while MongoDB is down. Two people who register the same name at once both pass the check, and the index refuses the second.
 
-Every message a player sees is plain enough for a five-year-old, with no technical words, and may have a little office flavour, such as "Another teacher already has that name." Messages have no apostrophes or quotes, because Jinja escapes them and the tests look for the message as written.
+Every message a player sees is short, flat and plain, with no technical words: it names the problem and stops, such as "Username taken." or "Mail room unavailable." Messages have no apostrophes or quotes, because Jinja escapes them and the tests look for the message as written.
 
 There is no password reset or change, because the game has no email: a forgotten password means a new account. There is no limit on wrong passwords. Both are accepted risks for a class project, recorded in `ai/decisions.md`.
 
 The session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`, and lasts 7 days after the player's last visit (`session.permanent` is set at sign-in, and Flask renews the cookie on every request). Flask signs it but keeps nothing on the server, so on its own it could not be taken back. That is why `login_required` looks up the player on every request and checks that the cookie's `session_token` matches: sign-out, a deleted player and a name registered again by someone else all end an old cookie at once.
 
-Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The one exception is the Lounge upload, `POST /lounges`, which allows a 1 MB file. The one change a `GET` can cause is the end of a shift that is already over (see Stages), which is the same result whoever asks.
+Every change that the player chooses to make is a `POST`. Before any `POST`, `PUT`, `PATCH` or `DELETE`, game-web refuses the request with 403 when the browser says it came from another site (`Sec-Fetch-Site` is `cross-site` or `same-site`) or its `Origin` is not our own. This also covers `/login` and `/register`, which need no cookie, so `SameSite` alone could not stop another site from signing a visitor in to an account it controls. A request with neither header, such as one from a script, passes, because it cannot carry a visitor's cookie. A request body over 16 KB is refused with 413 before it is read. The two exceptions are the pack form, `POST /packs`, and the pack upload, `POST /packs/upload`, which allow a body of 2 MB plus 16 KB. The one change a `GET` can cause is the end of a shift that is already over (see Stages), which is the same result whoever asks.
 
 An error page, such as 403, 404, 405, 413 or a crash (500), is `templates/error.html`: the game window with plain words in a `.message-box` and a link back to the game, never Flask's own page.
 
@@ -203,21 +203,39 @@ Flags named `saved_<name>` count as saved students. The flag `referred_dean` end
 
 `endings.py` holds one function that checks the four endings in order, using `referred_dean`, `patience`, `truth_ledger` and the `saved_*` flags.
 
+### A pack
+
+```yaml
+pack:
+  name: Sprint retros, fall 2026      # 1 to 40 characters
+  author_username: mei-chen
+  pace: normal                  # quick, normal or slow
+  texts:                        # 1 to 60
+    - {text: "...", answer: human}    # human, mixed or ai
+  slot: 2                       # 0 to 4, one per pack a player has
+  delete_after: 2026-12-13T14:00:00Z  # 24 hours after it is saved
+```
+
+`app/packs.py` checks a pack where it enters, the form or the file, with pydantic models that refuse any other field. A TTL index on `delete_after` deletes a pack a day after it is saved, and every read skips one past it. A unique index on `author_username` and `slot` keeps a player to 5 packs: saving takes the first free slot, so two saves at once cannot both take the last one. Before that, the player's packs past `delete_after` are deleted, so an old pack frees its slot even before MongoDB deletes it. Every read of a pack filters on `author_username`, so another player's pack is never read: opening a Lounge from it, downloading it or deleting it finds nothing, the same as an unknown id. The list reads the player's own packs, at most 5, without `texts.text`, so it never loads the text bodies, and it shows neither texts nor answers.
+
 ### A Lounge
 
 ```yaml
 lounge:
   code: "40718263"              # 8 digits, a string so a leading 0 stays
   host_username: mei-chen
+  pack_name: Sprint retros, fall 2026   # copied from the pack
+  pace: normal                  # copied from the pack
   phase: guessing               # lobby, guessing, revealed or finished
   text_number: 3                # which text is on screen, starting at 1
-  texts:
-    - {text: "...", is_ai: false}
+  texts:                        # copied from the pack when the Lounge opens
+    - {text: "...", answer: mixed}
   players:                      # guests only, at most 10
     - username: kai-lee
       guesses: {"1": human, "3": ai}   # text number to guess; a text skipped has none
   version: 14                   # goes up by 1 with every change a player can see
-  guessing_ends_at: 2026-12-12T14:46:30Z   # 30 seconds after Start or Next
+  guessing_started_at: 2026-12-12T14:46:00Z
+  guessing_ends_at: 2026-12-12T14:46:30Z   # set from the pace and the text's length
   delete_after: 2026-12-12T15:00:00Z
 ```
 
@@ -230,29 +248,36 @@ A Lounge is open while `delete_after` is in the future. Every read treats a Loun
 | The Lounge opens | 15 minutes later. Joining does not change it. |
 | The host starts it, presses Next, or has the Lounge screen open | 10 minutes later. The host's polling writes only when the stored time is more than a minute old, so it is not a write every 2 seconds. Guests do not keep a Lounge open. |
 | It finishes | 5 minutes later |
-| The host closes it, or opens another Lounge | Now |
+| The host closes it, or a double click opens a second one | Now |
 
-Guests may join while the Lounge is open and not finished. The code is 8 random digits from `secrets`. The unique index on `code` and the TTL index are created just before a Lounge is saved, as the players index is. A clash tries another code, three codes in all, and then shows the error page, which with 100 million codes does not happen in practice. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal. A guess sends the text number it was made on too, and counts only while that text is being guessed, so a screen left behind cannot guess on a text the guest never saw. A join looks up only a code of 8 digits.
+Guests may join while the Lounge is open and not finished. Anyone signed in who opens the address of such a Lounge, and is not in it, is asked whether to join, and sees only the pack's name, size and pace. A guest who leaves is pulled from `players`, which raises `version` and reveals the text if everyone left has guessed. Start does nothing until a guest is in: its update is filtered on a first guest, so a guest leaving at the same moment cannot slip by. A host who has a Lounge that is not finished cannot open another one. Peer Review finds the Lounge a player hosts or sits in through the indexes on `host_username` and `players.username`. Two Host clicks at once can still both pass that check, so opening a Lounge closes any other the host has that is not finished, and the newer one wins. A finished one keeps its 5 minutes, so guests can still read the scores. The code is 8 random digits from `secrets`. The indexes are created just before a Lounge is saved, as the players index is. A clash tries another code, three codes in all, and then shows the error page, which with 100 million codes does not happen in practice. Only the player whose username is `host_username` may start, advance or close it. The host's form sends the phase and text number it showed, and a phase change is a conditional update filtered on them, so a double "Next" cannot skip a reveal. A guess sends the text number it was made on too, and counts only while that text is being guessed and before `guessing_ends_at`, so a screen left behind cannot guess on a text the guest never saw, and a guess cannot land after the time is up. A join looks up only a code of 8 digits. When a join fails, the Lounge is read again to say why: it has closed or finished, it is full, or the guest is already in it from a double click. Every read of a text body filters on the Lounge being open, so a Lounge closed between two reads shows "Lounge closed." with status 404, as a page in any closed Lounge does, not an error.
 
 ### Live updates
 
-There are no sockets. Each Lounge screen asks the server for its own view every 2 seconds with `hx-trigger="every 2s"`, and sends the `version` it is showing.
+There are no sockets. The page draws the text once. Inside it, the part that changes, `#lounge-view`, asks the server for itself every 2 seconds with `hx-trigger="every 2s"`, and sends the `version` it is showing and its `page`: `lobby`, the text number, or `finished`.
 
-1. The server reads the Lounge without the text bodies: the phase, the guests, the `version`, and only `is_ai` from each text. A text body is up to 5,000 characters, and a poll never needs more than one.
-2. If the Lounge is gone, closed or finished, or the player is not in it, the answer has status 286 and htmx stops asking.
-3. If the `version` is the one the screen sent, the answer is 204 and htmx swaps nothing.
-4. Otherwise the server reads the one text on screen and draws the view.
+1. The server reads the Lounge without the text bodies: the phase, the guests, the `version`, and only `answer` from each text. A text body is up to 5,000 characters, and a poll never reads one.
+2. If the Lounge is gone, closed or finished, or the player is not in it, the answer has status 286 and htmx stops asking. A finished Lounge also sends `HX-Refresh`, so the page loads once more and shows the final scores.
+3. If the `page` is not the one the Lounge is on, the answer is 204 with `HX-Refresh`, and the whole page loads again with the next text. htmx handles `HX-Refresh` before it looks at the status.
+4. If the `version` is the one the screen sent, the answer is 204 and htmx swaps nothing.
+5. Otherwise the server draws the view: the clock, the table and the buttons, never the text.
 
-Joining, a guess, Start, Show the answer, Next and a reveal by itself each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
+Joining, leaving, a guess, Start, Show answer, More time, Less time, Next and a reveal by itself each raise `version` by 1 in the same update as the change. The host's presence moves only `delete_after`, which no one sees, so it does not raise `version`.
 
 A text is revealed by itself in two ways. Like the host's Show the answer, each is a conditional update filtered on the phase `guessing` and the text number. Two requests at once reveal it once.
 
 - After a guess, the server reads the guests again. If every guest has guessed the text on screen, it reveals it. A guest who joins while a text is up must guess it too.
-- Start and Next set `guessing_ends_at` to 30 seconds later. A poll or page load that arrives after it, from any player, reveals the text, as a request after `shift_ends_at` ends a shift. There is no background timer. The screen counts down from the seconds left that the server sends, so a wrong clock on the player's computer changes nothing, and the countdown is only decoration.
+- Start and Next set `guessing_started_at` to now and `guessing_ends_at` to the time the pace gives the text, from its length (see Packs in game-design.md). A poll or page load that arrives after it, from any player, reveals the text, as a request after `shift_ends_at` ends a shift. There is no background timer.
+
+The host's More time and Less time are conditional updates too. More time is filtered on the `guessing_ends_at` the host's screen showed, and moves it 10 seconds later, but never past 5 minutes from now, so a double click adds 10 seconds once. Less time is filtered on more than 10 seconds being left, and sets 10 seconds from now, so it never makes the time longer. Neither changes a text whose time is up, or one that is no longer on screen.
+
+The screen counts down from the seconds left that the server sends. `game.js` turns them into a deadline on the player's own clock when the clock is drawn, and each tick shows the time left until that deadline, so a tab the browser slowed or paused shows the right time as soon as it ticks again. One timer runs, only while a clock on screen has time left, and it stops at 0. A wrong clock on the player's computer changes nothing, because the server alone decides when time is up. The countdown is only decoration.
 
 The view is rendered per player. A guess, and a text's answer, are in the HTML only when the phase is `revealed`. Before that, a card shows only whether its guest has guessed.
 
-A guess redraws every screen, because every card shows Waiting or Guessed. So the Human and AI buttons and the host's buttons carry `hx-preserve` and an `id` made from the phase and text number. htmx keeps those elements as they are through a redraw, so a click or the keyboard focus is never lost. When the step changes, the `id` changes and the new buttons take their place.
+A guess redraws every screen, because every card shows Waiting or Guessed. So the Human, Mixed and AI stamps and the host's buttons carry `hx-preserve` and an `id` made from the phase and text number. htmx keeps those elements as they are through a redraw, so a click or the keyboard focus is never lost. When the step changes, the `id` changes and the new buttons take their place. The stamps' `id` also names the guest's pick, and Start's names whether it is waiting for a guest, so a new pick or the first guest swaps them once.
+
+A guest's pick is sent by htmx, and answered as a poll is: the server sends the browser on to the view's address with the text number as `page`. If the Lounge is still on that text, the view comes back and `hx-select` swaps only `#lounge-view`, so the text and the scroll stay put. If it has moved on or finished, `HX-Refresh` loads the whole page, so the text on screen is never an old one. `hx-sync` drops a poll that is under way, so an older answer never draws over the pick. Without the script, the form posts and the page loads again.
 
 ### Running many Lounges
 
@@ -261,7 +286,7 @@ Many hosts run Lounges at once, through every gunicorn worker and, later, throug
 | Never | Because | Instead |
 | --- | --- | --- |
 | Keep game state in a module variable or an in-process cache | Each worker and container would see different data | MongoDB |
-| Write uploads or texts to the container's disk | Other containers cannot see them, and a redeploy loses them | MongoDB |
+| Write uploads, packs or texts to the container's disk | Other containers cannot see them, and a redeploy loses them | MongoDB |
 | Start a background thread or scheduler, for example to close Lounges | It runs once per copy and dies with the container | Work out the answer from a stored time when reading |
 | Count requests in memory to limit them | Each copy counts on its own | Store the counts in MongoDB |
 | Use sockets for live updates | Needs sticky sessions and a shared message bus | Polling, which any copy can answer |
@@ -464,9 +489,18 @@ game-web/
     shop.py                items and buying
     leaderboard.py
     mailroom_client.py     calls submission-service
-    lounges.py             Lounge routes
+    packs.py               writing, uploading, listing, downloading and deleting packs
+    lounges.py             the Peer Review page, its pack upload, and the Lounge routes
   templates/
+    base.html              the monitor, its one window and the taskbar every page shares
+    parts.html             macros for windows, messages and the Lounge's cards and buttons
+    run_macros.html        macros for the story's pages
   static/
+    game.css               the whole look, see How the look is built in game-design.md
+    game.js                the error box, the clocks, the typewriter, the printing and the desk
+    htmx.min.js
+    icons/                 16x16 pixel icons, one SVG each
+    fonts/                 the paper and LED fonts, each with its license
   tests/
   Dockerfile
   .dockerignore            what stays out of the image
