@@ -14,14 +14,20 @@ A browser game where you play a professor grading papers under a new AI policy t
 ## What you can do on the live game
 
 - **Make an account and sign in.** Your stats are kept in MongoDB, so they last across stories. See [Your stats](docs/game-design.md#your-stats).
+- **Make a character and walk the campus.** Pick a name, an avatar and a title, then use the campus map as the menu: the Dean's office, your office, the Registrar, the faculty lounge and the library. See [Look and feel](docs/game-design.md#look-and-feel).
 - **Play The Week.** Read each day's memo, grade the inbox before the clock runs out, and stamp each paper GRADED or REFERRED by that day's rulebook. Each day ends with a report on your three meters. See [The Week](docs/game-design.md#the-week).
 - **Follow the students' stories.** Some students show up day after day, and your stamps decide how their week ends. See [Stories](docs/game-design.md#stories) and [Endings](docs/game-design.md#endings).
 - **Host a Peer Review Lounge.** Open a room, share its code, and up to 10 friends guess whether each text was written by a human, by AI, or by both, against a shared clock. See [Peer Review](docs/game-design.md#peer-review).
+- **Check your profile and the leaderboard.** The library shows your stats and a Reset story button that throws away your current run, and the leaderboard ranks the 20 best scores. See [Your stats](docs/game-design.md#your-stats).
 - **Bring your own texts.** Write a pack of texts with their answers, or upload a pack file, then host a Lounge from it. A pack is kept for 24 hours. See [Packs](docs/game-design.md#packs).
 
 | Peer Review | An ending |
 | --- | --- |
 | ![Guessing in a Peer Review Lounge](docs/look/guessing.png) | ![An ending screen](docs/look/ending.png) |
+
+| The campus map | Your profile |
+| --- | --- |
+| ![The campus map](docs/look/map.png) | ![The profile page](docs/look/profile.png) |
 
 Every screen is in [docs/look](docs/look/).
 
