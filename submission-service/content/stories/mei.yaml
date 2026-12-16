@@ -116,5 +116,5 @@ papers:
       deserves_referral: false
       policy_says: {decision: referred, reason: detector}
       grievance: "The detector mistook Mei's formal English for AI."
-      if_graded_set_flags: [saved_mei, mei_graded]
+      if_graded_set_flags: [mei_graded]
       if_referred_set_flags: [mei_referred]

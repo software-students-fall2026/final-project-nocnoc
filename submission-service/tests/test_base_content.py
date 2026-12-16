@@ -11,12 +11,6 @@ SEEDS = range(40)
 MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
 DAY_ZERO_RULES = ["staff_exempt", "my_courses", "on_time"]
-RULE_ADDITIONS = (
-    (1, ("on_roster", "word_limit")),
-    (2, ("ai_phrase",)),
-    (3, ("detector", "form_rule")),
-    (4, ("real_citations",)),
-)
 DAY_ONE_RULES = [*DAY_ZERO_RULES, "on_roster", "word_limit"]
 DAY_TWO_RULES = [*DAY_ONE_RULES, "ai_phrase"]
 DAY_THREE_RULES = [*DAY_TWO_RULES, "detector", "form_rule"]
@@ -46,20 +40,6 @@ LISTED_PHRASES = [
     "It is important to note that",
     "In today's fast-paced world",
 ]
-
-
-def rules_for_day(day):
-    later_rules = [
-        name
-        for first_day, names in RULE_ADDITIONS
-        if day >= first_day
-        for name in names
-    ]
-    if day >= 4:
-        later_rules.remove("form_rule")
-        later_rules.append("form_rule")
-
-    return [*DAY_ZERO_RULES, *later_rules]
 
 
 def read_story_papers():
@@ -102,17 +82,10 @@ def list_story_students_shown(day, flags):
 CONTENT = load_content()
 DAYS = {day.day: day for day in CONTENT["week"].days}
 STORY_PAPERS = read_story_papers()
-RULES_BY_DAY = {day: rules_for_day(day) for day in range(6)}
 
 
 def build_rules_context(day):
     courses = CONTENT["courses"].model_dump(mode="json")["courses"]
-    for course in courses:
-        if not any(assignment["day"] == day for assignment in course["assignments"]):
-            course["assignments"].append(
-                {"day": day, "deadline": f"2026-12-{6 + day:02}T23:59:00"}
-            )
-
     return {
         "day": day,
         "courses": {course["code"]: course for course in courses},
@@ -145,6 +118,11 @@ def test_day_has_its_total_of_papers(day, total):
     story_count = len([paper for paper in STORY_PAPERS if paper.day == day])
 
     assert story_count + len(DAYS[day].generated_papers) == total
+
+
+def test_generation_two_ai_is_scheduled_on_days_four_and_five():
+    assert "generation_2_ai" in DAYS[4].generated_papers
+    assert "generation_2_ai" in DAYS[5].generated_papers
 
 
 def test_dana_mei_and_gus_have_their_first_papers():
@@ -203,6 +181,47 @@ def test_mei_appeal_is_a_form():
     assert appeal.paper.kind == "appeal"
 
 
+def test_mei_appeal_does_not_save_her_by_itself():
+    appeal = find_story_paper("mei-day-4-appeal")
+
+    assert "saved_mei" not in appeal.answer_key.if_graded_set_flags
+
+
+def test_denial_of_lena_scholarship_notice_saves_her():
+    notice = find_story_paper("lena-day-4-scholarship-loss")
+
+    assert notice.answer_key.if_referred_set_flags == ["saved_lena"]
+
+
+def test_kai_day_two_is_human_like_lenas_shared_paper():
+    paper = find_story_paper("kai-day-2")
+
+    assert paper.answer_key.really_ai_written is False
+    assert paper.answer_key.deserves_referral is False
+
+
+def test_lena_day_three_contains_the_shared_paragraph():
+    lena_day_three = find_story_paper("lena-day-3").paper.excerpt
+    shared_paragraph = (
+        "A good interface tells people what will happen before they commit to an "
+        "action. When a button submits a form, the label should explain what is "
+        "being sent and where it goes. Kai and I wrote the paragraph about "
+        "confirmation messages together in the study room. We agreed that a second "
+        "step can prevent mistakes, but it should not appear after every small "
+        "change. The right amount of friction depends on the cost of getting "
+        "something wrong."
+    )
+
+    assert shared_paragraph in lena_day_three
+
+
+def test_kai_day_three_clue_matches_his_account():
+    paper = find_story_paper("kai-day-3")
+
+    assert "rewrote" in paper.paper.excerpt
+    assert "rewrote" in paper.clue
+
+
 def test_gus_last_paper_is_human_when_he_was_suspected():
     paper = next(paper for paper in STORY_PAPERS if paper.id == "gus-day-5-human")
 
@@ -222,6 +241,14 @@ def test_gus_day_two_has_three_soft_tells():
     )
 
     assert sum(tell in excerpt for tell in soft_tells) == 3
+    assert paper.paper.word_count < 800
+
+
+def test_gus_day_four_calls_the_phrase_his_own_footnote():
+    excerpt = find_story_paper("gus-day-4").paper.excerpt
+
+    assert "my own footnote" in excerpt
+    assert "today's memo" not in excerpt
 
 
 def test_every_collision_sets_flags_on_both_stamps():
@@ -271,7 +298,11 @@ def test_generated_excerpts_fit_the_contract_and_use_no_listed_phrase(day, seed)
         for paper in STORY_PAPERS
         if paper.day == day and paper.appears_only_if_flags
     ]
-    assert len(excerpts) == len(DAYS[day].generated_papers) + len(skipped)
+    generation_two_count = DAYS[day].generated_papers.count("generation_2_ai")
+    expected_with_grievances = (
+        len(DAYS[day].generated_papers) - generation_two_count + len(skipped)
+    )
+    assert len(excerpts) == expected_with_grievances
     for excerpt in excerpts:
         lowered = excerpt.lower()
         assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS

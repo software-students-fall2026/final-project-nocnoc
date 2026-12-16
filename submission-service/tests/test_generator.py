@@ -17,6 +17,7 @@ from app.content import (
     Student,
     WeekContent,
     find_day,
+    load_content,
 )
 from app.generator import (
     GRIEVANCES,
@@ -29,6 +30,7 @@ from app.generator import (
 from app.rules import work_out_policy
 
 SERVICE_DIRECTORY = Path(__file__).parent.parent
+REAL_CONTENT = load_content()
 SEED = 8841203957
 SEEDS = range(40)
 DAY_PAPER_COUNT = 3
@@ -287,8 +289,11 @@ def test_every_slot_has_a_grievance():
 
 
 @pytest.mark.parametrize("day", [4, 5])
-def test_generation_2_ai_paper_has_only_soft_tells_and_a_low_score(content, day):
-    batch = generate_batch(day, SEED, [], with_generation_2_day(content, day))
+@pytest.mark.parametrize("seed", SEEDS)
+def test_generation_2_ai_paper_has_at_most_three_soft_tells_and_a_low_score(
+    content, day, seed
+):
+    batch = generate_batch(day, seed, [], with_generation_2_day(content, day))
     paper = next(
         paper for paper in batch["papers"] if paper["answer_key"]["really_ai_written"]
     )
@@ -301,6 +306,9 @@ def test_generation_2_ai_paper_has_only_soft_tells_and_a_low_score(content, day)
     ]
 
     assert any(tell in excerpt for tell in soft_tells)
+    assert sum(tell in excerpt for tell in soft_tells) <= 3
+    if "would you like me to expand on any section?" in excerpt:
+        assert excerpt.endswith("would you like me to expand on any section?")
     assert not any(phrase.lower() in excerpt for phrase in content["phrases"].phrases)
     assert MINIMUM_EXCERPT_WORDS <= len(excerpt.split()) <= MAXIMUM_EXCERPT_WORDS
     assert 3 <= paper["shown_to_player"]["detector_score"] <= 30
@@ -309,6 +317,7 @@ def test_generation_2_ai_paper_has_only_soft_tells_and_a_low_score(content, day)
         "decision": "graded",
         "reason": None,
     }
+    assert paper["answer_key"]["grievance"] is None
 
 
 @pytest.mark.parametrize("day", [4, 5])
@@ -483,6 +492,17 @@ def test_policy_gets_right_paper_is_an_innocent_on_time_essay(content, day, seed
         assert_innocent_essay(shown_to_player, day)
         student = shown_to_player["student"]
         assert shown_to_player["student_id"] == BACKGROUND_ROSTER[student]
+
+
+@pytest.mark.parametrize("day", [3, 4, 5])
+@pytest.mark.parametrize("seed", SEEDS)
+def test_policy_gets_right_paper_scores_below_the_referral_threshold(day, seed):
+    papers = find_papers(
+        generate_batch(day, seed, [], REAL_CONTENT), POLICY_GETS_RIGHT_GRIEVANCE
+    )
+
+    assert papers
+    assert all(paper["shown_to_player"]["detector_score"] < 80 for paper in papers)
 
 
 def assert_innocent_essay(shown_to_player, day):

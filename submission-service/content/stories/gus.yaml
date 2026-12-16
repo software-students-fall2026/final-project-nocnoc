@@ -45,7 +45,7 @@ papers:
       is_staff: false
       course: SWE 330
       submitted: "2026-12-08T20:15:00"
-      word_count: 800
+      word_count: 780
       detector_score: null
       references: []
       excerpt: >-
@@ -112,8 +112,8 @@ papers:
         way we estimate work. The chart is clean, but the forecast still depends on
         people describing their tasks honestly. A better tool can make a report look
         more certain without making its assumptions more reliable. The footnote on
-        today's memo says tools improve faster than the rules. I think the committee
-        will learn that the hard way.
+        my own footnote says tools improve faster than the rules. I think the
+        committee will learn that the hard way.
     answer_key:
       really_ai_written: true
       deserves_referral: true

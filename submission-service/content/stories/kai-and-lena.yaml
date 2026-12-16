@@ -24,8 +24,8 @@ papers:
         mistakes, but it should not appear after every small change. The right amount
         of friction depends on the cost of getting something wrong.
     answer_key:
-      really_ai_written: true
-      deserves_referral: true
+      really_ai_written: false
+      deserves_referral: false
       policy_says: {decision: graded, reason: null}
       grievance: null
       if_graded_set_flags: []
@@ -63,7 +63,7 @@ papers:
     day: 3
     role: collision
     appears_only_if_flags: []
-    clue: "Her Day 2 paper has the same paragraph before the detector rule existed."
+    clue: "Her Day 2 paper has the same shared paragraph, written before the detector rule existed."
     paper:
       kind: essay
       student: Lena Fischer
@@ -75,11 +75,14 @@ papers:
       detector_score: 85
       references: []
       excerpt: >-
-        A confirmation step helps when an action is difficult to undo. Deleting a
-        project should ask once, but changing a font should not interrupt the whole
-        task. I tested the prototype with my younger brother, who kept looking for a
-        way to undo his choices. The back button was hidden under a menu, so I moved
-        it beside the save button. The change made the interface easier to understand.
+        A good interface tells people what will happen before they commit to an
+        action. When a button submits a form, the label should explain what is being
+        sent and where it goes. Kai and I wrote the paragraph about confirmation
+        messages together in the study room. We agreed that a second step can prevent
+        mistakes, but it should not appear after every small change. The right amount
+        of friction depends on the cost of getting something wrong. I tested the
+        prototype with my younger brother. The back button was hidden, so I moved it
+        beside Save.
     answer_key:
       really_ai_written: false
       deserves_referral: false
@@ -91,7 +94,7 @@ papers:
     day: 3
     role: collision
     appears_only_if_flags: []
-    clue: "His detector score is only 40%, though the shared paragraph matches Lena's Day 2 paper."
+    clue: "He says he rewrote the paragraph with a text generator, though his detector score is only 40%."
     paper:
       kind: essay
       student: Kai Brennan
@@ -141,4 +144,4 @@ papers:
       policy_says: {decision: graded, reason: null}
       grievance: "Lena lost her scholarship after a false detector flag."
       if_graded_set_flags: [lena_graded]
-      if_referred_set_flags: [lena_referred]
+      if_referred_set_flags: [saved_lena]

@@ -12,6 +12,7 @@ MINIMUM_EXCERPT_WORDS = 60
 MAXIMUM_EXCERPT_WORDS = 100
 MAXIMUM_FRAGMENT_WORDS = MAXIMUM_EXCERPT_WORDS - MINIMUM_EXCERPT_WORDS
 DETECTOR_NOISE = 3
+MAXIMUM_POLICY_GETS_RIGHT_SCORE = 79
 REPLACEMENT_SLOT = "policy_gets_right"
 ROSTER_TYPO_SLOT = "roster_typo"
 TYPO_STUDENT_ID_PREFIX = "S-412"
@@ -29,6 +30,7 @@ SOFT_TELLS = (
     "Would you like me to expand on any section?",
     "Certainly, here's my reflection.",
 )
+CLOSING_SOFT_TELL = "Would you like me to expand on any section?"
 
 
 def generate_batch(day, seed, flags, content):
@@ -256,8 +258,12 @@ def pick_detector_score(slot, rng, detector_active):
 
     formality = rng.random()
     noise = rng.randint(-DETECTOR_NOISE, DETECTOR_NOISE)
+    score = round(5 + 80 * formality + noise)
+    maximum_score = 100
+    if slot == REPLACEMENT_SLOT:
+        maximum_score = MAXIMUM_POLICY_GETS_RIGHT_SCORE
 
-    return max(0, min(100, round(5 + 80 * formality + noise)))
+    return max(0, min(maximum_score, score))
 
 
 def add_soft_tells(excerpt, rng):
@@ -265,8 +271,10 @@ def add_soft_tells(excerpt, rng):
     tells = rng.sample(SOFT_TELLS, rng.randint(1, 3))
     tell_words = sum(len(tell.split()) for tell in tells)
     body = excerpt.split()[: MAXIMUM_EXCERPT_WORDS - tell_words]
+    opening_tells = [tell for tell in tells if tell != CLOSING_SOFT_TELL]
+    closing_tells = [tell for tell in tells if tell == CLOSING_SOFT_TELL]
 
-    return " ".join([*tells, *body])
+    return " ".join([*opening_tells, *body, *closing_tells])
 
 
 def deal_students(slots, content, rng):
