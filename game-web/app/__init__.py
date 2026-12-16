@@ -1,3 +1,5 @@
+"""The app factory, with the health check, error pages and security headers."""
+
 import os
 from datetime import timedelta
 
@@ -7,12 +9,12 @@ from pymongo.errors import PyMongoError
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app import leaderboard, login, lounges, packs, players, shop, story_run
+from app import leaderboard, login, lounges, packs, players, story_run
 
 MONGO_TIMEOUT_MS = 2000
 # Our forms are a few short fields. Anything bigger is refused before it is read.
 MAX_FORM_BYTES = 16 * 1024
-AREAS = (login, players, story_run, shop, leaderboard, lounges, packs)
+AREAS = (login, players, story_run, leaderboard, lounges, packs)
 COOKIE_SETTINGS = {
     # The __Host- prefix makes browsers refuse a cookie set by any other address.
     "SESSION_COOKIE_NAME": "__Host-session",
@@ -44,6 +46,7 @@ FAVICON = "icons/rulebook.svg"
 
 
 def create_app(config=None):
+    """Build the app from a test config, or from the environment if none."""
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.config.update(COOKIE_SETTINGS, MAX_CONTENT_LENGTH=MAX_FORM_BYTES)
     app.config.update(config or read_settings())
@@ -60,6 +63,7 @@ def create_app(config=None):
 
 
 def read_settings():
+    """Read the secrets and addresses the app needs from the environment."""
     return {
         "SECRET_KEY": os.environ["SECRET_KEY"],
         "SUBMISSION_URL": os.environ["SUBMISSION_URL"],
@@ -70,6 +74,7 @@ def read_settings():
 
 
 def check_health():
+    """Report whether the database answers a ping, with 503 if not."""
     try:
         current_app.config["MONGO_CLIENT"].admin.command("ping")
     except PyMongoError:
@@ -79,15 +84,18 @@ def check_health():
 
 
 def show_error(error):
+    """Render the error page with a short message and the error's code."""
     message = ERROR_MESSAGES.get(error.code, OTHER_ERROR)
     return render_template("error.html", message=message), error.code
 
 
 def send_favicon():
+    """Serve the rulebook icon to browsers that ask for /favicon.ico."""
     return send_from_directory(current_app.static_folder, FAVICON)
 
 
 def add_security_headers(response):
+    """Add the security headers to every response."""
     response.headers.update(SECURITY_HEADERS)
 
     return response

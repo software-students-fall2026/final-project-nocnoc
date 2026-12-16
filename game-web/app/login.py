@@ -1,3 +1,5 @@
+"""Accounts and sessions: sign in, register, sign out, and request checks."""
+
 import re
 import secrets
 from functools import wraps
@@ -32,6 +34,8 @@ blueprint = Blueprint("login", __name__)
 
 
 def login_required(view):
+    """Wrap a page so only a signed-in player sees it; others go to the Title screen."""
+
     @wraps(view)
     def check_signed_in(*args, **kwargs):
         if not session_matches_a_player():
@@ -53,6 +57,7 @@ def send_to_title():
 
 
 def session_matches_a_player():
+    """Check that the session's username and token still match a stored player."""
     username = session.get("username")
     token = session.get("session_token")
     if username is None or token is None:
@@ -63,10 +68,12 @@ def session_matches_a_player():
 
 
 def players_collection():
+    """Return the players collection of the app's database."""
     return current_app.config["MONGO_CLIENT"][DATABASE]["players"]
 
 
 def new_player():
+    """Return the fields a new player starts with: no character, no stats."""
     return {
         "character": None,
         "stats": {
@@ -82,10 +89,12 @@ def new_player():
 
 
 def read_username():
+    """Read the username from the form, trimmed and in lower case."""
     return request.form.get("username", "").strip().lower()
 
 
 def start_session(username, token):
+    """Clear the old session and sign this browser in as the player for a week."""
     session.clear()
     session["username"] = username
     session["session_token"] = token
@@ -93,12 +102,17 @@ def start_session(username, token):
 
 
 def end_every_session():
+    """Sign the player out on every browser by giving them a new token."""
     new_token = {"$set": {"session_token": secrets.token_urlsafe(32)}}
     players_collection().update_one({"username": session["username"]}, new_token)
     session.clear()
 
 
 def sign_in_player(username, password):
+    """Sign in and return True if the password is right.
+
+    An unknown username is checked against a dummy hash, so it takes as long.
+    """
     player = None
     if USERNAME_RULE.fullmatch(username):
         player = players_collection().find_one({"username": username})
@@ -112,6 +126,7 @@ def sign_in_player(username, password):
 
 
 def check_new_account(username, password):
+    """Return the problem with a new username or password, or None."""
     if not USERNAME_RULE.fullmatch(username):
         return BAD_USERNAME
     if len(password) not in PASSWORD_LENGTHS:
@@ -121,6 +136,7 @@ def check_new_account(username, password):
 
 
 def register_player(username, password):
+    """Store and sign in a new player, or return why the account was refused."""
     problem = check_new_account(username, password)
     if problem:
         return problem
@@ -141,11 +157,13 @@ def register_player(username, password):
 
 @blueprint.get("/login")
 def show_title():
+    """Show the Title screen, where a player signs in."""
     return render_template("title.html")
 
 
 @blueprint.post("/login")
 def sign_in():
+    """Sign in from the Title form, or show it again with the error and 400."""
     username = read_username()
     if not sign_in_player(username, request.form.get("password", "")):
         return (
@@ -158,11 +176,13 @@ def sign_in():
 
 @blueprint.get("/register")
 def show_register():
+    """Show the form for making an account."""
     return render_template("register.html")
 
 
 @blueprint.post("/register")
 def register():
+    """Make an account from the form, or show it again with the problem and 400."""
     username = read_username()
     problem = register_player(username, request.form.get("password", ""))
     if problem:
@@ -174,12 +194,14 @@ def register():
 @blueprint.post("/logout")
 @login_required
 def sign_out():
+    """Sign the player out on every browser and go back to the Title screen."""
     end_every_session()
     return redirect(url_for("login.show_title"))
 
 
 @blueprint.before_app_request
 def refuse_other_websites():
+    """Refuse with 403 a request from another website that would change something."""
     if request.method in SAFE_METHODS:
         return None
 

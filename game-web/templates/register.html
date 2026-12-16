@@ -10,7 +10,7 @@
   <p class="note">3 to 20 letters, numbers, - or _. Cannot be changed.</p>
   <label for="password">Password</label>
   <input id="password" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required>
-  <p class="note">8 or more characters. Cannot be reset.</p>
+  <p class="note">8 to 128 characters. Cannot be reset.</p>
   <div class="row">
     <button type="submit" data-default="true">Create account</button>
     <a class="button" href="{{ url_for('login.show_title') }}">Back</a>

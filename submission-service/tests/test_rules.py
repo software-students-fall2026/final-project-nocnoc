@@ -1,3 +1,5 @@
+"""Tests for the grading policy and the rulebook."""
+
 import pytest
 
 from app.content import RULE_NAMES, load_content
@@ -37,10 +39,12 @@ GRADED = {"decision": "graded", "reason": None}
 
 
 def referred(reason):
+    """Return what the policy says for a paper it refers for this reason."""
     return {"decision": "referred", "reason": reason}
 
 
 def policy_for(changes, rules_in_force=None):
+    """Run the policy on the clean paper with these changes, all rules by default."""
     paper = {**CLEAN_PAPER, **changes}
     if rules_in_force is None:
         rules_in_force = ALL_RULES

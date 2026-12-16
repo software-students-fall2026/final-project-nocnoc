@@ -1,9 +1,12 @@
+"""Tests for building the end-of-day report from the stamped papers."""
+
 import pytest
 
 from app.report import build_report
 
 
 def build_paper(decision="graded", **answer_key):
+    """Build a stamped paper whose student is innocent unless answer_key overrides."""
     innocent = {
         "policy_says": {"decision": "graded", "reason": None},
         "deserves_referral": False,

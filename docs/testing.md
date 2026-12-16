@@ -84,7 +84,7 @@ mongomock 4.3 hides a document past a TTL index's time when it is read, though i
 ### submission-service
 
 - The same arguments give the same batch, and the batch is shuffled with opaque paper ids.
-- The daily numbers hold for the real papers, for every combination of flags: AI papers caught and innocents flagged (see [game-design.md](game-design.md#how-the-policy-decays)).
+- `submission-service/tests/test_daily_numbers.py` checks the daily numbers in [game-design.md](game-design.md#how-the-policy-decays), AI papers caught and innocents flagged, against the real story and generated papers, for every combination of the flags that change a day's numbers.
 - Story papers plus generated papers equal the day's total for every combination of flags.
 - Each rule gives the right reason, the first broken rule wins, and staff papers are always graded.
 - Detector scores overlap: some humans score below some AI papers on Days 4 and 5.
@@ -97,9 +97,10 @@ mongomock 4.3 hides a document past a TTL index's time when it is read, though i
 
 - Scoring for every combination of decision, `deserves_referral` and automatic stamp.
 - The four endings, the order they are checked in, and the Dean ending.
-- Finishing a story updates stats. Resetting a story leaves them alone. A new ending or `saved_*` flag counts with no code change.
-- `best_score` counts points earned, so buying does not lower it. Fruit baskets stop at 2.
-- Stamping, buying or finishing twice changes things once.
+- Finishing a story updates stats and creates the leaderboard index. Resetting a story leaves them alone, unless the run has reached its ending, which then counts once, as New story counts it. A new ending or `saved_*` flag counts with no code change.
+- The ending screen shows an epilogue line only for the students whose choice the run reached.
+- `best_score` is the higher of the old best and the finished run's policy score.
+- Stamping or finishing twice changes things once.
 - No response contains an answer key or the seed.
 - A player can read and change only their own data.
 - Only the host can start, advance, change the time of and close a Lounge, and Start waits until a guest is in. A host has one Lounge on at a time, and a finished one stays for its scores when they host again. A pick made after the text moved on loads the new page. A guest can leave, and someone not in a Lounge who opens its address is asked to join and sees only the pack's name, size and pace. A Lounge holds 10 guests. It closes by itself at the times in game-design.md, and a Lounge closed before it finishes adds nothing to the stats. No answer, and no guest's guess, appears in the Lounge HTML before the reveal. An unchanged `version` gets 204, a poll never reads a text body, and a new text sends `HX-Refresh`. A text is revealed by itself, once, when every guest has guessed or its time is up, and a guess after that time counts for nothing. Each pace gives the times in game-design.md, never over 5 minutes. A double More time or Less time changes the time once, and Less time never makes it longer.

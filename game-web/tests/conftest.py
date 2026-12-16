@@ -1,3 +1,5 @@
+"""Shared fixtures: the app, a client, signing in, a fake submission service."""
+
 import re
 
 import mongomock
@@ -30,6 +32,7 @@ INLINE_ATTRIBUTE = re.compile(
 
 @pytest.fixture(name="app")
 def make_app():
+    """Build the app on an in-memory database, checking each page it renders."""
     app = create_app(
         {
             "TESTING": True,
@@ -45,11 +48,14 @@ def make_app():
 
 @pytest.fixture(name="client")
 def make_client(app):
+    """Give the test a client that sends requests to the app."""
     return app.test_client()
 
 
 @pytest.fixture(name="sign_in")
 def make_sign_in(app, client):
+    """Return a function that stores a new player and signs the client in."""
+
     def sign_in(username):
         token = f"token-for-{username}"
         player = {"username": username, "password_hash": "not-a-real-hash"}
@@ -64,6 +70,7 @@ def make_sign_in(app, client):
 
 @pytest.fixture(name="submission_service")
 def fake_submission_service():
+    """Fake the submission service; the test fails if a reply set up is unused."""
     with responses.RequestsMock(assert_all_requests_are_fired=True) as fake:
         yield fake
 
@@ -79,6 +86,7 @@ def reject_inline_attributes(response):
 
 @pytest.fixture(name="lounge_with_two_guests")
 def make_lounge_with_two_guests(client, sign_in):
+    """Seat Kai and Lena in a lounge Mei hosts; return its code, Mei signed in."""
     sign_in("mei-chen")
     code = open_lounge(client)
     for guest_name in ("kai-lee", "lena-park"):
@@ -91,6 +99,7 @@ def make_lounge_with_two_guests(client, sign_in):
 
 @pytest.fixture(name="run_at_shift")
 def make_run_at_the_day_1_shift(app, client, sign_in, submission_service):
+    """Start Mei's run, move it to the day 1 shift, and return it."""
     sign_in("mei-chen")
     submission_service.post(BATCH_URL, json=BATCH)
     client.post("/run/start")

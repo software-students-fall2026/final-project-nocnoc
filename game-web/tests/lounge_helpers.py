@@ -1,3 +1,5 @@
+"""Helpers for lounge and pack tests: packs, lounges, guesses and screens."""
+
 import io
 import json
 import re
@@ -21,18 +23,22 @@ def utc_now():
 
 
 def lounges_in_database(app):
+    """Return the lounges collection of the test database."""
     return app.config["MONGO_CLIENT"]["homework"]["lounges"]
 
 
 def stored_lounge(app, code):
+    """Return the lounge with this code, without the database id."""
     return lounges_in_database(app).find_one({"code": code}, {"_id": 0})
 
 
 def time_left(app, code):
+    """Return how long the lounge has before it is deleted."""
     return stored_lounge(app, code)["delete_after"] - utc_now()
 
 
 def set_lounge(app, code, **fields):
+    """Set fields of a lounge straight in the database."""
     lounges_in_database(app).update_one({"code": code}, {"$set": fields})
 
 
@@ -44,10 +50,12 @@ def expire(app, code):
 
 
 def packs_in_database(app):
+    """Return the packs collection of the test database."""
     return app.config["MONGO_CLIENT"]["homework"]["packs"]
 
 
 def upload(client, contents, filename="pack.json"):
+    """Upload a pack file, writing anything but bytes as JSON first."""
     if not isinstance(contents, bytes):
         contents = json.dumps(contents, ensure_ascii=False).encode()
     data = {"pack": (io.BytesIO(contents), filename)}
@@ -56,6 +64,7 @@ def upload(client, contents, filename="pack.json"):
 
 
 def make_pack(texts=None, **fields):
+    """Build a pack from the default one, with these texts and fields."""
     return {**PACK, "texts": texts or TEXTS, **fields}
 
 
@@ -68,30 +77,36 @@ def save_pack(client, pack=None):
 
 
 def open_lounge_with(client, pack_id):
+    """Open a lounge from a saved pack and return its code."""
     response = client.post("/lounges", data={"pack": pack_id})
 
     return CODE_IN_URL.search(response.headers["Location"]).group(1)
 
 
 def open_lounge(client, texts=None, **fields):
+    """Save a pack from these texts and fields, open a lounge, return its code."""
     return open_lounge_with(client, save_pack(client, make_pack(texts, **fields)))
 
 
 def lounge_guesses(app, username):
+    """Return a player's lounge guess counts: how many were right, and in all."""
     players = app.config["MONGO_CLIENT"]["homework"]["players"]
     return players.find_one({"username": username})["stats"]["lounge_guesses"]
 
 
 def join(client, code):
+    """Ask to join the lounge with this code."""
     return client.post("/lounges/join", data={"code": code})
 
 
 def advance(client, code, phase, text_number):
+    """Press the host's next button, saying the phase and text on screen."""
     step = {"phase": phase, "text_number": text_number}
     return client.post(f"/lounges/{code}/advance", data=step)
 
 
 def guess(client, code, choice, text_number=None):
+    """Guess for the given text, or for the one now on the client's screen."""
     if text_number is None:
         text_number = TEXT_SHOWN.search(client.get(f"/lounges/{code}").text).group(1)
     data = {"guess": choice, "text_number": text_number}
@@ -99,15 +114,18 @@ def guess(client, code, choice, text_number=None):
 
 
 def add_guests(app, code, count):
+    """Seat this many made-up guests in the lounge, in place of any there."""
     guests = [{"username": f"guest-{i}", "guesses": {}} for i in range(count)]
     set_lounge(app, code, players=guests)
 
 
 def guest_names_in(app, code):
+    """List the usernames of the lounge's guests."""
     return [guest["username"] for guest in stored_lounge(app, code)["players"]]
 
 
 def card(name, score, status):
+    """Build the markup of a player's card as the lounge page shows it."""
     return (
         f'<span class="card-name">{name}</span> <span class="card-score">{score}'
         f'</span> <span class="card-status">{status}</span>'
@@ -115,6 +133,7 @@ def card(name, score, status):
 
 
 def version_on(page):
+    """Read the lounge version a page sends with each poll."""
     return VERSION_IN_PAGE.search(page).group(1)
 
 

@@ -61,7 +61,8 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 # Adding environment: to a deploy job changes this subject and breaks the trust.
-                token.actions.githubusercontent.com:sub: repo:software-students-fall2026/final-project-nocnoc:ref:refs/heads/main
+                # The repo uses GitHub's immutable subjects, so the owner and repo carry their IDs.
+                token.actions.githubusercontent.com:sub: repo:software-students-fall2026@330174451/final-project-nocnoc@1487733609:ref:refs/heads/main
       Policies:
         - PolicyName: update-the-two-services
           PolicyDocument:

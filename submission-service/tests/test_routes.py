@@ -1,3 +1,5 @@
+"""Tests for the batch and rulebook endpoints."""
+
 import pytest
 
 from app import create_app
@@ -24,6 +26,7 @@ WORD_LIMIT = {
 
 @pytest.fixture(name="empty_client")
 def make_empty_client(tmp_path, monkeypatch):
+    """Return a test client for an app with no content."""
     monkeypatch.setattr("app.content.CONTENT_DIRECTORY", tmp_path)
 
     return create_app({"TESTING": True}).test_client()

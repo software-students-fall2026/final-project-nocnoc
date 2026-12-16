@@ -1,3 +1,5 @@
+"""Tests for the app factory: blueprints, settings, health, headers, favicon."""
+
 import pytest
 from flask import request
 
@@ -9,7 +11,6 @@ def test_every_area_has_a_blueprint(app):
         "login",
         "players",
         "story_run",
-        "shop",
         "leaderboard",
         "lounges",
         "packs",

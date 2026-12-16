@@ -1,9 +1,12 @@
+"""The shift desk: what the player sees of today's papers, and any notice."""
+
 from app.clock import count_seconds_left
 from app.labels import REASON_LABELS, pick_stamp_labels
 from app.scoring import PATIENCE_COST_OF_DEFYING
 
 
 def build_desk(run, printed_id, stamped_id):
+    """Gather everything the shift page shows: inbox, stamped pile, printout, notice."""
     papers = [show_paper(paper) for paper in run["papers_today"]]
     inbox = [paper for paper in papers if not paper["your_stamp"]]
 
@@ -35,6 +38,7 @@ def show_paper(paper):
 
 
 def find_paper(papers, paper_id):
+    """Return the paper with this id, or None if no paper has it."""
     for paper in papers:
         if paper["id"] == paper_id:
             return paper
@@ -43,6 +47,7 @@ def find_paper(papers, paper_id):
 
 
 def file_day(run):
+    """Build today's folder for the filing cabinet: the memo and stamped papers."""
     stamped = [paper for paper in run["papers_today"] if paper["your_stamp"]]
 
     return {

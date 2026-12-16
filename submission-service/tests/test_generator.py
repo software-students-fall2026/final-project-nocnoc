@@ -1,3 +1,5 @@
+"""Tests for building a day's batch of papers."""
+
 from datetime import datetime
 import json
 import os
@@ -14,6 +16,7 @@ from app.content import (
     Assignment,
     Day,
     GENERATED_PAPER_SLOTS,
+    RULE_NAMES,
     Student,
     WeekContent,
     find_day,
@@ -126,24 +129,29 @@ DANA_DAY_1 = {
 
 
 def find_papers(batch, grievance):
+    """Return the papers with this grievance, which tells generated kinds apart."""
     papers = batch["papers"]
 
     return [paper for paper in papers if paper["answer_key"]["grievance"] == grievance]
 
 
 def list_students(batch):
+    """Return the student on each paper, in batch order."""
     return [paper["shown_to_player"]["student"] for paper in batch["papers"]]
 
 
 def list_paper_ids(batch):
+    """Return the id of each paper, in batch order."""
     return [paper["id"] for paper in batch["papers"]]
 
 
 def without(content, name):
+    """Return the content without one of its files."""
     return {key: value for key, value in content.items() if key != name}
 
 
 def with_roster(content, students):
+    """Return the content with a roster of these names and student IDs."""
     roster = []
     for name, student_id in students.items():
         roster.append(Student(name=name, student_id=student_id))
@@ -153,18 +161,21 @@ def with_roster(content, students):
 
 
 def with_courses(content, courses):
+    """Return the content with these courses in place of its own."""
     courses_content = content["courses"].model_copy(update={"courses": courses})
 
     return {**content, "courses": courses_content}
 
 
 def with_fragments(content, fragments):
+    """Return the content with these fragments in place of its own."""
     fragments_content = content["fragments"].model_copy(update={"fragments": fragments})
 
     return {**content, "fragments": fragments_content}
 
 
 def with_skippable_day_0_paper(content):
+    """Return the content with Dana's day 0 paper waiting for a flag."""
     dana = content["stories"]["dana"]
     day_0_paper, *later_papers = dana.papers
     skippable = day_0_paper.model_copy(update={"appears_only_if_flags": ["dana_met"]})
@@ -174,6 +185,7 @@ def with_skippable_day_0_paper(content):
 
 
 def list_generated_excerpts(batch):
+    """Return the excerpt of each generated paper in the batch."""
     excerpts = []
     for grievance in GRIEVANCES.values():
         for paper in find_papers(batch, grievance):
@@ -183,6 +195,7 @@ def list_generated_excerpts(batch):
 
 
 def with_only_day(content, day, generated_papers):
+    """Return the content with a one-day week that generates these papers."""
     week_day = find_day(content, day)
     week_day = week_day.model_copy(update={"generated_papers": generated_papers})
     week = content["week"].model_copy(update={"days": [week_day]})
@@ -191,6 +204,7 @@ def with_only_day(content, day, generated_papers):
 
 
 def with_generation_2_day(content, day):
+    """Return content whose one day has a generation 2 AI paper and one course."""
     course = content["courses"].courses[0]
     deadline = datetime(2026, 12, 10, 23, 59)
     course = course.model_copy(
@@ -203,16 +217,7 @@ def with_generation_2_day(content, day):
     week_day = Day(
         day=day,
         memo="A new AI model was released overnight.",
-        rules_in_force=[
-            "staff_exempt",
-            "my_courses",
-            "on_time",
-            "on_roster",
-            "word_limit",
-            "ai_phrase",
-            "detector",
-            "real_citations",
-        ],
+        rules_in_force=[name for name in RULE_NAMES if name != "form_rule"],
         generated_papers=["policy_gets_right", "generation_2_ai"],
     )
 
@@ -506,6 +511,7 @@ def test_policy_gets_right_paper_scores_below_the_referral_threshold(day, seed):
 
 
 def assert_innocent_essay(shown_to_player, day):
+    """Check a generated essay is on time, under its limit, with no score or books."""
     submitted = datetime.fromisoformat(shown_to_player["submitted"])
     word_limit = WORD_LIMITS[shown_to_player["course"]]
 

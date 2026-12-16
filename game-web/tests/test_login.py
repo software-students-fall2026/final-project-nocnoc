@@ -1,3 +1,5 @@
+"""Tests for registering, signing in and out, sessions, forms and error pages."""
+
 import re
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -22,32 +24,39 @@ PUBLIC_ENDPOINTS = {
 
 
 def register(client, username="mei-chen", password=PASSWORD):
+    """Send the register form; the defaults make a valid new player."""
     return client.post("/register", data={"username": username, "password": password})
 
 
 def sign_in_with_password(client, username="mei-chen", password=PASSWORD):
+    """Send the sign-in form; the defaults are Mei's."""
     return client.post("/login", data={"username": username, "password": password})
 
 
 def players_in_database(app):
+    """Return the players collection of the test database."""
     return app.config["MONGO_CLIENT"]["homework"]["players"]
 
 
 def find_player(app, username):
+    """Return the stored player, without the database id."""
     return players_in_database(app).find_one({"username": username}, {"_id": 0})
 
 
 def session_of(client):
+    """Return a copy of what the client's session holds."""
     with client.session_transaction() as session:
         return dict(session)
 
 
 def signed_in_as(app, username):
+    """Return the session a signed-in player should have, with their token."""
     token = find_player(app, username)["session_token"]
     return {"username": username, "session_token": token, "_permanent": True}
 
 
 def other_device(app, username):
+    """Sign the player in on a second client and return that client."""
     device = app.test_client()
     sign_in_with_password(device, username=username)
     return device

@@ -1,3 +1,5 @@
+"""Tests for loading and checking the content files."""
+
 from datetime import datetime
 
 from pydantic import ValidationError
@@ -9,6 +11,7 @@ from app.content import find_day, load_content
 
 
 def write_content(directory, name, content):
+    """Write one content file, making any subfolder, and return its path."""
     path = directory / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")

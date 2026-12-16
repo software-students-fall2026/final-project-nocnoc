@@ -1,6 +1,8 @@
 name: game-web
 
 on:
+  # Anyone with write access can redeploy main from the Actions tab.
+  workflow_dispatch:
   push:
     branches: [main]
     tags: ["v*"]
@@ -40,7 +42,7 @@ jobs:
       - run: node --experimental-test-coverage --test-coverage-include=static/game.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-timeout=10000 --test tests/test_game_js.mjs
 
   push:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -61,7 +63,7 @@ jobs:
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/game-web:${{ github.sha }}
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: push
     runs-on: ubuntu-latest
     timeout-minutes: 40

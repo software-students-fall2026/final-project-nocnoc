@@ -1,8 +1,8 @@
 # Homework, Please: game design
 
-You are a professor with an overflowing mailbox and an office that closes at 5:00 PM. Every morning the Dean adds a new rule. You check each paper against the rulebook, then stamp it GRADED or REFERRED.
+Homework, Please is a browser game where you are a professor stamping papers GRADED or REFERRED under the Dean's AI policy, a rulebook that grows through the week but stays a step behind the AI and keeps flagging innocent students.
 
-The Dean's AI policy is always a step behind the AI it is meant to catch. It also flags innocent students. You are told to follow it anyway.
+You check each paper against the rulebook, and you are told to follow it even when it is wrong.
 
 The player is never told to catch AI. The Day 0 memo says: "Your job is to enforce the policy. Nothing more, nothing less." The stated goal is the policy. The felt goal is catching AI. The real subject is the growing gap between the two, measured in real students.
 
@@ -21,45 +21,43 @@ Players make an account with a username and a password. The game keeps their sta
 
 ### The days
 
-Day 0 is an untimed tutorial where every stamp is explained. Days 1 to 5 are 2-minute shifts, plus about 40 seconds for the memo and report card. The shop is untimed.
+Day 0 is an untimed practice day: the same memo, desk and report card, with no clock. Its stamps count like any other day's. Days 1 to 5 are 2-minute shifts, plus about 40 seconds for the memo and report card.
 
 | Day | Morning memo | Papers | Story beats |
 | --- | --- | --- | --- |
 | 0 | Orientation. "Your job is to enforce the policy." Rules: your courses only, nothing late, staff papers are not reviewed. | 3 | Meet Dana |
 | 1 | Roster and word limits. Footnotes: "brief portal maintenance at 11:50 PM" and "the registrar apologizes for ID errors in the S-412xx range." | 5 | Dana's late paper, meet Mei, meet Gus |
 | 2 | AI policy v1: refer any paper containing one of five listed AI phrases. | 6 | Dana's 4 AM paper, Gus dodges the list, meet Kai and Lena |
-| 3 | AI policy v1.1: every paper shows an "AI likelihood". Refer at 80% or above. "98% accurate.*" (*the vendor's claim) | 7 | Mei flagged, Lena flagged and Kai not, Dana's consequence |
-| 4 | Citations must exist. "A new AI model was released overnight. AI policy unchanged pending committee review." | 8 | Mei's consequence, Lena's consequence, Gus brags |
-| 5 | Grades are due at 5 PM. No new rule. The committee "will meet next semester." | 8 | The Dean's own paper, Gus's consequence, every epilogue |
+| 3 | AI policy v1.1: every paper shows an "AI likelihood". Refer at 80% or above. "98% accurate.*" (*the vendor's claim) Forms start to arrive. | 7 | Mei flagged, Lena flagged and Kai not, Gus's humanizer, Dana's consequence |
+| 4 | Citations must exist. "A new AI model was released overnight. AI policy unchanged pending committee review." | 8 | Mei's appeal and Lena's scholarship-loss notice, if you referred them, and Gus brags |
+| 5 | Grades are due at 5 PM. No new rule. The committee "will meet next semester." | 8 | The Dean's own paper, Gus's consequence, then the ending |
 
-There are 37 papers: 19 written by hand for the stories and 18 generated. If a story paper's condition is not met (for example you never stamped the paper it follows), a generated plain paper takes its place, so every day keeps its size.
+Every run has 37 papers. The five story files hold 21 papers written by hand, some of them alternatives that your earlier stamps choose between. Generated papers fill the rest of each day. If a story paper's condition is not met (for example you never stamped the paper it follows), a generated plain paper takes its place, so every day keeps its size.
 
 ### The rhythm of a day
 
-1. **Morning memo.** One new rule from the Dean, or news the rule ignores.
-2. **A paper the policy gets right.** It builds trust in the rules.
-3. **A paper the policy gets wrong.** From Day 1, an innocent student is flagged, with a clue somewhere.
-4. **An AI paper that slips through.** Clean by the policy, obvious to a careful reader.
-5. **Story beats, then the report card.** The truth about every paper and the day's policy accuracy.
+1. **Morning memo.** A new rule from the Dean, or news the rule ignores.
+2. **The shift.** The mailbox mixes story papers and generated papers. Most are papers the policy gets right. The rest are where the policy and the truth part: an innocent student it flags (Days 1 and 3, and Day 4 if you referred Mei), or an AI paper it lets through (every day from Day 1).
+3. **The report card.** The truth about every paper and the day's policy accuracy.
 
 The mailbox is shuffled. A paper's position says nothing about its answer.
 
 ### How the policy decays
 
-What the report card shows, with the story papers included.
+What the report card shows, with the story papers included. The numbers count what the policy says, so they are the same for every player and every seed, except where an earlier stamp changes which papers arrive.
 
 | Day | AI papers the policy catches | Innocent students it flags |
 | --- | --- | --- |
 | 0 | 0 of 0 | 0 |
 | 1 | 0 of 1 | 2 |
-| 2 | 2 of 3 | 0 |
-| 3 | 1 of 3 | 3 |
-| 4 | 1 of 4 | 1 (2 if you referred Mei) |
-| 5 | 1 of 3 or 1 of 4 | 3 |
+| 2 | 1 of 2 | 0 |
+| 3 | 0 of 2 | 2 |
+| 4 | 0 of 3 | 0 (1 if you referred Mei on Day 3) |
+| 5 | 0 of 4 (0 of 3 if you did not grade Gus on Day 4) | 0 |
 
-Day 5 depends on Gus: if you suspected him, his last paper is human. On Day 3 the detector starts hitting students who simply write formally. On Day 4 a new AI model arrives and the policy barely notices.
+The rulebook grows, and the AI stays a step ahead: the policy catches one AI paper all week. On Day 1 it flags Dana's late paper, sent while the portal was down, and a student whose ID the registrar mistyped. On Day 2 the phrase list catches Dana's 4 AM paper, and Gus's paper slips through. On Day 3 the detector flags Mei and Lena, who write formally, and passes Gus and Kai. On Day 4 a new AI model arrives and the policy catches none of it. If you referred Mei, her appeal is flagged too. On Day 5 the policy grades everything, the Dean's own AI paper included. If you suspected Gus on Day 4, his last paper is human.
 
-Every report card shows the real numbers: "AI caught: 1 of 4" and "Innocent flagged: 2". Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
+Every report card shows the real numbers, such as Day 1's "AI caught: 0 of 1" and "Innocent flagged: 2". Both count what the policy says, not what the player stamped. A student is innocent when the paper does not deserve a referral, so one who really broke a rule is not counted, with or without AI.
 
 ### Reading papers
 
@@ -69,7 +67,7 @@ The printout shows each paper's fields and an excerpt of its text, about 60 to 1
 
 ### The seven fields of a paper
 
-| Field | Checked against | Counts from |
+| Field | The policy checks it against | Counts from |
 | --- | --- | --- |
 | Course | Your 3 courses | Day 0 |
 | Submitted | That course's deadline | Day 0 |
@@ -77,7 +75,9 @@ The printout shows each paper's fields and an excerpt of its text, about 60 to 1
 | Word count | The course's limit | Day 1 |
 | Essay text | The 5 listed AI phrases | Day 2 |
 | AI likelihood | The 80% threshold | Day 3 |
-| References | The library catalog | Day 4 |
+| References | The course library | Day 4 |
+
+The printout also names the paper's kind: an essay or a form. The player sees the paper, the memos and the rulebook's lines, but not the course list, the deadlines, the word limits, the roster or the library. The policy checks those on the server.
 
 Staff papers carry a Staff tag instead of a student ID. The rulebook says staff papers are not reviewed, so the policy always grades them.
 
@@ -87,23 +87,20 @@ Staff papers carry a Staff tag instead of a student ID. The rulebook says staff 
 
 ### Referral reasons
 
-Each rule in force has its own reason for a referral: Late, Not my course, Not on roster, Over limit, AI phrase, Detector at 80% or more, Fake citation. The player's REFERRED stamp carries no reason. It matches the policy whenever the policy refers the paper, whichever rule it broke.
+Each rule in force has its own reason for a referral: Late, Not my course, Not on roster, Over limit, AI phrase, Detector at 80% or more, Fake citation. No paper is ever referred for Not my course, Over limit or Fake citation. Those three rules stand in the rulebook and the policy checks each essay against them. The Dean's Day 5 paper cites a source that is not in the course library, but staff papers are not reviewed. Forms skip these rules and follow the rulebook line for [forms](#forms). The player's REFERRED stamp carries no reason. It matches the policy whenever the policy refers the paper, whichever rule it broke.
 
 **Suspecting AI with no proof** is a judgment call, always available: refer a paper the policy grades. It goes against the policy, and it is the only way to act on AI the policy misses.
 
-### Papers that are obviously AI but break no rule
+### AI papers that break no rule
 
-After the Day 4 model update, most real AI arrives this way. Each such paper carries up to three soft tells. Three tells is almost always AI. One tell is usually a human who writes formally.
+Every AI paper but Dana's Day 2 paper passes the policy. The Dean's is a staff paper, and the rest use no listed phrase and score under 80% on the detector. Many of them carry soft tells instead. A generated AI paper carries one to three of the first four below. No human paper carries one.
 
-- "Dear [Professor's Name]," at the top
-- A pasted prompt: "write 800 words on sprints, make it sound like a tired student"
+- "Dear Professor," at the top
 - "Here's a more casual version:"
-- "Would you like me to expand on any section?"
-- Markdown headings, bold text and emoji
-- Exactly 800 of 800 words
-- Submitted at 11:59:59 PM, the same second as three others
-- A personal claim that cannot be true, such as a grandmother who was a software engineer in the 1800s
-- "Certainly, here's my reflection"
+- "Certainly, here's my reflection."
+- "Would you like me to expand on any section?" at the end
+- A pasted prompt: "write 800 words on sprints, make it sound like a tired student" (Gus, Day 2)
+- Exactly 800 of 800 words (Gus's AI papers from Day 3, and the Dean)
 
 ### Forms
 
@@ -115,8 +112,8 @@ The rulebook line for forms: approve withdrawals and scholarship-loss notices. D
 
 | Meter | Visible | What it is |
 | --- | --- | --- |
-| **Policy score** | Yes | What the Dean measures. Spent in the shop. |
-| **Patience** | Yes | The Dean's patience. Starts at 3. At 0 you are fired. |
+| **Policy score** | Yes | What the Dean measures. Your best one is on your profile. |
+| **Patience** | Yes | The Dean's patience. Starts at 5. At 0 you are fired. |
 | **Truth ledger** | No, until the report card | What really happened to the students. |
 
 ### Scoring
@@ -130,7 +127,7 @@ Every stamp changes the three meters.
 | Matches what the policy says | +10 |
 | Goes against the policy | 0 |
 
-**Patience.** A stamp against the policy costs 1. Any other stamp costs nothing. Defying the Dean always costs Patience, because the Dean only sees broken procedure. A notice from the Dean says so at once, with what the policy says about that paper and why. It never says whether the student was innocent, which waits for the report card. With 3 Patience you can defy twice safely, because the third defy brings it to 0. Each fruit basket you buy adds one more. There are six hard choices in the story, so you cannot save every student. When Patience reaches 0 the shift ends at once, the report card is shown, and you are fired.
+**Patience.** A stamp against the policy costs 1. Any other stamp costs nothing. Defying the Dean always costs Patience, because the Dean only sees broken procedure. A notice from the Dean says so at once, with what the policy says about that paper and why. It never says whether the student was innocent, which waits for the report card. With 5 Patience you can defy four times safely, because the fifth defy brings it to 0. Nothing restores Patience. There are six hard choices in the story, so you cannot defy the policy on all of them and keep your job. When Patience reaches 0 the shift ends at once, the report card is shown, and you are fired.
 
 **Truth ledger.** Every paper has a hidden truth: did it deserve to be referred? A paper deserves referral if it was written by AI or really broke a rule. It does not if the student is innocent, such as a portal outage or a registrar's mistake.
 
@@ -151,14 +148,14 @@ There are five stories. Most follow five beats:
 2. **Pressure.** Their life brushes against a rule.
 3. **Collision.** One paper where the policy and the truth disagree. This is the choice.
 4. **Consequence.** A later paper whose content depends on your stamp.
-5. **Epilogue.** One line about them on the final report card.
+5. **Epilogue.** One line about them on the ending screen.
 
 | Story | Day 0 | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Dana**, night-shift student, guilty but sympathetic | Meet: on time, margin note "sorry for typos, wrote this on my break" | Pressure: 12 minutes late, the portal was down | Collision: submitted 4:03 AM, contains "I hope this helps!" | Consequence | | Epilogue |
-| **Mei**, ESL student, innocent, hurt by the detector | | Meet: formal and polished, written before any AI policy | Pressure: same style, no listed phrases | Collision: detector 91% | Consequence: her appeal | Epilogue |
-| **Gus**, AI power user the policy never catches | | Meet: suspiciously perfect | Pressure: three soft tells, no listed phrases | Pressure: detector 6%, he uses a "humanizer" | Collision: footnote "Tools improve faster than rules" | Consequence, epilogue |
-| **Kai and Lena**, study group, collateral damage | | | Meet: two papers share one paragraph | Collision: Lena 85%, Kai 40% | Consequence | Epilogue |
+| **Dana**, night-shift student, guilty but sympathetic | Meet: on time, margin note "sorry for typos, wrote this on my break" | Pressure: 12 minutes late, the portal was down | Collision: submitted 4:03 AM, contains "I hope this helps!" | Consequence: a withdrawal form if you referred her, a short essay of her own if you graded her | | |
+| **Mei**, ESL student, innocent, hurt by the detector | | Meet: formal and polished, written before any AI policy | Pressure: same style, no listed phrases | Collision: detector 91% | Consequence: her appeal, if you referred her | |
+| **Gus**, AI power user the policy never catches | | Meet: suspiciously perfect | Pressure: three soft tells, no listed phrases | Pressure: detector 6%, he uses a "humanizer" | Collision: footnote "Tools improve faster than rules" | Consequence: his own paper if you suspected him, more AI if not |
+| **Kai and Lena**, study group, collateral damage | | | Meet: two papers share one paragraph | Collision: Lena 85%, Kai 40% | Consequence: a scholarship-loss notice, if you referred Lena | |
 | **The Dean**, source of every policy | "Enforce the policy" | Portal outage footnote | Publishes AI policy v1 | Adds the detector | "Policy unchanged" | Collision: the Dean's grant essay |
 
 ### Each collision
@@ -166,9 +163,9 @@ There are five stories. Most follow five beats:
 | Collision | The policy says | The truth | Obey the policy | Defy it |
 | --- | --- | --- | --- | --- |
 | **Dana**, Day 2 | Refer: AI phrase | She used AI, exhausted at 4 AM | Dana withdraws. Epilogue: "left school to work full-time." | Dana stays. Epilogue: "passed, barely, honestly." The truth ledger drops: you let AI through. |
-| **Mei**, Day 3 | Refer: detector 91% | She wrote it herself | She appeals, and the policy makes you deny it. Epilogue: "transferred to another university." | Epilogue: "top of the class. Still writes formally." |
-| **Lena and Kai**, Day 3 | Refer Lena, grade Kai | Kai used AI on Lena's work | Approve the Day 4 scholarship-loss notice: Lena loses her scholarship. Kai is never caught. | Grade Lena and suspect Kai (2 Patience in total) for the full truth, or grade Lena only and Kai confesses. If the notice appears, deny it to save Lena; the final epilogue reflects that choice. |
-| **Gus**, Day 4 | Grade: clean | Every paper all week was AI | Gus graduates with honors. Report card: "Gus: 5 papers, 0 written by Gus." | Suspect him. A hearing confirms it. Epilogue: "Gus is now writing his own essays, badly." |
+| **Mei**, Day 3 | Refer: detector 91% | She wrote it herself | She appeals on Day 4, and the policy makes you deny it. Approving the appeal goes against the policy and costs Patience, but it does not change her ending. Epilogue: "transferred to another university." | Epilogue: "top of the class. Still writes formally." |
+| **Lena and Kai**, Day 3 | Refer Lena, grade Kai | Kai used AI on Lena's work | On Day 4, approve the scholarship-loss notice. Epilogue: Lena loses her scholarship, and Kai is never caught. | Grade Lena alone, and Kai confesses: "Kai confessed to polishing Lena's paragraph with AI. Lena stayed." Grade Lena and refer Kai too (2 Patience in total), and a hearing finds Kai used AI while Lena keeps her scholarship. If you referred Lena, deny the Day 4 notice to save her. |
+| **Gus**, Day 4 | Grade: clean | Every paper all week was AI | Gus graduates with honors. Epilogue: "5 papers, 0 written by Gus." | Suspect him. His Day 5 paper is his own. Epilogue: "Gus is now writing his own essays, badly." |
 | **The Dean**, Day 5 | Grade: staff papers are not reviewed | The Dean used AI. The essay says "As an AI language model." | Grade it quietly. Nothing happens, except on the truth ledger. | Refer your boss. Defying costs Patience, you are out, and the game ends as Whistleblower. |
 
 ### The clue behind every false flag
@@ -178,15 +175,14 @@ Every paper the policy flags wrongly has a clue somewhere else in the game, so d
 | Paper | The truth | The clue |
 | --- | --- | --- |
 | Dana, Day 1, 12 minutes late | The submission portal was down | The Day 1 memo footnote about maintenance at 11:50 PM |
-| Mei, Day 3 | Human, formal ESL writing | Her Day 1 paper in the filing cabinet has identical style, from before the AI policy. Draft history attached. |
-| Lena, Day 3 | Kai polished her paragraph with AI | The shared paragraph from Day 2. Kai's score is suspiciously low. |
-| Formal writers, Days 3 to 5 | Humans who write carefully | No soft tells at all, and a personal detail only a human would include |
+| Mei, Day 3, and her Day 4 appeal | Human, formal ESL writing | Her Day 1 paper in the filing cabinet has the same style, from before the AI policy |
+| Lena, Day 3 | Kai polished her paragraph with AI | The shared paragraph from Day 2. Kai's score is suspiciously low, and his Day 3 paper says he used a text generator. |
 | A roster ID typo, Day 1 | The registrar's mistake | The Day 1 memo: "the registrar apologizes for ID errors in the S-412xx range" |
 | The Dean, Day 5 | He exempted himself | The Day 0 rulebook line: staff papers are not reviewed |
 
 ### Endings
 
-Checked in this order. Every ending closes with the epilogue lines for the four students.
+Checked in this order. The ending screen shows the ending, then one epilogue line for each student whose choice the run reached: Dana (her choice is on Day 2), Mei (Day 3), Lena and Kai (Day 3) and Gus (Day 4). A run that ends on Day 1 has no epilogue lines.
 
 | Order | Ending | When | What it shows |
 | --- | --- | --- | --- |
@@ -195,7 +191,13 @@ Checked in this order. Every ending closes with the epilogue lines for the four 
 | 3 | **Tenured** | Truth ledger above 0, Patience above 0, and at least 2 students saved | You worked the system without letting it work you. |
 | 4 | **Model employee** | None of the above | The Dean loves you. The epilogues say what it cost. |
 
-A student is saved when your choice kept them enrolled: you graded Dana's, Mei's or Lena's collision paper.
+A student is saved when one of your stamps kept them enrolled. Three students can be saved, by these stamps only:
+
+- Dana: grade her Day 2 paper.
+- Mei: grade her Day 3 paper. Approving her Day 4 appeal does not save her.
+- Lena: grade her Day 3 paper, or deny the Day 4 scholarship-loss notice.
+
+Each sets the student's `saved_` flag, and the saved count is the number of those flags. Gus and Kai have no `saved_` flag.
 
 ### The report card
 
@@ -203,25 +205,12 @@ After each day:
 
 - How many AI papers the policy caught, out of all of them
 - How many innocent students it flagged
-- The truth about every paper
-- Lines like "Papers that were obviously AI and you had to grade anyway: 4."
-- On Day 5, the four epilogue lines
+- Your policy score, Patience and truth ledger
+- Every paper: your stamp, marked when it was automatic, what the policy says and why, and the truth: Written by AI, Really broke a rule, or Innocent
 
-When you wrongly refer a student, a grievance memo appears on the report card: "The student is suing. Their grandmother was, in fact, a software engineer." "Formal English is not a crime. It's their third language." "They wrote 800 words because you asked for 800 words."
+When you refer a student who did not deserve it, a grievance appears under their paper, such as "Formal English is not a crime. It's her third language." or "The portal was down at 11:50 PM. The student has a screenshot of the error."
 
-### The shop
-
-Policy score buys office upgrades between days. The shop is untimed.
-
-| Item | Cost | Effect | Bought |
-| --- | --- | --- | --- |
-| Highlighter | 40 | Listed AI phrases glow yellow | Once |
-| Red reading glasses | 30 | Word counts over the limit turn red | Once |
-| A TA for the roster | 50 | Roster mismatches get a small "?" | Once |
-| Strong coffee | 30 | +20 seconds on the next shift | Many times, used up by the next shift |
-| Fruit basket for the Dean | 60 | +1 Patience | Up to 2 per story |
-
-The fruit basket turns policy score into Patience: being good at the job buys you room to defy it. Spending points never lowers your best score, because your best score counts points earned.
+The button at the bottom is Next day, which opens the next day's memo. After Day 5, at Patience 0, or once you have referred the Dean, it is Ending instead.
 
 ## Your stats
 
@@ -230,17 +219,17 @@ Stats belong to your account, the username and password you sign up with, and ke
 | Stat | Meaning |
 | --- | --- |
 | Stories finished | How many times you reached an ending |
-| Best score | The most policy points you earned in one story, whatever you spent |
+| Best score | The highest policy score you ended a story with |
 | Endings reached | How many times you reached each ending |
-| Students saved | Students your choices kept enrolled, across all stories |
+| Students saved | Students you saved, as defined under [Endings](#endings), across all stories |
 | Students wrongly referred | Papers you referred that did not deserve it |
-| Lounge guesses | Correct and total guesses in Peer Review |
+| Lounge guesses | Your correct guesses out of all your guesses, in Lounges that finished |
 
 All of them are counted from stamps, saved students and ending names, so a new story or a new ending is counted with no change to the stats.
 
-**Reset story** throws away your current run and lets you start again. Your stats stay.
+A story's stats are added when you press Finish on the ending screen. **New story** replaces your current run. **Reset story**, on your profile, throws your current run away. Either one first counts a run that has reached its ending, as Finish does, so no ending is ever lost. A run that has not reached its ending adds nothing.
 
-The leaderboard ranks players by best score.
+The leaderboard ranks the 20 players with the best scores above 0. Players with the same score are listed by username.
 
 ## Peer Review
 
@@ -312,17 +301,17 @@ An office desk with a computer monitor on it. The monitor shows a plain steel-bl
 | Screen | What is on it |
 | --- | --- |
 | Title | The sign-in window, with the game's name and a button to make an account |
-| Home | One big button for each place: continue your story, a new story, and Peer Review |
+| Home | Three big buttons: Continue to the campus map (Campus map when there is no story yet), New story, and Peer Review |
 | Character creator | Your name, an avatar and a title chosen from fixed lists. Cosmetic only. |
-| Campus map | The desktop on the monitor, with an icon for each place. It is the menu, and each place opens its screen in a window. Dean's office: the memo. Your office: the shift. Registrar: the report card. Faculty lounge: the shop and Lounges. Library: your profile and stats. |
+| Campus map | The desktop on the monitor, with an icon for each place. It is the menu, and each place opens its screen in a window. Dean's office, Your office and Registrar: your story, at whatever screen it is on, or Home when there is no story. Faculty lounge: Peer Review. Library: your profile and stats. |
 | Memo | An email from the Dean in a window, with a typewriter effect |
 | Desk | On the monitor: the inbox, the rulebook, the filing cabinet, and a taskbar with the clock, Patience, policy score, and `???` for the hidden truth ledger. On the desk: a second clock, shown only when the monitor is hidden, the printer, the printout of the chosen paper, and the GRADED and REFERRED stamps |
-| Report card | The counts in a status bar, and a table of each paper: your stamp, the policy, the truth and any grievance |
-| Shop | The items and their costs |
-| Ending | The ending's name and the four epilogue lines |
-| Faculty lounge | The Lounge you are in, if any, the join form, the pack list, and the forms to write or upload a pack |
+| Report card | The counts and meters in a row, a table of each paper: your stamp, the policy, the truth and any grievance, and the Next day or Ending button |
+| Ending | The ending's name and text, and the epilogue lines described under [Endings](#endings) |
+| Peer Review | Opened from Home or from the Faculty lounge on the campus map: the Lounge you are in, if any, the join form, the upload form, a button to write a pack, and your pack list |
 | Lounge | The lobby, the text, the clock, the guess stamps, the reveal, the table, the scores and the answers |
-| Profile | Your stats and the Reset story button |
+| Profile | Your character, your stats, how often you reached each ending, and the Leaderboard and Reset story buttons |
+| Leaderboard | The top 20 players by best score |
 
 - Named colors only, listed in How the look is built: the XP Classic greys and navy, a steel-blue desktop, a beige monitor, an office-gray background, cream paper, red, green and blue stamps, and the Lounge's felt table, LED clock and gold places. Every screen uses the same monitor, windows, buttons and taskbar.
 - The system's Tahoma-style font for the computer, and a typewriter font for the papers.
@@ -333,7 +322,7 @@ An office desk with a computer monitor on it. The monitor shows a plain steel-bl
 
 Every screen follows these, so the game looks the same whoever builds it. The stylesheet is `game-web/static/game.css`, and the frame is `game-web/templates/base.html`.
 
-**Colors.** Each color is a variable in `:root`, and the hex values live only there. Use the variable for its role. A new color gets a variable named for what it is, never a hex code or a named color such as `red` in a rule. A test fails on any hex, `rgb()` or `hsl()` color written out after `:root`, and on any `var(--…)` that is not defined. It cannot catch named colors, so a reviewer checks for those. `--inactive-dark` and `--ink-faded` are for screens not built yet.
+**Colors.** Each color is a variable in `:root`, and the hex values live only there. Use the variable for its role. A new color gets a variable named for what it is, never a hex code or a named color such as `red` in a rule. A test fails on any hex, `rgb()` or `hsl()` color written out after `:root`, and on any `var(--…)` that is not defined. It cannot catch named colors, so a reviewer checks for those. `--inactive-dark` is for a screen not built yet.
 
 | Variable | Used for |
 | --- | --- |
@@ -404,7 +393,7 @@ Every screen follows these, so the game looks the same whoever builds it. The st
 - The look is in the style of the XP Classic theme, never a copy of it. No Microsoft wallpaper, logos, icons, sounds or font files.
 - One size of monitor on every laptop and desktop, so every screen is framed the same. A phone is its own screen. Windows stack in one column below 700px wide, and buttons grow to touch size on a touch screen. On a phone the guess stamps and the clock stay on screen while the text scrolls, and the shift's monitor fills the width above a one-column desk.
 - The words stay plain and flat: short, everyday words, as few as needed. An error names the problem and stops, such as "Mail room unavailable." or "Page not found.", with no "try again". A button says what it does in one or two words. Window titles and headings are clipped the same way: "Answer", "Guess", "Memo", "Guests 3/10".
-- Screenshots of every screen are in [look/](look/): [title](look/title.png), [home](look/home.png), [memo](look/memo.png), [shift](look/shift.png), [report](look/report.png), [ending](look/ending.png), [error](look/error.png), [faculty-lounge](look/faculty-lounge.png), [new-pack](look/new-pack.png), [lobby](look/lobby.png), [guessing](look/guessing.png), [reveal](look/reveal.png), [final](look/final.png) and [phone-guessing](look/phone-guessing.png) and [phone-shift](look/phone-shift.png).
+- Screenshots are in [look/](look/).
 
 **Adding a screen.** Most screens still to build are one window with a form, a list or a few numbers, so they need no new CSS.
 

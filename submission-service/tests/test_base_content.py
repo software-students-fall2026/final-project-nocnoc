@@ -1,3 +1,5 @@
+"""Tests that the real content files hold the week and the stories as designed."""
+
 from itertools import combinations
 
 import pytest
@@ -43,6 +45,7 @@ LISTED_PHRASES = [
 
 
 def read_story_papers():
+    """Gather the papers of every story in the real content."""
     papers = []
     for story in CONTENT["stories"].values():
         papers.extend(story.papers)
@@ -66,10 +69,12 @@ def list_flag_sets(day):
 
 
 def find_story_paper(paper_id):
+    """Return the real story paper with this id."""
     return next(paper for paper in STORY_PAPERS if paper.id == paper_id)
 
 
 def list_story_students_shown(day, flags):
+    """Return the student and kind of each story paper on the day with these flags."""
     batch = generate_batch(day, 0, flags, CONTENT)
 
     return [
@@ -85,6 +90,7 @@ STORY_PAPERS = read_story_papers()
 
 
 def build_rules_context(day):
+    """Give the rules the real courses, roster and phrases for the day."""
     courses = CONTENT["courses"].model_dump(mode="json")["courses"]
     return {
         "day": day,
@@ -179,6 +185,15 @@ def test_mei_appeal_is_a_form():
     appeal = next(paper for paper in STORY_PAPERS if paper.id == "mei-day-4-appeal")
 
     assert appeal.paper.kind == "appeal"
+
+
+@pytest.mark.parametrize(
+    "paper", STORY_PAPERS, ids=[paper.id for paper in STORY_PAPERS]
+)
+def test_only_an_innocent_story_paper_has_a_grievance(paper):
+    has_grievance = paper.answer_key.grievance is not None
+
+    assert has_grievance == (not paper.answer_key.deserves_referral)
 
 
 def test_mei_appeal_does_not_save_her_by_itself():
@@ -319,6 +334,38 @@ def test_memo_has_its_rule_and_news(day):
 def test_every_flag_combination_fills_the_day(day, total):
     for flags in list_flag_sets(day):
         assert len(generate_batch(day, 0, flags, CONTENT)["papers"]) == total, flags
+
+
+@pytest.mark.parametrize(
+    "day, expected_caught, expected_innocents",
+    [(0, 0, 0), (1, 0, 2), (2, 1, 0), (3, 0, 2), (4, 0, 0), (5, 0, 0)],
+)
+def test_policy_decay_matches_the_design_for_every_flag_combination(
+    day, expected_caught, expected_innocents
+):
+    for flags in list_flag_sets(day):
+        papers = generate_batch(day, 0, flags, CONTENT)["papers"]
+        answers = [paper["answer_key"] for paper in papers]
+        ai_papers = [answer for answer in answers if answer["really_ai_written"]]
+        ai_caught = sum(
+            answer["policy_says"]["decision"] == "referred" for answer in ai_papers
+        )
+        innocents_flagged = sum(
+            not answer["deserves_referral"]
+            and answer["policy_says"]["decision"] == "referred"
+            for answer in answers
+        )
+
+        if day == 5:
+            expected_ai_papers = 4 if "gus_graded" in flags else 3
+        else:
+            expected_ai_papers = {0: 0, 1: 1, 2: 2, 3: 2, 4: 3}[day]
+        expected_flagged_innocents = expected_innocents
+        if day == 4 and "mei_referred" in flags:
+            expected_flagged_innocents = 1
+        assert len(ai_papers) == expected_ai_papers, flags
+        assert ai_caught == expected_caught, flags
+        assert innocents_flagged == expected_flagged_innocents, flags
 
 
 def test_every_flag_a_paper_needs_is_set_by_an_earlier_paper():

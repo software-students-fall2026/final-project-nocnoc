@@ -28,7 +28,7 @@ Blank lines show the steps of a function, the way paragraphs show the steps of a
 - A function is a verb: `count_late_papers`, `stamp_paper`. Data is a noun: `late_papers`, `stamp`.
 - A yes-or-no value starts with `is_`, `has_` or `can_`. Put the unit in the name: `seconds_left`.
 - Plural for a list, singular for one item. No abbreviations, and no single letters except `i` in a tiny loop.
-- No magic numbers. Name each one at the top of the file: `PATIENCE_AT_START = 3`.
+- No magic numbers. Name each one at the top of the file: `PATIENCE_AT_START = 5`.
 
 ## Functions, data and classes
 
@@ -42,7 +42,7 @@ Blank lines show the steps of a function, the way paragraphs show the steps of a
 ## Comments and errors
 
 - A comment gives a reason the code cannot show, such as a bug it works around. It never says what the next line does.
-- A function gets a one-line docstring only when its name cannot say enough.
+- Every module, class and function has a docstring, as the course asks, following PEP 257. One line when one is enough, and for a function in the imperative: what it does, or why, never its name again in other words. A test function needs none, because its name says what it checks. pylint enforces this.
 - A hard regular expression gets a plain name, `re.VERBOSE`, and a short note on each part.
 - Catch the one error you expect. Never `except Exception` or a bare `except`. Never swallow an error.
 

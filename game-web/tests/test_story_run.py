@@ -1,3 +1,5 @@
+"""Tests for starting a run, the memo, advancing and keeping secrets."""
+
 import html
 import json
 import re
@@ -28,13 +30,14 @@ ENDED_RUN = {
     "day": 5,
     "ending": "tenured",
     "flags": [],
-    "points_earned": 0,
+    "policy_score": 0,
     "students_wrongly_referred": 0,
 }
 
 
 @pytest.fixture(name="run_at_memo")
 def start_a_run(app, client, sign_in, submission_service):
+    """Start a run for Mei and return it at the first memo."""
     sign_in("mei-chen")
     submission_service.post(BATCH_URL, json=BATCH)
     client.post("/run/start")
@@ -59,29 +62,26 @@ def test_starting_creates_a_run_at_the_first_memo(
     assert sent == {"day": 0, "flags": [], "seed": seed}
     assert re.fullmatch(r"[0-9a-f]{16}", run_id)
     assert run == {
-        "baskets_bought": 0,
         "day": 0,
         "ending": None,
         "filing_cabinet": [],
         "flags": [],
         "memo": BATCH["memo"],
         "papers_today": [],
-        "patience": 3,
-        "points_earned": 0,
+        "patience": 5,
         "policy_score": 0,
         "rulebook": [],
         "shift_ends_at": None,
         "stage": "memo",
         "students_wrongly_referred": 0,
         "truth_ledger": 0,
-        "upgrades": [],
     }
 
 
 def test_starting_again_replaces_the_run_and_leaves_the_stats(
     app, client, run_at_memo, submission_service
 ):
-    change_run(app, {"day": 3, "points_earned": 110, "flags": ["saved_dana"]})
+    change_run(app, {"day": 3, "policy_score": 110, "flags": ["saved_dana"]})
     stats = find_player(app)["stats"]
     submission_service.post(BATCH_URL, json=BATCH)
 
@@ -188,6 +188,10 @@ def test_papers_are_dropped_when_another_tab_changed_the_run(
 
 
 def find_secrets(run):
+    """Collect the strings that no response may contain.
+
+    The seed, the answer key's field names and flags, and each grievance.
+    """
     secrets = {str(run["seed"]), "answer_key", "your_stamp"}
     for paper in run["papers_today"]:
         answer_key = paper["answer_key"]

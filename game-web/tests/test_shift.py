@@ -1,3 +1,5 @@
+"""Tests for the shift: stamping, meters, flags, the report and next day."""
+
 import html
 import json
 import re
@@ -6,7 +8,7 @@ import pytest
 from flask import session
 from responses.matchers import json_params_matcher
 
-from app.story_run import end_shift, leave_report, stamp_paper
+from app.story_run import end_shift, leave_report, leave_the_cut_shop, stamp_paper
 from tests.run_helpers import (
     BATCH,
     BATCH_URL,
@@ -21,7 +23,6 @@ from tests.run_helpers import (
 
 METERS = (
     "policy_score",
-    "points_earned",
     "patience",
     "truth_ledger",
     "students_wrongly_referred",
@@ -31,11 +32,13 @@ FLAGS["if_referred_set_flags"] = ["mei_referred"]
 
 
 def read_meters(app):
+    """Return the run's meters, in the order METERS names them."""
     run = find_run(app)
     return tuple(run[meter] for meter in METERS)
 
 
 def read_stamps(app):
+    """Map each of today's papers, by id, to the stamp it got."""
     papers = find_run(app)["papers_today"]
     return {paper["id"]: paper["your_stamp"] for paper in papers}
 
@@ -43,12 +46,12 @@ def read_stamps(app):
 @pytest.mark.parametrize(
     "choice, meters",
     [
-        (("Mei Chen", "graded"), (10, 10, 3, 1, 0)),
-        (("Mei Chen", "referred"), (0, 0, 2, -2, 1)),
-        (("Dana Okafor", "referred"), (10, 10, 3, -2, 1)),
-        (("Dana Okafor", "graded"), (0, 0, 2, 1, 0)),
-        (("Tom Reyes", "referred"), (10, 10, 3, 1, 0)),
-        (("Gus Halloran", "graded"), (10, 10, 3, -1, 0)),
+        (("Mei Chen", "graded"), (10, 5, 1, 0)),
+        (("Mei Chen", "referred"), (0, 4, -2, 1)),
+        (("Dana Okafor", "referred"), (10, 5, -2, 1)),
+        (("Dana Okafor", "graded"), (0, 4, 1, 0)),
+        (("Tom Reyes", "referred"), (10, 5, 1, 0)),
+        (("Gus Halloran", "graded"), (10, 5, -1, 0)),
     ],
 )
 def test_stamp_changes_the_meters_and_that_paper_only(
@@ -89,13 +92,25 @@ def test_stamp_made_during_another_request_scores_once(app, client, run_at_shift
     assert find_run(app) == after_first
 
 
-@pytest.mark.parametrize("change", [end_shift, leave_report])
-def test_a_slow_request_does_not_pull_the_run_back(app, run_at_shift, change):
+def test_a_slow_end_of_shift_does_not_pull_the_run_back(app, run_at_shift):
     change_run(app, {"stage": "memo"})
 
     with app.test_request_context():
         session["username"] = "mei-chen"
-        change(run_at_shift)
+        end_shift(run_at_shift)
+
+    assert find_run(app) == {**run_at_shift, "stage": "memo"}
+
+
+def test_a_slow_next_day_does_not_pull_the_run_back(
+    app, run_at_shift, submission_service
+):
+    change_run(app, {"stage": "memo"})
+    submission_service.post(BATCH_URL, json=BATCH)
+
+    with app.test_request_context():
+        session["username"] = "mei-chen"
+        leave_report(run_at_shift)
 
     assert find_run(app) == {**run_at_shift, "stage": "memo"}
 
@@ -178,6 +193,7 @@ def test_day_1_report_counts_what_the_policy_did(client, run_at_shift):
 
 
 def open_report(client):
+    """Open the report with entities decoded and bold and list tags removed."""
     page = client.get("/run", follow_redirects=True).text
     return html.unescape(re.sub(r"</?(strong|li)[^>]*>", "", page))
 
@@ -191,7 +207,7 @@ def test_report_shows_the_day_and_the_meters(app, client, run_at_shift):
     assert run_at_shift["day"] == 1
     assert '<span class="taskbar-place">Day 1</span>' in page
     assert "Policy score: 5\n" in page
-    assert "Patience: 1\n" in page
+    assert "Patience: 3\n" in page
     assert "Truth ledger: -4\n" in page
 
 
@@ -237,33 +253,27 @@ def test_report_counts_one_innocent_student_as_one(app, client, run_at_shift):
     assert "Innocent flagged: 1" in open_report(client)
 
 
-def test_shop_comes_before_the_next_memo(app, client, run_at_shift):
-    # Grading all five defies the policy three times, and Patience 0 ends the run.
+@pytest.mark.usefixtures("run_at_shift")
+def test_the_report_offers_the_next_day(client):
     stamp_every_paper(client, "referred")
+
     report = open_report(client)
 
-    advance(client, 1, "report")
-
-    change_run(app, {"policy_score": 5})
-    shop = client.get("/run").text
-    assert run_at_shift["stage"] == "shift"
     assert 'name="stage" value="report"' in report
-    assert 'name="stage" value="shop"' in shop
-    assert '<span class="taskbar-place">Day 1</span>' in shop
-    assert "Policy score: 5<" in shop
+    assert ">Next day</button>" in report
 
 
-def test_leaving_the_shop_starts_the_next_day(
+def test_leaving_the_report_starts_the_next_day(
     app, client, run_at_shift, submission_service
 ):
-    changes = {"stage": "shop", "flags": ["mei_graded"]}
+    changes = {"stage": "report", "flags": ["mei_graded"]}
     change_run(app, changes)
     order = {"day": 2, "flags": ["mei_graded"], "seed": run_at_shift["seed"]}
     tomorrow = {**BATCH, "memo": "AI policy v1."}
     matcher = json_params_matcher(order)
     submission_service.post(BATCH_URL, json=tomorrow, match=[matcher])
 
-    advance(client, 1, "shop")
+    advance(client, 1, "report")
 
     morning = {"day": 2, "memo": "AI policy v1.", "papers_today": [], "stage": "memo"}
     filed = [{"day": 1, "memo": BATCH["memo"], "papers": []}]
@@ -271,7 +281,7 @@ def test_leaving_the_shop_starts_the_next_day(
     assert find_run(app) == expected
 
 
-@pytest.mark.parametrize("stage", ["memo", "report", "shop"])
+@pytest.mark.parametrize("stage", ["memo", "report"])
 def test_an_old_tab_from_another_day_changes_nothing(app, client, run_at_shift, stage):
     change_run(app, {"day": 2, "stage": stage})
 
@@ -280,24 +290,30 @@ def test_an_old_tab_from_another_day_changes_nothing(app, client, run_at_shift, 
     assert find_run(app) == {**run_at_shift, "day": 2, "stage": stage}
 
 
-def test_a_double_click_on_the_report_does_not_skip_the_shop(app, client, run_at_shift):
+def test_a_double_click_on_the_report_starts_one_day(
+    app, client, run_at_shift, submission_service
+):
     change_run(app, {"stage": "report"})
+    submission_service.post(BATCH_URL, json=BATCH)
 
     advance(client, 1, "report")
     second = advance(client, 1, "report")
 
     assert second.headers["Location"] == "/run"
-    assert find_run(app) == {**run_at_shift, "stage": "shop"}
+    assert len(submission_service.calls) == 1
+    assert find_run(app)["day"] == run_at_shift["day"] + 1
 
 
-@pytest.mark.parametrize("stage", ["shift", "report", "shop", "ended", "", "nonsense"])
+@pytest.mark.parametrize("stage", ["shift", "report", "ended", "", "nonsense"])
 def test_advancing_never_ends_a_shift(app, client, run_at_shift, stage):
     advance(client, 1, stage)
 
     assert find_run(app) == run_at_shift
 
 
-def test_the_last_report_leads_to_the_ending_not_the_shop(app, client, run_at_shift):
+def test_the_last_report_leads_to_the_ending_not_the_next_day(
+    app, client, run_at_shift
+):
     change_run(app, {"day": 5})
     stamp_every_paper(client, "referred")
     client.get("/run")
@@ -307,14 +323,14 @@ def test_the_last_report_leads_to_the_ending_not_the_shop(app, client, run_at_sh
 
     assert run_at_shift["stage"] == "shift"
     assert ">Ending</button>" in page
-    assert ">Shop</button>" not in page
+    assert ">Next day</button>" not in page
     assert find_run(app)["stage"] == "ended"
 
 
 def test_next_day_is_dropped_when_another_tab_moved_on(
     app, client, run_at_shift, submission_service
 ):
-    change_run(app, {"stage": "shop"})
+    change_run(app, {"stage": "report"})
     newer_run = {**run_at_shift, "stage": "memo", "day": 2}
 
     def move_on_during_fetch(_request):
@@ -323,33 +339,55 @@ def test_next_day_is_dropped_when_another_tab_moved_on(
 
     submission_service.add_callback("POST", BATCH_URL, move_on_during_fetch)
 
-    advance(client, 1, "shop")
+    advance(client, 1, "report")
 
     assert find_run(app) == newer_run
 
 
-def test_run_stays_in_the_shop_when_the_mail_room_is_down(
+def test_run_stays_on_the_report_when_the_mail_room_is_down(
     app, client, run_at_shift, submission_service
 ):
-    change_run(app, {"stage": "shop"})
+    change_run(app, {"stage": "report"})
     submission_service.post(BATCH_URL, status=500)
 
-    assert advance(client, 1, "shop").status_code == 502
-    assert find_run(app) == {**run_at_shift, "stage": "shop"}
+    assert advance(client, 1, "report").status_code == 502
+    assert find_run(app) == {**run_at_shift, "stage": "report"}
 
 
-def test_report_and_shop_hide_the_seed_and_the_flags(client, app, run_at_shift):
+@pytest.mark.usefixtures("run_at_shift")
+def test_a_run_saved_at_the_cut_shop_goes_back_to_its_report(app, client):
+    stamp_every_paper(client, "referred")
+    open_report(client)
+    at_the_report = find_run(app)
+    change_run(app, {"stage": "shop"})
+
+    page = client.get("/run").text
+
+    assert ">Next day</button>" in page
+    assert find_run(app) == at_the_report
+
+
+def test_a_run_another_tab_moved_off_the_cut_shop_stays_where_it_is(app, run_at_shift):
+    change_run(app, {"stage": "shop"})
+    stale = find_run(app)
+    change_run(app, {"stage": "memo", "day": 2})
+
+    with app.test_request_context():
+        session["username"] = "mei-chen"
+        leave_the_cut_shop(stale)
+
+    assert find_run(app) == {**run_at_shift, "stage": "memo", "day": 2}
+
+
+def test_the_report_hides_the_seed_and_the_flags(client, app, run_at_shift):
     change_run(app, {"papers_today.2.answer_key.if_graded_set_flags": ["saved_mei"]})
     stamp_every_paper(client)
 
     report = client.get("/run", follow_redirects=True).text
-    advance(client, 1, "report")
-    shop = client.get("/run").text
 
     assert find_run(app)["flags"] == ["saved_mei"]
-    for page in (report, shop):
-        for secret in (str(run_at_shift["seed"]), "saved_mei", "answer_key"):
-            assert secret not in page
+    for secret in (str(run_at_shift["seed"]), "saved_mei", "answer_key"):
+        assert secret not in report
 
 
 def test_a_player_stamps_only_their_own_papers(app, client, run_at_shift, sign_in):

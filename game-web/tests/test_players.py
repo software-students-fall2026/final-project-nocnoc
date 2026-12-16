@@ -1,3 +1,5 @@
+"""Tests for the profile, story reset, the campus map and the character."""
+
 import re
 
 import pytest
@@ -31,6 +33,7 @@ A_RUN_PAGE = {"day": 2, "stage": "memo", "run": "a1b2c3d4e5f60718"}
 
 
 def set_stats(app, username="mei-chen"):
+    """Give a player the stats from the top of this file."""
     change = {"$set": {"stats": STATS}}
     players_in_database(app).update_one({"username": username}, change)
 
@@ -116,16 +119,31 @@ def test_reset_story_clears_the_run_and_leaves_the_stats(app, client, sign_in):
     assert find_player(app)["stats"] == STATS
 
 
-def test_reset_story_throws_away_an_ending_never_finished(app, client, sign_in):
+def test_reset_story_counts_an_ending_never_finished(app, client, sign_in):
     sign_in("mei-chen")
     set_stats(app)
-    ended = {**A_RUN, "stage": "ended", "day": 5, "ending": "tenured"}
+    ended = {
+        **A_RUN,
+        "stage": "ended",
+        "day": 5,
+        "ending": "tenured",
+        "policy_score": 300,
+        "students_wrongly_referred": 1,
+        "flags": ["saved_mei", "mei_graded"],
+    }
     replace_run(app, ended)
 
     client.post("/profile/reset", data={**A_RUN_PAGE, "day": 5, "stage": "ended"})
 
     assert find_player(app)["story_run"] is None
-    assert find_player(app)["stats"] == STATS
+    assert find_player(app)["stats"] == {
+        **STATS,
+        "stories_finished": 5,
+        "best_score": 300,
+        "endings_reached": {"fired": 1, "tenured": 4},
+        "students_saved": 6,
+        "students_wrongly_referred": 8,
+    }
 
 
 @pytest.mark.parametrize(
@@ -207,11 +225,13 @@ def test_reset_story_with_no_run_changes_nothing(app, client, sign_in):
 
 
 def set_character(app, username="mei-chen"):
+    """Give a player the character from the top of this file."""
     change = {"$set": {"character": CHARACTER}}
     players_in_database(app).update_one({"username": username}, change)
 
 
 def read_places(client):
+    """List each place on the map as a pair of its link and its name."""
     return PLACE.findall(client.get("/map").text)
 
 
@@ -240,20 +260,15 @@ def test_the_map_is_the_desktop_with_the_five_places(app, client, sign_in):
     ]
 
 
-@pytest.mark.parametrize(
-    "stage, lounge_link",
-    [("shop", "/run"), ("memo", "/lounges"), ("report", "/lounges")],
-)
-def test_the_faculty_lounge_opens_the_shop_only_at_the_shop(
-    app, client, sign_in, stage, lounge_link
-):
+@pytest.mark.parametrize("stage", ["memo", "shift", "report", "ended"])
+def test_the_faculty_lounge_always_opens_peer_review(app, client, sign_in, stage):
     sign_in("mei-chen")
     set_character(app)
     replace_run(app, {"seed": 1, "stage": stage, "day": 1})
 
     places = dict((name, link) for link, name in read_places(client))
 
-    assert places["Faculty lounge"] == lounge_link
+    assert places["Faculty lounge"] == "/lounges"
 
 
 def test_with_no_run_the_story_places_go_home(app, client, sign_in):

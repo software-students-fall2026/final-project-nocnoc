@@ -3,7 +3,6 @@ roster:
   - {name: Dana Okafor, student_id: S-41377}
   - {name: Mei Chen, student_id: S-41402}
   - {name: Gus Halloran, student_id: S-41588}
-  # Kai and Lena's surnames are placeholders until their story is written (#28).
   - {name: Kai Brennan, student_id: S-41463}
   - {name: Lena Fischer, student_id: S-41321}
   - {name: Priya Nandakumar, student_id: S-41293}
