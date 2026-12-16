@@ -478,7 +478,7 @@ game-web/
   app/
     __init__.py            create the app
     login.py               accounts, sign-in, login_required
-    players.py             home page until the campus map (#37), profile, character, stats, reset story
+    players.py             home page, campus map, profile, character, stats, reset story
     story_run.py           the routes for a story run
     scoring.py             the three scoring functions
     clock.py               the time now, and the seconds left until a stored time
