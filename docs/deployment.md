@@ -10,7 +10,7 @@ Matthew (@23matthewc) owns the AWS account, the template, both workflows and the
 
 The course asks for Digital Ocean. Our referral credits did not work, and the professor allowed AWS instead. Only AWS and Digital Ocean are allowed, so the database runs on AWS too, not on a third-party service such as MongoDB Atlas. The decision is in `ai/decisions.md`.
 
-AWS App Runner, the service most like Digital Ocean's App Platform, stopped taking new customers on 2026-04-30. We use what AWS recommends instead: **ECS Express Mode**, which runs a container behind an HTTPS load balancer, with autoscaling, and gives it a free `https://<name>.ecs.us-east-1.on.aws` address. We have no domain of our own and do not buy one.
+AWS App Runner, the service most like Digital Ocean's App Platform, stopped taking new customers on 2026-04-30. We use what AWS recommends instead: **ECS Express Mode**, which runs a container behind an HTTPS load balancer, with autoscaling, and gives it a free `https://<name>.ecs.us-east-2.on.aws` address. We have no domain of our own and do not buy one.
 
 ## What runs where
 
@@ -22,7 +22,7 @@ flowchart LR
   G -->|mongo.nocnoc.local| M[(MongoDB on one EC2 machine)]
 ```
 
-Everything is in `us-east-1`, in the account's default network.
+Everything is in `us-east-2` (Ohio), in the account's default network. The AWS account's organization denies every request in `us-east-1`, so we moved (see `ai/decisions.md`, 2026-12-16).
 
 | Part | AWS service | Size | Copies | Reachable from |
 | --- | --- | --- | --- | --- |
@@ -86,7 +86,7 @@ The $100 that a new AWS account gets at sign-up covers it. A demo day adds a dol
 | MongoDB | A user and password are required. game-web connects as an app user with `readWriteAnyDatabase`, not as root, so a new database name needs no new grant. MongoDB is reachable only from game-web. |
 | Session | The cookie is named `__Host-session`, and is `Secure`, `HttpOnly`, `SameSite=Lax` and host-only (no `Domain`, so only our exact address gets it), and lasts 7 days after the last visit. Its `session_token` is checked against the player on every request. `SECRET_KEY` is long and random, and the same for every copy. |
 | Other websites | Every `POST` is refused with 403 when `Sec-Fetch-Site` is `cross-site` or `same-site`, or `Origin` is not ours. |
-| Address | `*.on.aws` is shared with every AWS customer, and `ecs.us-east-1.on.aws` is not on the Public Suffix List, so every other Express Mode site counts as `same-site` with ours. Two defences: the check above refuses `same-site` and compares `Origin` exactly, and the `__Host-` prefix makes browsers refuse a session cookie set by any other address, so another site cannot plant one on our players. |
+| Address | `*.on.aws` is shared with every AWS customer, and `ecs.us-east-2.on.aws` is not on the Public Suffix List, so every other Express Mode site counts as `same-site` with ours. Two defences: the check above refuses `same-site` and compares `Origin` exactly, and the `__Host-` prefix makes browsers refuse a session cookie set by any other address, so another site cannot plant one on our players. |
 | CI | GitHub Actions signs in to AWS with OIDC: GitHub hands each run a short-lived token that AWS trusts, so there are no AWS keys anywhere. Its role can only update our two services and pass each service its own roles. |
 | Secrets | See [Where every value lives](#where-every-value-lives). Never in the repository, an image, a prompt or a transcript. |
 | Uploads | Size and count limits, `.json` only, always shown as plain text. |
@@ -117,10 +117,10 @@ submission-service reads none. gunicorn's settings are in the Dockerfiles, not t
     | --- | --- | --- |
     | Secret | `DOCKERHUB_USERNAME` | The Docker Hub account |
     | Secret | `DOCKERHUB_TOKEN` | A Docker Hub access token with Read & Write rights |
-    | Variable | `AWS_REGION` | `us-east-1` |
+    | Variable | `AWS_REGION` | `us-east-2` |
     | Variable | `AWS_DEPLOY_ROLE_ARN` | The role the workflows sign in as, from the template's outputs. An identifier, not a password. |
 
-2. **AWS Parameter Store**, in Systems Manager, `us-east-1`. The six `/nocnoc/prod/` values above, each a `SecureString` encrypted with AWS's free default key. Entered by Matthew in the console. ECS hands game-web its two when a copy starts. The MongoDB machine reads its four at first boot. Each has a role that can read only its own values. The workflows' role cannot read them directly. It could still register a container that loads them, so anyone who can merge a workflow change can reach them: that is why `.github/` and `infra/` need a code owner's approval.
+2. **AWS Parameter Store**, in Systems Manager, `us-east-2`. The six `/nocnoc/prod/` values above, each a `SecureString` encrypted with AWS's free default key. Entered by Matthew in the console. ECS hands game-web its two when a copy starts. The MongoDB machine reads its four at first boot. Each has a role that can read only its own values. The workflows' role cannot read them directly. It could still register a container that loads them, so anyone who can merge a workflow change can reach them: that is why `.github/` and `infra/` need a code owner's approval.
 3. **The template**, `infra/aws.yml`, committed: `SUBMISSION_URL`, the sizes, the copy counts and the image names. Nothing secret.
 4. **Your own computer**: `.env.example`, committed, holds dummy values that work locally as they are. A person may keep their own `.env`, which is never committed and which agents never read. Production secrets never exist on anyone's laptop.
 
@@ -150,21 +150,21 @@ One workflow per custom subsystem: `.github/workflows/game-web.yml` and `.github
 | test | Every run | `black --check`, `pylint`, then `pytest --cov=app --cov-fail-under=100` |
 | build and push | A push to `main`, after test | Build the image and push it to Docker Hub as `latest` and the commit SHA |
 | deploy | A push to `main`, after push | Sign in with OIDC (`permissions: id-token: write` on this job only) and update the service to the SHA image |
-| release | A pushed `v*` tag | Copy that commit's SHA image to the version tag, for example `0.2.0` |
+| release | A pushed `v*` tag | Copy that commit's SHA image to the version tag, for example `0.2.0`. It waits for the push job on `main` to build it. A commit that did not change the service has no image of its own, so the tag goes on `latest`: tag only `main`'s newest commit |
 
 The deploy job has its own `concurrency` group for its service, `deploy-game-web` or `deploy-submission-service`, so one service never cancels the other's deploy.
 
-- **submission-service** deploys with AWS's own actions, `aws-actions/amazon-ecs-render-task-definition` and `aws-actions/amazon-ecs-deploy-task-definition` with `wait-for-service-stability: true`.
-- **game-web** deploys with `aws ecs update-express-gateway-service`, giving the new image in `--primary-container`, and waits with `--monitor-resources`. Check the arguments against the AWS CLI docs when writing it.
+- **submission-service** deploys with AWS's own actions, `aws-actions/amazon-ecs-render-task-definition` and `aws-actions/amazon-ecs-deploy-task-definition` with `wait-for-service-stability: true`, then checks the live task definition is the new one, since a rollback by the circuit breaker is stable too.
+- **game-web** deploys with `aws ecs update-express-gateway-service`, giving the new image in `--primary-container`. It then polls `aws ecs list-service-deployments` until the new deployment is `SUCCESSFUL`, and fails on `STOPPED` or a rollback. `--monitor-resources` only prints progress and never fails a run, so a rolled-back canary would look green.
 - Pin every action to a full commit hash, as in [library-rules.md](library-rules.md#github-actions).
 
 ### Badges
 
-The top of `README.md` shows one badge per workflow:
+The top of `README.md` shows one badge per workflow, each linking to its runs, then one Docker Hub badge per image:
 
 ```markdown
-![game-web](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/game-web.yml/badge.svg)
-![submission-service](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml/badge.svg)
+[![game-web](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/game-web.yml/badge.svg)](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/game-web.yml)
+[![submission-service](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml/badge.svg)](https://github.com/software-students-fall2026/final-project-nocnoc/actions/workflows/submission-service.yml)
 ```
 
 ## Versions
@@ -234,7 +234,7 @@ You do this once, by hand. Agents never do any of it. It takes about two hours, 
 2. Choose the **Free plan**. You get $100 in credits at sign-up, and up to $100 more for small tasks AWS lists on the console home page. We need about $50. AWS may ask for a card and a phone number to check who you are. The Free plan never charges the card.
 3. The Free plan ends after 6 months or when the credits are used up, whichever comes first, and then **the account closes and the game goes offline**. The budgets below warn you long before that. To keep it running, upgrade to the Paid plan.
 4. If a step below says a service is not available on the Free plan, upgrade to the Paid plan from the console's Cost and Usage widget. Your remaining credits carry over, and the card is charged only after they run out.
-5. Never join an AWS Organization or set up Control Tower. Either one upgrades the account to the Paid plan by itself, so charges could start without you choosing it.
+5. Never join an AWS Organization or set up Control Tower. Either one upgrades the account to the Paid plan by itself, so charges could start without you choosing it. Our account, from AWS's project sign-up, came inside an organization AWS runs. We did not join it, and it is what blocks `us-east-1`.
 
 ### 2. Lock it down
 
@@ -242,7 +242,7 @@ You do this once, by hand. Agents never do any of it. It takes about two hours, 
 2. Create an IAM user for yourself, with console access, MFA and `AdministratorAccess`, and use it from now on instead of the root user. Make no access keys. Anything you need on a command line, run in **CloudShell**, the terminal in the console.
 3. Create a second IAM user the same way for Rishi, so a demo is never blocked when you are away.
 4. In Billing, Budgets, make a monthly cost budget with alerts at $10, $25 and $50 to your NYU email.
-5. Pick `us-east-1` (N. Virginia) in the top bar, and keep it for everything.
+5. Pick `us-east-2` (Ohio) in the top bar, and keep it for everything.
 
 ### 3. Docker Hub, and the first images
 
@@ -251,7 +251,7 @@ The services cannot start until their images exist on Docker Hub, so push them b
 1. Make two public repositories in your Docker Hub account: `game-web` and `submission-service`.
 2. Make an access token with Read & Write rights, for GitHub only.
 3. In the repository's Settings, Secrets and variables, Actions, add `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` and the variable `AWS_REGION`. This needs admin rights on the repository: if you do not have them, ask Rishi to give you access, or to type them in.
-4. Once #24's workflows are on `main`, re-run each on `main`. Test, build and push go green, and the images appear on Docker Hub. The deploy job fails, because AWS is not set up yet. That is expected.
+4. Build and push the first `latest` image of each service by hand, because the stack pulls `latest` and the workflows only push after #24 merges: `docker buildx build --platform linux/amd64 -t <user>/<service>:latest --push <service>`. From then on the workflows push every image.
 
 ### 4. Check what could not be checked yet
 
@@ -270,7 +270,7 @@ In Systems Manager, Parameter Store, create six parameters of type `SecureString
 
 ### 6. Create everything from the template
 
-In CloudFormation, Create stack, upload `infra/aws.yml`, and name the stack `nocnoc`. Fill in your Docker Hub username, pick the default VPC and all of its subnets except the one in zone ID `use1-az3`, where Fargate and `t4g` machines do not run, and leave `ImageTag` at `latest` and the copy counts at 1. Before the first upload, put the current Amazon Linux 2023 arm64 AMI ID for `us-east-1` in the template's `MongoAmi` mapping, from the public parameter `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64`. Tick that it may create IAM roles. The template makes:
+In CloudFormation, Create stack, upload `infra/aws.yml`, and name the stack `nocnoc`. Fill in your Docker Hub username, pick the default VPC and all of its subnets in zones that offer `t4g.small` (`aws ec2 describe-instance-type-offerings --location-type availability-zone-id --filters Name=instance-type,Values=t4g.small` lists them), and leave `ImageTag` at `latest` and the copy counts at 1. Before the first upload, put the current Amazon Linux 2023 arm64 AMI ID for `us-east-2` in the template's `MongoAmi` mapping, from the public parameter `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64`. Tick that it may create IAM roles. The template makes:
 
 - the GitHub OIDC provider and the deploy role, trusted only when the token's audience is `sts.amazonaws.com` and its subject is `repo:software-students-fall2026/final-project-nocnoc:ref:refs/heads/main`. Its `iam:PassRole` is limited to the two services' own roles, each only to `ecs-tasks.amazonaws.com` (with an `iam:PassedToService` condition). Adding `environment:` to a deploy job changes the token's subject and breaks this trust, so do not.
 - the Cloud Map namespace `nocnoc.local` and its names `mongo` and `submission-service`
