@@ -1,0 +1,34 @@
+story: The Dean
+student: Dean Harold Voss
+papers:
+  - id: dean-day-5
+    day: 5
+    role: collision
+    appears_only_if_flags: []
+    clue: "The Day 0 rulebook line: staff papers are not reviewed."
+    paper:
+      kind: essay
+      student: Dean Harold Voss
+      student_id: null
+      is_staff: true
+      course: SWE 330
+      submitted: "2026-12-11T23:58:00"
+      word_count: 800
+      detector_score: 97
+      references:
+        - "Integrity First: Leading the AI-Ready Campus"
+      excerpt: >-
+        Our institution stands at the forefront of responsible innovation. Under my
+        leadership, the Office of the Dean has introduced a clear, consistent and
+        rigorous AI policy that protects the integrity of every grade we award. As an
+        AI language model, I do not have personal experiences, but I can describe the
+        policy's benefits: faculty enforce simple rules, students know what is
+        expected, and the committee will continue to review emerging tools. With this
+        grant, we will extend the policy to every department.
+    answer_key:
+      really_ai_written: true
+      deserves_referral: true
+      policy_says: {decision: graded, reason: null}
+      grievance: null
+      if_graded_set_flags: []
+      if_referred_set_flags: [referred_dean]
