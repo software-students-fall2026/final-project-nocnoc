@@ -52,7 +52,6 @@ Autoscaling takes a few minutes to add a copy, too slow for a class that starts 
 
 **What breaks first.** Checked against the code on 2026-12-15:
 
-- Both Dockerfiles still run gunicorn's default sync workers, `--workers 2`, not the `gthread` setting above, so a copy serves 2 requests at once, not 8. The fix is the Dockerfile command, part of #23.
 - Signing in and registering queue first: scrypt is CPU-bound, so 150 at once need the extra copies above.
 - submission-service builds a batch and a rulebook in under 1 ms. New story and Next day each ask it for a batch, and Start shift asks for the batch again and the rulebook. When it is slow, game-web waits up to 5 seconds for each answer (`SECONDS_TO_WAIT` in `mailroom_client.py`) and holds a worker the whole time, so Start shift can hold one for about 10 seconds. When it is down, the first call fails, often at once, and the player sees an error.
 - MongoDB is not close to a limit. Every read and write goes through an index: `players.username`, `lounges.code`, the Lounges a player hosts or sits in, and packs by author and slot. TTL indexes delete packs and Lounges, so those collections stay small. A Lounge poll is one read without the text bodies, and writes only when time runs out or, for the host, once a minute.
@@ -144,7 +143,7 @@ The template takes the image tag as a setting, `ImageTag`, default `latest`. Run
 
 ## The two workflows
 
-One workflow per custom subsystem: `.github/workflows/game-web.yml` and `.github/workflows/submission-service.yml`. Each runs on push and pull request to `main`, and on a pushed tag `v*`.
+One workflow per custom subsystem: `.github/workflows/game-web.yml` and `.github/workflows/submission-service.yml`. Each runs on push and pull request to `main` when the change touches its service's folder, its own workflow file or `pyproject.toml`, and on a pushed tag `v*`.
 
 | Job | When | What |
 | --- | --- | --- |
@@ -271,7 +270,7 @@ In Systems Manager, Parameter Store, create six parameters of type `SecureString
 
 ### 6. Create everything from the template
 
-In CloudFormation, Create stack, upload `infra/aws.yml`, and name the stack `nocnoc`. Fill in your Docker Hub username, leave `ImageTag` at `latest` and the copy counts at 1. Tick that it may create IAM roles. The template makes:
+In CloudFormation, Create stack, upload `infra/aws.yml`, and name the stack `nocnoc`. Fill in your Docker Hub username, pick the default VPC and all of its subnets except the one in zone ID `use1-az3`, where Fargate and `t4g` machines do not run, and leave `ImageTag` at `latest` and the copy counts at 1. Before the first upload, put the current Amazon Linux 2023 arm64 AMI ID for `us-east-1` in the template's `MongoAmi` mapping, from the public parameter `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64`. Tick that it may create IAM roles. The template makes:
 
 - the GitHub OIDC provider and the deploy role, trusted only when the token's audience is `sts.amazonaws.com` and its subject is `repo:software-students-fall2026/final-project-nocnoc:ref:refs/heads/main`. Its `iam:PassRole` is limited to the two services' own roles, each only to `ecs-tasks.amazonaws.com` (with an `iam:PassedToService` condition). Adding `environment:` to a deploy job changes the token's subject and breaks this trust, so do not.
 - the Cloud Map namespace `nocnoc.local` and its names `mongo` and `submission-service`
